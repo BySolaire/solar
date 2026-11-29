@@ -46,6 +46,8 @@ cp crates/solar/assets/hugeicons.LICENSE \
   crates/solar/assets/fonts/Inter-OFL.txt \
   crates/solar/assets/fonts/SpaceGrotesk-OFL.txt "$native_licenses/"
 cp crates/solar/assets/material/LICENSE "$native_licenses/material-icons.LICENSE"
+cp crates/bot-avatar/LICENSE "$native_licenses/open-bot-avatar.LICENSE"
+cp crates/bot-avatar/NOTICE "$native_licenses/open-bot-avatar.NOTICE"
 rm -f "$native_licenses/Geist-OFL.txt"
 # Launch the binary itself: an exec'ing launcher changes the pid version, and macOS
 # then refuses the menu bar item. The app reads SolarDataMode from Info.plist.

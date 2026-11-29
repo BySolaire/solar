@@ -2,6 +2,13 @@ Solar is derived from MonoCode (https://github.com/hardbeat920/monocode),
 Copyright (c) 2026 Nick, licensed under the MIT License (see LICENSE).
 Solar is not affiliated with, endorsed by, or sponsored by the MonoCode project.
 
+The animated avatars use crates/bot-avatar, a Rust port of open-bot-avatar
+(https://github.com/DominikScholz/open-bot-avatar, commit e10afe4),
+Copyright (c) 2026 Dominik Scholz, licensed under the MIT License.
+Three avatar shapes (ghost, cat, rocket) come from its gallery under the same
+license. License text: crates/bot-avatar/LICENSE; details:
+crates/bot-avatar/NOTICE.
+
 Solar is not affiliated with, endorsed by, or sponsored by the makers of the
 agent harnesses it can drive.
 

@@ -96,6 +96,14 @@ async function notices(directory) {
     join(root, "crates/solar/assets/material/LICENSE"),
     join(directory, "material-icons.LICENSE"),
   );
+  await cp(
+    join(root, "crates/bot-avatar/LICENSE"),
+    join(directory, "open-bot-avatar.LICENSE"),
+  );
+  await cp(
+    join(root, "crates/bot-avatar/NOTICE"),
+    join(directory, "open-bot-avatar.NOTICE"),
+  );
 }
 async function linuxTree(directory, binary, kind) {
   const app = join(directory, "usr/lib/solar-native");
@@ -179,12 +187,18 @@ export async function packageNative({
       },
     );
     const app = join(dirname(binary), "Solar.app");
+    // SOLAR_UNSIGNED=1: a free GitHub release without an Apple Developer ID.
+    // The bundle is signed ad hoc (Apple Silicon runs nothing unsigned) and
+    // not notarized; users open it once from System Settings > Privacy &
+    // Security > Open Anyway.
+    const unsigned = process.env.SOLAR_UNSIGNED === "1";
     if (
-      !process.env.APPLE_SIGNING_IDENTITY ||
-      process.env.APPLE_SIGNING_IDENTITY === "-"
+      !unsigned &&
+      (!process.env.APPLE_SIGNING_IDENTITY ||
+        process.env.APPLE_SIGNING_IDENTITY === "-")
     )
       throw new Error(
-        "Public previews require a Developer ID signing identity",
+        "Public previews require a Developer ID signing identity (or SOLAR_UNSIGNED=1)",
       );
     const submit = async (file, staple) => {
       const result = run(
@@ -214,11 +228,15 @@ export async function packageNative({
         await runStapler("validate", staple);
       }
     };
-    const zip = join(work, "notarize.zip");
-    run("ditto", ["-c", "-k", "--keepParent", app, zip]);
-    await submit(zip, app);
+    if (!unsigned) {
+      const zip = join(work, "notarize.zip");
+      run("ditto", ["-c", "-k", "--keepParent", app, zip]);
+      await submit(zip, app);
+    }
+    // Ad hoc or Developer ID, the signature must hold: without it macOS
+    // offers no "Open Anyway" and calls the app damaged.
     run("codesign", ["--verify", "--deep", "--strict", app]);
-    run("spctl", ["--assess", "--type", "execute", app]);
+    if (!unsigned) run("spctl", ["--assess", "--type", "execute", app]);
     const name = arch === "aarch64" ? "aarch64" : "x64";
     const archive = add(
       `SolarNative_${version}_${name}.app.tar.gz`,
@@ -249,13 +267,15 @@ export async function packageNative({
       `${imageSizeMiB}m`,
       dmg,
     ]);
-    run("codesign", [
-      "--sign",
-      process.env.APPLE_SIGNING_IDENTITY,
-      "--timestamp",
-      dmg,
-    ]);
-    await submit(dmg, dmg);
+    if (!unsigned) {
+      run("codesign", [
+        "--sign",
+        process.env.APPLE_SIGNING_IDENTITY,
+        "--timestamp",
+        dmg,
+      ]);
+      await submit(dmg, dmg);
+    }
   } else if (kind === "linux") {
     const debRoot = join(work, "deb");
     await linuxTree(debRoot, binary, "deb");

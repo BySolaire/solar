@@ -1,0 +1,145 @@
+name: Solar release (unsigned, draft)
+
+# A free GitHub release, without an Apple Developer ID (client decision
+# 2026-11-29). Started by hand, or by pushing a `solar-v<version>` tag (no
+# GitHub account needed for that); it only ever creates a *draft* release,
+# Apple Silicon only for tags. Publishing stays a separate, explicit click on
+# GitHub.
+on:
+  push:
+    tags: ["solar-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.17.0-preview.1"
+        required: true
+      intel:
+        description: "Also build for Intel Macs"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solar-release
+  cancel-in-progress: false
+
+jobs:
+  # Like the other release workflows: only a commit that already passed both
+  # required checks on a branch is built.
+  ci-gate:
+    name: CI green on this commit
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - name: Require "CI OK" and "Solar Preview OK"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for check in "CI OK" "Solar Preview OK"; do
+            name=$(jq -rn --arg v "$check" '$v|@uri')
+            passed=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=$name" --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+            if [ "$passed" -lt 1 ]; then
+              echo "::error::\"$check\" has not passed on $SHA. Push this commit to a branch, wait for green CI, then tag it."
+              exit 1
+            fi
+          done
+
+  build:
+    needs: [ci-gate]
+    name: Solar (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+        exclude:
+          - target: ${{ !inputs.intel && 'x86_64-apple-darwin' || 'none' }}
+    runs-on: macos-latest
+    env:
+      CARGO_BUILD_JOBS: 2
+      SOLAR_UNSIGNED: "1"
+    steps:
+      - name: Version from the input or the tag
+        env:
+          RAW: ${{ inputs.version || github.ref_name }}
+        run: echo "SOLAR_NATIVE_VERSION=${RAW#solar-v}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/solar
+          key: solar-release-${{ matrix.target }}
+      - run: npm ci
+      - run: node --test scripts/package-native.test.mjs scripts/package-native-unsigned.test.mjs
+      - name: Check the version
+        run: node --input-type=module -e 'import { previewVersion } from "./scripts/package-native.mjs"; previewVersion(process.argv[1]);' "$SOLAR_NATIVE_VERSION"
+      - name: Require a current macOS SDK and the Metal toolchain
+        run: |
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          if (( ${sdk%%.*} < 26 )); then echo "macOS SDK $sdk is too old" >&2; exit 1; fi
+          if ! xcrun metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+      - name: Install Rosetta to run the Intel build while packaging
+        if: matrix.target == 'x86_64-apple-darwin'
+        run: /usr/sbin/softwareupdate --install-rosetta --agree-to-license || arch -x86_64 /usr/bin/true
+      # No updater endpoint or key: automatic updates stay off in this build.
+      - name: Build optimized app
+        run: cargo build --locked --manifest-path crates/solar/Cargo.toml -p solar --target ${{ matrix.target }} --release
+      - name: Package (ad hoc signature, no notarization)
+        run: |
+          arch=$([ "${{ matrix.target }}" = aarch64-apple-darwin ] && echo aarch64 || echo x86_64)
+          node scripts/package-native.mjs macos "crates/solar/target/${{ matrix.target }}/release/solar" solar-dist "$arch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solar-${{ matrix.target }}
+          path: solar-dist/*.dmg
+          if-no-files-found: error
+
+  draft:
+    name: Draft release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Version from the input or the tag
+        env:
+          RAW: ${{ inputs.version || github.ref_name }}
+        run: echo "VERSION=${RAW#solar-v}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: solar-*
+          merge-multiple: true
+          path: solar-dist
+      - name: Checksums
+        run: |
+          cd solar-dist
+          for f in *.dmg; do mv "$f" "${f/SolarNative_/Solar_}"; done
+          sha256sum *.dmg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create the draft (never published here)
+        run: |
+          gh release create "solar-v$VERSION" solar-dist/*.dmg solar-dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --prerelease --title "Solar $VERSION" \
+            --notes-file docs/solar-release-notes.md
