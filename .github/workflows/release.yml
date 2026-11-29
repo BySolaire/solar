@@ -27,8 +27,9 @@ jobs:
       - name: Select release channel
         run: node scripts/release-channel.cjs
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.0
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Write Apple API key
@@ -472,7 +473,9 @@ jobs:
       - name: Select release channel
         run: node scripts/release-channel.cjs
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
 
       - name: Install Linux system dependencies
         run: bash scripts/install-linux-deps-debian.sh
@@ -578,7 +581,9 @@ jobs:
           node-version: 20
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
 
       - name: Install Enterprise Linux system dependencies
         run: bash scripts/install-linux-deps-fedora.sh
@@ -633,7 +638,9 @@ jobs:
       - name: Select release channel
         run: node scripts/release-channel.cjs
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
 
       - run: npm ci
 

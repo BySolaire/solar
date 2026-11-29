@@ -1,0 +1,7 @@
+# One Rust version for every machine and CI job. A newer stable can add clippy
+# lints, which would turn CI red without any code change. Bump on purpose, in
+# its own pull request, together with the workflows' `toolchain:` lines.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

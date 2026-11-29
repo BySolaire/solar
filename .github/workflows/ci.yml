@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # Every branch, so a branch can be checked before its pull request.
+    # Dependabot branches are checked through their pull requests.
+    branches-ignore: ['dependabot/**']
   pull_request:
+
+env:
+  TZ: UTC
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -21,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: node --test scripts/release-channel.test.cjs
 
   mobile:
@@ -95,35 +100,86 @@ jobs:
           key: host-runtime-v1-${{ runner.os }}-${{ runner.arch }}-native-${{ hashFiles('host/package.mjs') }}
       - run: npm run host:package
 
-  check:
+  # Split in two so that a failing web test no longer hides the Rust checks
+  # that run after it. Each step keeps its output in $RUNNER_TEMP/ci-logs and
+  # the last step turns failures into public annotations (job logs need admin
+  # rights on GitHub, annotations do not).
+  check-web:
+    env:
+      # Some tests read dates and git messages in the system language.
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    name: Web checks (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: mkdir -p "$RUNNER_TEMP/ci-logs"
+      - run: npm ci
+      - name: npm test
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/ci-logs/npm-test.log"
+      - name: tsc
+        run: npx tsc --noEmit 2>&1 | tee "$RUNNER_TEMP/ci-logs/tsc.log"
+      - name: Report failures
+        if: failure()
+        run: node scripts/ci/annotate-failures.mjs "$RUNNER_TEMP/ci-logs"
+
+  check-rust:
+    env:
+      # Some tests read dates and git messages in the system language.
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    name: Rust checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         run: bash scripts/install-linux-deps-debian.sh --sources /etc/apt/sources.list.d/ubuntu.sources
 
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@master
         with:
-          node-version: 20
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
+          toolchain: 1.100.0
           components: rustfmt, clippy
 
-      - run: npm ci
-      - run: npm test
-      - run: npx tsc --noEmit
-      - run: cargo fmt --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo check
-      - run: cargo test
+      - run: mkdir -p "$RUNNER_TEMP/ci-logs"
+      - name: cargo fmt
+        run: cargo fmt --check 2>&1 | tee "$RUNNER_TEMP/ci-logs/cargo-fmt.log"
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee "$RUNNER_TEMP/ci-logs/cargo-clippy.log"
+      - name: cargo check
+        run: cargo check 2>&1 | tee "$RUNNER_TEMP/ci-logs/cargo-check.log"
+      - name: cargo test
+        run: cargo test 2>&1 | tee "$RUNNER_TEMP/ci-logs/cargo-test.log"
+      - name: Report failures
+        if: failure()
+        run: node scripts/ci/annotate-failures.mjs "$RUNNER_TEMP/ci-logs"
 
   appimage:
     name: AppImage host libraries
@@ -169,11 +225,13 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.packaging.outputs.run == 'true'
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         if: steps.packaging.outputs.run == 'true'
+        with:
+          toolchain: 1.100.0
 
       - name: Install Linux system dependencies
         if: steps.packaging.outputs.run == 'true'
@@ -216,10 +274,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
 
       - run: npm ci
       - run: npm run build:fedora
@@ -308,3 +368,15 @@ jobs:
             echo "solar cannot load on EL 10" >&2
             exit 1
           fi
+
+  # The one check to require on main for this workflow.
+  ok:
+    name: CI OK
+    if: always()
+    needs: [release-channel, mobile, browser, host, check-web, check-rust, appimage, rpm, rpm-clean-install]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
+      - run: echo "All CI jobs passed."

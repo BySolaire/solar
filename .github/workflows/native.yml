@@ -2,28 +2,28 @@ name: Solar Preview
 
 on:
   push:
-    branches: [main, mc/migrate-solar-to-gpui]
+    # Every branch, so a branch can be checked before its pull request.
+    # Dependabot branches are checked through their pull requests.
+    branches-ignore: ['dependabot/**']
   workflow_dispatch:
+  # No path filter: "Solar Preview OK" is a required check on main, and a
+  # required check that never runs would block the pull request.
   pull_request:
-    paths:
-      - 'crates/solar-core/**'
-      - 'crates/solar/**'
-      - 'crates/mobile-link/**'
-      - 'vendor/gpui-pre*/**'
-      - 'scripts/*native*'
-      - 'scripts/native-editor/**'
-      - 'scripts/native-settings/**'
-      - 'package.json'
-      - '.github/workflows/native.yml'
-      - '.github/workflows/native-release.yml'
 
 permissions:
   contents: read
+
+env:
+  TZ: UTC
+  LANG: en_US.UTF-8
+  LC_ALL: en_US.UTF-8
 
 concurrency:
   group: native-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+# Each step keeps its output in $RUNNER_TEMP/ci-logs; on failure the last step
+# turns it into public annotations (job logs need admin rights on GitHub).
 jobs:
   core:
     name: Core (${{ matrix.os }})
@@ -32,34 +32,100 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.0
           components: clippy
       - name: Install Linux core dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y libdbus-1-dev pkg-config
-      - run: npm run native:test:dev
-      - run: cargo clippy --manifest-path crates/solar/Cargo.toml --locked -p solar-core --all-targets --profile native-dev -- -D warnings
-      - run: cargo test --manifest-path crates/solar/Cargo.toml --locked -p solar-core --profile native-dev
+      - run: mkdir -p "$RUNNER_TEMP/ci-logs"
+      - name: native scripts tests
+        run: npm run native:test:dev 2>&1 | tee "$RUNNER_TEMP/ci-logs/native-test-dev.log"
+      - name: clippy (solar-core)
+        run: cargo clippy --manifest-path crates/solar/Cargo.toml --locked -p solar-core --all-targets --profile native-dev -- -D warnings 2>&1 | tee "$RUNNER_TEMP/ci-logs/clippy-core.log"
+      - name: test (solar-core)
+        run: cargo test --manifest-path crates/solar/Cargo.toml --locked -p solar-core --profile native-dev 2>&1 | tee "$RUNNER_TEMP/ci-logs/test-core.log"
+      - name: Report failures
+        if: failure()
+        run: node scripts/ci/annotate-failures.mjs "$RUNNER_TEMP/ci-logs"
 
   desktop:
     name: Solar (macOS)
     runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
           components: rustfmt, clippy
-      - run: cargo fmt --manifest-path crates/solar/Cargo.toml --all --check
-      - run: cargo clippy --manifest-path crates/solar/Cargo.toml --locked -p solar-core -p solar --all-targets --profile native-dev -- -D warnings
-      - run: cargo test --manifest-path crates/solar/Cargo.toml --locked -p solar-core --profile native-dev
-      - run: cargo test --manifest-path crates/solar/Cargo.toml --locked -p solar --profile native-dev -- --test-threads=1
-      - run: cargo build --manifest-path crates/solar/Cargo.toml --locked -p solar --profile native-dev
+      - run: mkdir -p "$RUNNER_TEMP/ci-logs"
+      - name: fmt
+        run: cargo fmt --manifest-path crates/solar/Cargo.toml --all --check 2>&1 | tee "$RUNNER_TEMP/ci-logs/fmt.log"
+      - name: clippy
+        run: cargo clippy --manifest-path crates/solar/Cargo.toml --locked -p solar-core -p solar --all-targets --profile native-dev -- -D warnings 2>&1 | tee "$RUNNER_TEMP/ci-logs/clippy.log"
+      - name: test (solar-core)
+        run: cargo test --manifest-path crates/solar/Cargo.toml --locked -p solar-core --profile native-dev 2>&1 | tee "$RUNNER_TEMP/ci-logs/test-core.log"
+      - name: test (solar)
+        run: cargo test --manifest-path crates/solar/Cargo.toml --locked -p solar --profile native-dev -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/ci-logs/test-solar.log"
+      - name: build
+        run: cargo build --manifest-path crates/solar/Cargo.toml --locked -p solar --profile native-dev 2>&1 | tee "$RUNNER_TEMP/ci-logs/build.log"
+      - name: Report failures
+        if: failure()
+        run: node scripts/ci/annotate-failures.mjs "$RUNNER_TEMP/ci-logs"
 
+  desktop-linux:
+    name: Solar (Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          components: clippy
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y clang pkg-config libfontconfig1-dev libfreetype6-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-randr0-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libx11-xcb-dev libegl1-mesa-dev libvulkan-dev libdbus-1-dev
+      - run: mkdir -p "$RUNNER_TEMP/ci-logs"
+      - name: clippy
+        run: cargo clippy --manifest-path crates/solar/Cargo.toml --locked -p solar --all-targets --profile native-dev -- -D warnings 2>&1 | tee "$RUNNER_TEMP/ci-logs/clippy.log"
+      - name: test (solar)
+        run: cargo test --manifest-path crates/solar/Cargo.toml --locked -p solar --profile native-dev -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/ci-logs/test-solar.log"
+      - name: Report failures
+        if: failure()
+        run: node scripts/ci/annotate-failures.mjs "$RUNNER_TEMP/ci-logs"
+
+  # The one check to require on main for this workflow.
+  ok:
+    name: Solar Preview OK
+    if: always()
+    needs: [core, desktop, desktop-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: exit 1
+      - run: echo "All Solar Preview jobs passed."
