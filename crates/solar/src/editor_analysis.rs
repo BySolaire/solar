@@ -84,6 +84,23 @@ fn byte(source: &str, offset: usize) -> usize {
 fn utf16(source: &str, at: usize) -> usize {
     source[..at].encode_utf16().count()
 }
+/// CPU time spent by the calling thread, where the platform reports it;
+/// elapsed wall time otherwise.
+fn thread_clock() -> Duration {
+    #[cfg(unix)]
+    {
+        let mut now = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: `now` is a valid, writable timespec for the call.
+        if unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut now) } == 0 {
+            return Duration::new(now.tv_sec as u64, now.tv_nsec as u32);
+        }
+    }
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    START.get_or_init(Instant::now).elapsed()
+}
 fn runtime() -> Result<(Runtime, Context), String> {
     let runtime = Runtime::new().map_err(|e| e.to_string())?;
     runtime.set_memory_limit(256 * 1024 * 1024);
@@ -369,8 +386,11 @@ pub(crate) fn analyze(
             .map_or(0, str::len),
     );
     let budget = Duration::from_secs(bytes.div_ceil(64 * 1024).clamp(2, 30) as u64);
-    let deadline = Instant::now() + budget;
-    runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() > deadline)));
+    // Counted in this thread's CPU time, so a busy machine (agents building,
+    // a parallel test run) does not cut the analysis short and drop the
+    // highlighting of a large file. The runtime only runs on this thread.
+    let deadline = thread_clock() + budget;
+    runtime.set_interrupt_handler(Some(Box::new(move || thread_clock() > deadline)));
     let context = Context::full(&runtime).map_err(|e| e.to_string())?;
     let json = context
         .with(|ctx| -> rquickjs::Result<String> {
