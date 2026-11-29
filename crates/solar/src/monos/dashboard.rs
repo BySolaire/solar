@@ -586,6 +586,7 @@ impl Monos {
                 None => (false, "Idle".to_string()),
             },
         };
+        let waiting = state == "needs-you";
         let header = div()
             .flex_shrink_0()
             .w_full()
@@ -599,11 +600,22 @@ impl Monos {
             .child(
                 div()
                     .size(px(48.))
+                    .relative()
                     .flex_shrink_0()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(avatar::avatar(&mono.mascot, mono.color, state, 44., false)),
+                    .child(avatar::avatar(&mono.mascot, mono.color, state, 44., false))
+                    // The waiting marker, right of the large avatar.
+                    .when(waiting, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .right(px(-6.))
+                                .bottom(px(6.))
+                                .child(avatar::waiting_marker()),
+                        )
+                    }),
             )
             .child(
                 div()
@@ -621,30 +633,54 @@ impl Monos {
                             .text_color(content(1.))
                             .child(mono.label()),
                     )
-                    .child(
-                        div()
-                            .debug_selector(|| "mono-dashboard-ticker".into())
-                            .min_w_0()
-                            .flex()
-                            .items_center()
-                            .gap_1p5()
-                            .text_size(px(12.))
-                            .text_color(if state == "needs-you" {
-                                accent_color()
-                            } else {
-                                content(0.55)
-                            })
-                            .when(live, |d| {
-                                d.child(div().size(px(6.)).flex_shrink_0().rounded_full().bg(
-                                    if state == "needs-you" {
-                                        accent_color()
-                                    } else {
-                                        tint
-                                    },
+                    .when(waiting, |d| {
+                        // Waiting: the status leads to the question (click,
+                        // Return or Space), in neutral white, not Solar blue.
+                        let id = mono.id.clone();
+                        d.child(
+                            keyboard_control(div().id("mono-dashboard-waiting"))
+                                .debug_selector(|| "mono-dashboard-waiting".into())
+                                .role(Role::Button)
+                                .aria_label(format!(
+                                    "{} is waiting for your input. Open the question",
+                                    mono.label()
                                 ))
-                            })
-                            .child(div().min_w_0().truncate().child(ticker)),
-                    ),
+                                .self_start()
+                                .ml(px(-5.))
+                                .px(px(4.))
+                                .rounded(px(4.))
+                                .cursor_pointer()
+                                .text_size(px(12.))
+                                .text_color(content(1.))
+                                .hover(|s| s.bg(content(0.08)))
+                                .child("Waiting for your input")
+                                .on_click(cx.listener(move |this, _, w, cx| {
+                                    this.open_to_request(&id, w, cx)
+                                })),
+                        )
+                    })
+                    .when(!waiting, |d| {
+                        d.child(
+                            div()
+                                .debug_selector(|| "mono-dashboard-ticker".into())
+                                .min_w_0()
+                                .flex()
+                                .items_center()
+                                .gap_1p5()
+                                .text_size(px(12.))
+                                .text_color(content(0.55))
+                                .when(live, |d| {
+                                    d.child(div().size(px(6.)).flex_shrink_0().rounded_full().bg(
+                                        if state == "needs-you" {
+                                            accent_color()
+                                        } else {
+                                            tint
+                                        },
+                                    ))
+                                })
+                                .child(div().min_w_0().truncate().child(ticker)),
+                        )
+                    }),
             );
 
         // Contributions: placeholder history until they are recorded.

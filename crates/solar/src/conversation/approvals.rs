@@ -36,6 +36,27 @@ impl State {
 }
 
 impl Conversation {
+    /// Puts the keyboard on what the agent asks, a question or a permission
+    /// request, when the user comes to it from the waiting signal. Whether
+    /// there was one.
+    pub(crate) fn focus_pending_request(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if let Some((card, _)) = self.questions.front() {
+            let focus = card.focus_handle(cx);
+            window.focus(&focus, cx);
+            return true;
+        }
+        if !self.approvals.is_empty() {
+            let focus = self.approval_ui.focus(cx);
+            window.focus(&focus, cx);
+            return true;
+        }
+        false
+    }
+
     pub(super) fn approval_shelf(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let width = self.composer_anchor.get().map(|bounds| bounds.size.width);
         let focus = self.approval_ui.focus(cx);
@@ -155,6 +176,28 @@ impl Conversation {
             .debug_selector(|| "approval-shelf".into())
             .child(self.approval_ui.motion.card(card, card_width, window))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+impl Conversation {
+    /// Makes the agent wait on a permission request, for tests elsewhere.
+    pub(crate) fn wait_on_test_approval(&mut self, cx: &mut Context<Self>) {
+        self.approvals.push_back(Approval {
+            id: "test-approval".into(),
+            title: "Run a command?".into(),
+            detail: String::new(),
+            can_remember: false,
+        });
+        cx.notify();
+    }
+    /// Whether the permission request has the keyboard, for tests elsewhere.
+    pub(crate) fn approval_has_focus(&self, window: &Window, cx: &App) -> bool {
+        self.approval_ui
+            .focus
+            .borrow()
+            .as_ref()
+            .is_some_and(|focus| focus.contains_focused(window, cx))
     }
 }
 

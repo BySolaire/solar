@@ -34,3 +34,37 @@ pub(crate) fn picker_avatar(name: &str, color: u32, side: f32) -> AnyElement {
         .fill_parent()
         .into_any_element()
 }
+
+/// The fixed "waiting for your input" marker (Identité & Design System,
+/// `02-identite/design-system/icons/waiting-for-input.svg`; validated mock-up
+/// `04-maquettes/signal-attente/`): a 14 pt light disc with a dark question
+/// mark in a 16 pt frame. It stands beside a Mono that waits for an answer,
+/// still and colourless, so it reads without motion or colour.
+pub(crate) fn waiting_marker() -> gpui::Div {
+    use gpui::{div, px, rgb, svg};
+    div()
+        .debug_selector(|| "waiting-marker".into())
+        .size(px(16.))
+        .flex_shrink_0()
+        .relative()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .size(px(14.))
+                .rounded_full()
+                .bg(rgb(0xE0E0E0))
+                .border_1()
+                .border_color(rgb(0x171717)),
+        )
+        .child(
+            svg()
+                .path("waiting-for-input")
+                .absolute()
+                .top_0()
+                .left_0()
+                .size(px(16.))
+                .text_color(rgb(0x171717)),
+        )
+}

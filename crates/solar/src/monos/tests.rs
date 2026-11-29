@@ -2839,3 +2839,47 @@ fn the_screen_reader_hears_a_mono_start_and_finish_once_each(cx: &mut TestAppCon
         [format!("{name} is working"), format!("{name} finished")]
     );
 }
+
+#[gpui::test]
+fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let s = setup(cx);
+    cx.run_until_parked();
+    let chat = s.manager.read_with(cx, |m, _| m.chats[&s.id].clone());
+    let name = s
+        .manager
+        .read_with(cx, |m, _| m.roster.get(&s.id).unwrap().label());
+    crate::a11y::take_spoken();
+    chat.update(cx, |c, cx| c.wait_on_test_approval(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        crate::a11y::take_spoken(),
+        [format!("{name} is waiting for your input")],
+        "announced once"
+    );
+    let visual = &mut gpui::VisualTestContext::from_window(s.window.into(), cx);
+    visual.refresh().unwrap();
+    // The Mono page's status leads to the request.
+    let link = visual.debug_bounds("mono-dashboard-waiting").unwrap();
+    assert!(visual.debug_bounds("waiting-marker").is_some());
+    visual.simulate_click(link.center(), Default::default());
+    visual.run_until_parked();
+    let handle: gpui::AnyWindowHandle = s.window.into();
+    handle
+        .update(visual, |_, w, cx| {
+            assert!(
+                chat.read(cx).approval_has_focus(w, cx),
+                "the request has the keyboard"
+            )
+        })
+        .unwrap();
+    // Folded, the rail widens the waiting Mono's case for its marker.
+    s.window
+        .update(visual, |shell, w, cx| shell.toggle_sidebar(w, cx))
+        .unwrap();
+    visual.refresh().unwrap();
+    visual.run_until_parked();
+    let selector: &'static str = Box::leak(format!("focused-rail-mono-{}", s.id).into_boxed_str());
+    let case = visual.debug_bounds(selector).unwrap();
+    assert_eq!(case.size.width, gpui::px(54.));
+}

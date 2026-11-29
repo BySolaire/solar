@@ -1361,11 +1361,12 @@ impl Monos {
                 // the end of every row.
                 let unread = if active { 0 } else { unread };
                 let label = if unread == 0 {
-                    format!("{}, {state}", mono.label())
+                    format!("{}, {}", mono.label(), icon_rail::spoken_status(state))
                 } else {
                     format!(
-                        "{}, {state}, {unread} new {}",
+                        "{}, {}, {unread} new {}",
                         mono.label(),
+                        icon_rail::spoken_status(state),
                         if unread == 1 { "reply" } else { "replies" }
                     )
                 };
@@ -1422,6 +1423,11 @@ impl Monos {
                                 )
                             }),
                     )
+                    // The waiting marker, 5 pt after the avatar (the row's
+                    // gap is 8).
+                    .when(state == "needs-you" && !original, |d| {
+                        d.child(div().ml(px(-3.)).child(avatar::waiting_marker()))
+                    })
                     .when(!compact, |d| {
                         d.child(
                             div()
@@ -1503,7 +1509,7 @@ impl Monos {
                         if std::mem::take(&mut this.skip_click) {
                             return;
                         }
-                        this.open(&id, w, cx);
+                        this.open_to_request(&id, w, cx);
                     }))
                     .on_mouse_down(
                         MouseButton::Right,

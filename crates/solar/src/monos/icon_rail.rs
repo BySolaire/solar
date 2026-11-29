@@ -83,6 +83,7 @@ impl Monos {
                         .map(|v| v.read(cx).mono_status())
                         .unwrap_or("idle");
                     let name: SharedString = mono.label().into();
+                    let waiting = state == "needs-you";
                     let id = mono.id.clone();
                     let context = mono.id.clone();
                     let focus = self
@@ -101,7 +102,7 @@ impl Monos {
                         .track_focus(&focus)
                         .tab_stop(true)
                         .role(Role::Button)
-                        .aria_label(format!("{name}, {state}"))
+                        .aria_label(format!("{name}, {}", spoken_status(state)))
                         .aria_selected(active)
                         .when(self.icon_rail_tip.as_deref() == Some(id.as_str()), |d| {
                             d.child(self.icon_rail_anchor.probe())
@@ -113,7 +114,11 @@ impl Monos {
                             })
                         })
                         .cursor_pointer()
-                        .size(px(32.))
+                        // Waiting: the avatar, 2 pt, the marker, in a 54 pt
+                        // wide case (validated mock-up).
+                        .h(px(32.))
+                        .w(px(if waiting { 54. } else { 32. }))
+                        .gap(px(2.))
                         .flex_shrink_0()
                         .rounded(px(8.))
                         .flex()
@@ -125,7 +130,10 @@ impl Monos {
                         .border_color(gpui::transparent_black())
                         .focus_visible(|s| s.border_color(content(0.55)))
                         .child(avatar::avatar(&mono.mascot, mono.color, state, 16., true))
-                        .on_click(cx.listener(move |this, _, w, cx| this.open(&id, w, cx)))
+                        .when(waiting, |d| d.child(avatar::waiting_marker()))
+                        .on_click(
+                            cx.listener(move |this, _, w, cx| this.open_to_request(&id, w, cx)),
+                        )
                         .on_mouse_down(
                             MouseButton::Right,
                             cx.listener(move |this, event: &gpui::MouseDownEvent, w, cx| {
@@ -134,7 +142,15 @@ impl Monos {
                         )
                 }))
                 .children(self.icon_rail_tip.as_ref().and_then(|id| {
-                    let name = self.roster.get(id)?.label();
+                    let waiting = self
+                        .chats
+                        .get(id)
+                        .is_some_and(|chat| chat.read(cx).mono_status() == "needs-you");
+                    let name = if waiting {
+                        "Waiting for your input".to_string()
+                    } else {
+                        self.roster.get(id)?.label()
+                    };
                     Some(rail_tip(
                         "focused-rail-mono-tip",
                         &self.icon_rail_anchor,
@@ -209,5 +225,38 @@ pub(super) fn status_key(status: &str) -> &'static str {
         "needs-you" => "needs-you",
         "working" => "working",
         _ => "idle",
+    }
+}
+
+/// A Mono's status as VoiceOver says it.
+pub(crate) fn spoken_status(status: &str) -> &'static str {
+    match status {
+        "needs-you" => "waiting for your input",
+        "working" => "working",
+        _ => "idle",
+    }
+}
+
+impl Monos {
+    /// Opens the Mono and, when it waits for an answer, puts the keyboard
+    /// on its question or permission request (the waiting signal's click or
+    /// Return).
+    pub(crate) fn open_to_request(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open(id, window, cx);
+        let waiting = self
+            .chats
+            .get(id)
+            .filter(|chat| chat.read(cx).mono_status() == "needs-you")
+            .cloned();
+        if let Some(chat) = waiting {
+            window.defer(cx, move |window, cx| {
+                chat.update(cx, |chat, cx| chat.focus_pending_request(window, cx));
+            });
+        }
     }
 }
