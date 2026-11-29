@@ -932,7 +932,9 @@ mod tests {
             .collect();
         let visible_height = occupied_rows.last().unwrap() - occupied_rows.first().unwrap() + 1;
         let points = 18.0 * visible_height as f64 / height as f64;
-        assert!((points - 16.0).abs() < 0.05, "mark height: {points}pt");
+        // The padding is a whole number of pixels, so a mark whose height is
+        // not a multiple of 16 lands just under 16pt (Solar's "S": 15.91pt).
+        assert!((points - 16.0).abs() < 0.1, "mark height: {points}pt");
         assert_eq!(
             *occupied_rows.first().unwrap(),
             height - occupied_rows.last().unwrap() - 1
