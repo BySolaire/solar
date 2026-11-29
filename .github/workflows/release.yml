@@ -9,6 +9,31 @@ permissions:
   contents: read
 
 jobs:
+  # A release only starts from a commit that passed both required checks on a
+  # branch first (see the main branch ruleset).
+  ci-gate:
+    name: CI green on this commit
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - name: Require "CI OK" and "Solar Preview OK"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for check in "CI OK" "Solar Preview OK"; do
+            name=$(jq -rn --arg v "$check" '$v|@uri')
+            passed=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=$name" --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+            if [ "$passed" -lt 1 ]; then
+              echo "::error::\"$check\" has not passed on $SHA. Push this commit to a branch, wait for green CI, then tag it."
+              exit 1
+            fi
+          done
+
   release:
     needs: [linux, linux-rpm, windows, host]
     runs-on: macos-latest
@@ -425,6 +450,7 @@ jobs:
             --endpoint-url "$ENDPOINT"
 
   host:
+    needs: [ci-gate]
     name: Standalone host packages
     strategy:
       fail-fast: false
@@ -460,6 +486,7 @@ jobs:
           if-no-files-found: error
 
   linux:
+    needs: [ci-gate]
     name: Linux packages
     runs-on: ubuntu-22.04
     steps:
@@ -560,6 +587,7 @@ jobs:
           if-no-files-found: error
 
   linux-rpm:
+    needs: [ci-gate]
     name: Linux rpm package
     runs-on: ubuntu-latest
     # Build on EL 10 so the published rpm's glibc requirement matches the
@@ -625,6 +653,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    needs: [ci-gate]
     name: Windows packages
     runs-on: windows-latest
     steps:

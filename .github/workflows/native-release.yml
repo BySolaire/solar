@@ -12,7 +12,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A release only starts from a commit that passed both required checks on a
+  # branch first (see the main branch ruleset).
+  ci-gate:
+    name: CI green on this commit
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - name: Require "CI OK" and "Solar Preview OK"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for check in "CI OK" "Solar Preview OK"; do
+            name=$(jq -rn --arg v "$check" '$v|@uri')
+            passed=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=$name" --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+            if [ "$passed" -lt 1 ]; then
+              echo "::error::\"$check\" has not passed on $SHA. Push this commit to a branch, wait for green CI, then tag it."
+              exit 1
+            fi
+          done
+
   build:
+    needs: [ci-gate]
     name: Native preview (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -179,6 +205,7 @@ jobs:
           rm -f "$RUNNER_TEMP/native-signing.p12" "$RUNNER_TEMP/native-notary.p8"
 
   rpm:
+    needs: [ci-gate]
     name: Native preview (Enterprise Linux rpm)
     runs-on: ubuntu-latest
     container: almalinux:10
