@@ -63,7 +63,6 @@ jobs:
     runs-on: macos-latest
     env:
       CARGO_BUILD_JOBS: 2
-      SOLAR_UNSIGNED: "1"
     steps:
       - name: Version from the input or the tag
         env:
@@ -101,6 +100,9 @@ jobs:
       - name: Build optimized app
         run: cargo build --locked --manifest-path crates/solar/Cargo.toml -p solar --target ${{ matrix.target }} --release
       - name: Package (ad hoc signature, no notarization)
+        # Only here: the packaging tests above check the signed path too.
+        env:
+          SOLAR_UNSIGNED: "1"
         run: |
           arch=$([ "${{ matrix.target }}" = aarch64-apple-darwin ] && echo aarch64 || echo x86_64)
           node scripts/package-native.mjs macos "crates/solar/target/${{ matrix.target }}/release/solar" solar-dist "$arch"

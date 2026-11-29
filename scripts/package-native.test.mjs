@@ -78,6 +78,8 @@ if (name === 'xcrun' && args[0] === 'stapler' && process.env.NATIVE_TEST_STAPLER
     const overrides = {
       PATH: `${bin}${delimiter}${process.env.PATH}`,
       APPLE_SIGNING_IDENTITY: "Developer ID Application: Fixture (TESTTEAM)",
+      // The signed path, whatever the job around it sets.
+      SOLAR_UNSIGNED: "",
       APPLE_API_KEY_PATH: join(directory, "fixture.p8"),
       APPLE_API_KEY: "FIXTURE",
       APPLE_API_ISSUER: "fixture-issuer",
