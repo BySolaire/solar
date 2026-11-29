@@ -593,7 +593,7 @@ fn original_monos_leave_project_tabs_unchanged_and_close_as_surfaces(cx: &mut Te
             })
             .unwrap();
         visual.run_until_parked();
-        visual.simulate_keystrokes("cmd-w");
+        visual.simulate_keystrokes("secondary-w");
         visual.run_until_parked();
         window
             .read_with(visual, |shell, cx| {
@@ -738,10 +738,14 @@ fn original_app_surfaces_keep_icon_rail_and_remember_closed_sessions(cx: &mut Te
                             "{surface:?} paints content tint behind the traffic lights"
                         );
                     }
-                    assert!(
-                        painted_at(pane_fill(), 60., 50.),
-                        "the destination body retains its content tint"
-                    );
+                    // Solar on main-pane glass paints no body tint of its own:
+                    // the window's glass shows through (client, 2026-11-25).
+                    if crate::theme::main_pane_fill().a > 0. {
+                        assert!(
+                            painted_at(pane_fill(), 60., 50.),
+                            "the destination body retains its content tint"
+                        );
+                    }
                 })
                 .unwrap();
         }
@@ -933,7 +937,7 @@ fn new_layout_app_tabs_survive_frame_changes_and_close_like_session_tabs(cx: &mu
         visual.simulate_click(close.center(), Default::default());
         visual.run_until_parked();
         for _ in 0..2 {
-            visual.simulate_keystrokes("cmd-w");
+            visual.simulate_keystrokes("secondary-w");
             visual.run_until_parked();
         }
         window

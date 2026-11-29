@@ -831,6 +831,17 @@ mod composer_tests {
         let _restore = Restore(TOKENS.with(|tokens| *tokens.borrow()));
         let mut preferences = crate::settings::Preferences::default();
         assert_eq!(preferences.workspace_theme, "solar");
+        // Where the compositor blurs (macOS, Windows), Solar defaults to glass
+        // with a see-through main pane (client, 2026-11-23 and 2026-11-25).
+        if GLASS_PLATFORM {
+            configure(&preferences, false);
+            assert!(solar());
+            assert_eq!(pane_fill().a, 0.28);
+            assert_eq!(inset_pane_fill().a, 0.);
+        }
+        // The rest checks the opaque window, as on Linux or with glass off.
+        preferences.sidebar_opacity = 100;
+        preferences.body_glass = false;
         configure(&preferences, false);
         assert!(solar());
         // One opaque black for the sidebar, the pane and its inset card.
