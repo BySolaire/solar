@@ -1,0 +1,6 @@
+# Faux positifs vérifiés le 2026-11-29 (DevOps & QA technique) :
+# identité de test publique, faux jeton dans un test, clé de stockage local, illustration JSON.
+44e4669d7f60b199aa4066be100e7e0e64d64816:crates/mobile-link/tests/fixtures/legacy-identity.json:generic-api-key:4
+44e4669d7f60b199aa4066be100e7e0e64d64816:crates/solar-core/src/mono/tests.rs:generic-api-key:36
+44e4669d7f60b199aa4066be100e7e0e64d64816:src/features/inbox/model/ciRepairTracking.ts:generic-api-key:14
+44e4669d7f60b199aa4066be100e7e0e64d64816:mobile/modules/solar-link/ios/Resources/transcript-artwork.json:generic-api-key:1

@@ -38,6 +38,15 @@ function logsFrom(args) {
   return files;
 }
 
+// Annotations need a path relative to the repository, with forward slashes.
+function repoPath(file) {
+  if (!file) return file;
+  let path = file.replace(/\\/g, "/");
+  const root = (process.env.GITHUB_WORKSPACE || "").replace(/\\/g, "/").replace(/\/$/, "");
+  if (root && path.startsWith(`${root}/`)) path = path.slice(root.length + 1);
+  return path;
+}
+
 export function findFailures(text) {
   const lines = stripAnsi(text).split(/\r?\n/);
   const found = [];
@@ -53,7 +62,7 @@ export function findFailures(text) {
     let file;
     let line;
     for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
-      const loc = /^\s*--> ([^:]+):(\d+):\d+/.exec(lines[j]);
+      const loc = /^\s*--> ((?:[A-Za-z]:)?[^:]+):(\d+):\d+/.exec(lines[j]);
       if (loc) {
         file = loc[1];
         line = Number(loc[2]);
@@ -78,7 +87,7 @@ export function findFailures(text) {
     let line;
     for (let j = i + 1; j < lines.length && !/^---- .+ stdout ----$/.test(lines[j]) && lines[j] !== "failures:"; j++) {
       body.push(lines[j]);
-      const at = /panicked at ([^:]+):(\d+):\d+:?/.exec(lines[j]);
+      const at = /panicked at ((?:[A-Za-z]:)?[^:]+):(\d+):\d+:?/.exec(lines[j]);
       if (at && !file) {
         file = at[1];
         line = Number(at[2]);
@@ -123,9 +132,9 @@ function main() {
     if (failures.length === 0) {
       const tail = stripAnsi(text).trimEnd().split(/\r?\n/).slice(-30).join("\n");
       if (!tail) continue;
-      // A log without a recognised failure is only reported when it is the
-      // log of the step that failed; callers pass that log explicitly.
-      if (files.length > 1 && !/error|FAILED|failed|panicked/i.test(tail)) continue;
+      // Logs of steps that passed are skipped: only a tail that ends on a
+      // failure marker is reported.
+      if (!/^(error\b|FAIL\b)|test result: FAILED|npm ERR!|exit code [1-9]|Error:/m.test(tail)) continue;
       failures.push({ kind: "other", title: `${step}: end of log`, message: tail });
     }
     summary.push(`### ${step}`, "");
@@ -135,7 +144,7 @@ function main() {
     const room = failures.length > MAX_ANNOTATIONS - emitted ? MAX_ANNOTATIONS - emitted - 1 : failures.length;
     for (const f of failures.slice(0, Math.max(0, room))) {
       const props = [`title=${escapeProp(f.title)}`];
-      if (f.file) props.push(`file=${escapeProp(f.file)}`);
+      if (f.file) props.push(`file=${escapeProp(repoPath(f.file))}`);
       if (f.line) props.push(`line=${f.line}`);
       console.log(`::error ${props.join(",")}::${escapeData(f.message.slice(0, MAX_MESSAGE) || f.title)}`);
       emitted++;

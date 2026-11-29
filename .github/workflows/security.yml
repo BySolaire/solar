@@ -1,0 +1,76 @@
+name: Security
+
+# Dependency advisories and secret scanning, with free tools only.
+# Not a required check on main: a new advisory published upstream should not
+# block unrelated work. It runs on every change and every Monday, and a red run
+# here is a task to schedule.
+on:
+  push:
+    branches-ignore: ['dependabot/**']
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust advisories (cargo audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      # Known advisories that need a major upgrade, ignored until it lands:
+      # - RUSTSEC-2026-0459 libsqlite3-sys 0.38 (bundled SQLite): needs rusqlite with libsqlite3-sys >= 0.39.
+      # - RUSTSEC-2026-0367/0368/0369/0429/0545/0548 zip 4.6 (Tauri app only): needs zip >= 9.
+      - name: Desktop app (crates/solar)
+        run: cargo audit --file crates/solar/Cargo.lock --ignore RUSTSEC-2026-0459
+      - name: Tauri app and mobile link (root)
+        run: >-
+          cargo audit --file Cargo.lock
+          --ignore RUSTSEC-2026-0459
+          --ignore RUSTSEC-2026-0367 --ignore RUSTSEC-2026-0368 --ignore RUSTSEC-2026-0369
+          --ignore RUSTSEC-2026-0429 --ignore RUSTSEC-2026-0545 --ignore RUSTSEC-2026-0548
+
+  npm:
+    name: npm advisories (shipped code)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Desktop web code (high and critical only)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Mobile app (report only, owned by the mobile team)
+        continue-on-error: true
+        working-directory: mobile
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.28.0
+      GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (MIT, pinned and checksummed)
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+      # Reviewed false positives are listed in .gitleaksignore.
+      - name: Scan the whole history
+        run: ./gitleaks git --no-banner --redact --exit-code 1 .

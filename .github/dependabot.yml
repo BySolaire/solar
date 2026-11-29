@@ -1,0 +1,11 @@
+# Security updates for npm and Cargo are already on (repository settings).
+# This only keeps the GitHub Actions used by the workflows current, once a week.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
