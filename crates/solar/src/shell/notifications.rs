@@ -143,6 +143,8 @@ impl Shell {
         }
         let summary = chat.summary.clone();
         let body = chat.notification_reply_body(cx);
+        // Monos announce themselves (`Monos::announce_status`).
+        crate::a11y::announce(&format!("{} finished", spoken_title(&summary)));
         self.deliver_session_notice(
             &summary,
             "agentFinished",
@@ -426,6 +428,16 @@ impl Shell {
                 && let Some(view) = self.notification_chat(id, cx)
             {
                 let summary = view.read(cx).summary.clone();
+                if !self
+                    .monos
+                    .as_ref()
+                    .is_some_and(|monos| monos.read(cx).is_mono_session(id))
+                {
+                    crate::a11y::announce(&format!(
+                        "{} is waiting for your input",
+                        spoken_title(&summary)
+                    ));
+                }
                 let body = if input.kind == approvals::InputKind::Approval {
                     format!("Approve: {}", input.label)
                 } else {
@@ -1535,5 +1547,15 @@ mod whats_new_tests {
         wheel(visual, pane.center());
         wheel(visual, pane.origin + point(px(8.), px(8.)));
         assert_eq!(offset(visual), open_position);
+    }
+}
+
+/// How the screen reader names a session in its announcements.
+fn spoken_title(summary: &solar_core::store::Session) -> String {
+    let title = summary.title.trim();
+    if title.is_empty() {
+        "Your session".into()
+    } else {
+        title.to_string()
     }
 }

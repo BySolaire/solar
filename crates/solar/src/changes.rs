@@ -1166,33 +1166,40 @@ impl Changes {
                     .flex()
                     .child(self.commit_anchor.probe())
                     .child(
-                        div()
-                            .id("commit")
-                            .role(Role::Button)
-                            .aria_label(if amend { "Amend Commit" } else { "Commit" })
-                            .h(px(28.))
-                            .min_w_0()
-                            .flex_1()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .gap(px(6.))
-                            .rounded_l_md()
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .bg(face)
-                            .text_color(ink)
-                            .child(icon("check-2", 14.).text_color(ink))
-                            .child(if amend { "Amend Commit" } else { "Commit" })
-                            .when(can_commit, |d| {
-                                d.on_click(cx.listener(|this, _, window, cx| {
-                                    this.commit(false, false, window, cx)
-                                }))
-                            }),
+                        {
+                            // Reachable from the keyboard while it can
+                            // commit (QA audit B3).
+                            let button = div().id("commit");
+                            if can_commit {
+                                keyboard_control(button)
+                            } else {
+                                button
+                            }
+                        }
+                        .role(Role::Button)
+                        .aria_label(if amend { "Amend Commit" } else { "Commit" })
+                        .h(px(28.))
+                        .min_w_0()
+                        .flex_1()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(6.))
+                        .rounded_l_md()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .bg(face)
+                        .text_color(ink)
+                        .child(icon("check-2", 14.).text_color(ink))
+                        .child(if amend { "Amend Commit" } else { "Commit" })
+                        .when(can_commit, |d| {
+                            d.on_click(cx.listener(|this, _, window, cx| {
+                                this.commit(false, false, window, cx)
+                            }))
+                        }),
                     )
                     .child(
-                        div()
-                            .id("commit-options")
+                        keyboard_control(div().id("commit-options"))
                             .role(Role::Button)
                             .aria_label("Commit options")
                             .aria_expanded(menu_open)

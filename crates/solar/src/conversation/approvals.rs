@@ -1,36 +1,63 @@
 //! Permission requests use the queued-message shelf and its upward reveal.
 use super::*;
+use gpui::{App, FocusHandle};
 use std::cell::RefCell;
 
 #[derive(Default)]
 pub(super) struct State {
     current: RefCell<Option<String>>,
     motion: composer_shelf::Motion,
+    /// The card, which takes the keyboard when a request arrives (QA audit
+    /// B2), as a question card does.
+    focus: RefCell<Option<FocusHandle>>,
 }
 
 impl State {
-    fn sync(&self, id: Option<&str>, animate: bool) {
+    /// Whether `id` is a request not shown before.
+    fn sync(&self, id: Option<&str>, animate: bool) -> bool {
         let mut current = self.current.borrow_mut();
+        let mut arrived = false;
         if current.as_deref() != id {
             *current = id.map(str::to_owned);
             if let Some(id) = id {
                 self.motion.insert(id, true, animate);
+                arrived = true;
             }
         }
         self.motion.retain(id.into_iter(), animate);
+        arrived
+    }
+    fn focus(&self, cx: &mut App) -> FocusHandle {
+        self.focus
+            .borrow_mut()
+            .get_or_insert_with(|| cx.focus_handle())
+            .clone()
     }
 }
 
 impl Conversation {
     pub(super) fn approval_shelf(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let width = self.composer_anchor.get().map(|bounds| bounds.size.width);
-        self.approval_ui.sync(
+        let focus = self.approval_ui.focus(cx);
+        let had_focus = focus.contains_focused(window, cx);
+        let arrived = self.approval_ui.sync(
             self.approvals.front().map(|approval| approval.id.as_str()),
             !cx.reduce_motion() && width.is_some(),
         );
         let Some(approval) = self.approvals.front() else {
+            // Answered: the keyboard goes back to the composer.
+            if had_focus {
+                let composer = self.input.focus_handle(cx);
+                window.defer(cx, move |window, cx| window.focus(&composer, cx));
+            }
             return div().into_any_element();
         };
+        if arrived {
+            // The request takes the keyboard: Tab between its answers,
+            // Esc denies, Cmd-Return (Ctrl-Return) allows once.
+            let focus = focus.clone();
+            window.defer(cx, move |window, cx| window.focus(&focus, cx));
+        }
         let mut ink = shell_fill();
         ink.a = 1.;
         let deny_id = approval.id.clone();
@@ -70,9 +97,23 @@ impl Conversation {
                     })),
             );
         // The question and its answers share one row; any detail follows below.
+        let keys_id = approval.id.clone();
         let card = composer_shelf::card("approval-request", self.classic_layout)
+            .track_focus(&focus)
             .role(Role::Group)
             .aria_label(approval.title.clone())
+            .aria_description("Esc denies. Command-Return allows once.")
+            .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
+                let stroke = &event.keystroke;
+                let command = stroke.modifiers.platform || stroke.modifiers.control;
+                let decision = match stroke.key.as_str() {
+                    "escape" if !stroke.modifiers.modified() => Decision::Deny,
+                    "enter" if command => Decision::Allow,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                this.decide_notification_request(&keys_id, decision, cx);
+            }))
             .child(
                 div()
                     .debug_selector(|| "approval-header".into())
@@ -118,8 +159,7 @@ impl Conversation {
 }
 
 fn approval_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
+    keyboard_control(div().id(id))
         .debug_selector(move || id.into())
         .role(Role::Button)
         .aria_label(label)
@@ -173,6 +213,61 @@ mod tests {
             detail: "git status --short".into(),
             can_remember,
         }
+    }
+
+    #[gpui::test]
+    fn a_permission_request_takes_the_keyboard_and_answers_esc_and_command_return(
+        cx: &mut TestAppContext,
+    ) {
+        let window = conversation(cx);
+        let visual = &mut VisualTestContext::from_window(window.into(), cx);
+        visual.refresh().unwrap();
+        window
+            .update(visual, |view, _, cx| {
+                view.approvals.push_back(request("r1", true));
+                cx.notify();
+            })
+            .unwrap();
+        visual.refresh().unwrap();
+        visual.run_until_parked();
+        window
+            .update(visual, |view, w, cx| {
+                assert!(
+                    view.approval_ui.focus(cx).is_focused(w),
+                    "the card has the keyboard"
+                );
+            })
+            .unwrap();
+        // No provider in this test: an answer only reports that nobody waits.
+        let declined = "The provider is no longer waiting for this approval";
+        for keys in ["escape", "cmd-enter"] {
+            window
+                .update(visual, |view, _, _| view.status = "Ready".into())
+                .unwrap();
+            visual.simulate_keystrokes(keys);
+            window
+                .update(visual, |view, _, _| {
+                    assert_eq!(view.status.to_string(), declined, "{keys}")
+                })
+                .unwrap();
+        }
+        // Answered, the keyboard goes back to the composer.
+        window
+            .update(visual, |view, _, cx| {
+                view.approvals.clear();
+                cx.notify();
+            })
+            .unwrap();
+        visual.refresh().unwrap();
+        visual.run_until_parked();
+        window
+            .update(visual, |view, w, cx| {
+                assert!(
+                    view.input.focus_handle(cx).is_focused(w),
+                    "back to the composer"
+                );
+            })
+            .unwrap();
     }
 
     #[gpui::test]

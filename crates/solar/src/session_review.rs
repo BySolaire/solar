@@ -171,23 +171,28 @@ impl SessionReview {
 
 /// The header's text buttons: h-7 px-2.5 at 11px, ink 50%.
 fn text_button(id: &'static str, label: &'static str, enabled: bool) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .role(Role::Button)
-        .aria_label(label)
-        .h(px(28.))
-        .px(px(10.))
-        .flex()
-        .items_center()
-        .rounded(px(6.))
-        .text_size(px(11.))
-        .text_color(content(0.5))
-        .when(!enabled, |d| d.opacity(0.35))
-        .when(enabled, |d| {
-            d.cursor_pointer()
-                .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
-        })
-        .child(label)
+    let button = div().id(id);
+    // Reachable from the keyboard while it can act (QA audit B3).
+    if enabled {
+        keyboard_control(button)
+    } else {
+        button
+    }
+    .role(Role::Button)
+    .aria_label(label)
+    .h(px(28.))
+    .px(px(10.))
+    .flex()
+    .items_center()
+    .rounded(px(6.))
+    .text_size(px(11.))
+    .text_color(content(0.5))
+    .when(!enabled, |d| d.opacity(0.35))
+    .when(enabled, |d| {
+        d.cursor_pointer()
+            .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
+    })
+    .child(label)
 }
 
 /// DiffCounts: `+a -d` at 11px semibold, both shown even when zero.
@@ -316,7 +321,7 @@ impl SessionReview {
                             .line_height(px(18.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(content(0.8))
-                            .child(title),
+                            .child(title.clone()),
                     )
                     .child(
                         counts(additions, deletions, 6.)
@@ -355,8 +360,7 @@ impl SessionReview {
                             }),
                     )
                     .child(
-                        div()
-                            .id("session-review-open")
+                        keyboard_control(div().id("session-review-open"))
                             .role(Role::Button)
                             .aria_label("Review changes")
                             .h(px(28.))
@@ -385,10 +389,18 @@ impl SessionReview {
                 );
             let path = file.path.clone();
             let group: SharedString = format!("session-review-file-{ix}").into();
-            div()
-                .id(("session-review-file", ix))
+            keyboard_control(div().id(("session-review-file", ix)))
                 .role(Role::Button)
-                .aria_label(SharedString::from(file.relative.clone()))
+                // The path with its counts, which are otherwise only drawn
+                // (QA audit B5).
+                .aria_label(SharedString::from(if file.exact {
+                    format!(
+                        "{}, {} additions, {} deletions",
+                        file.relative, file.additions, file.deletions
+                    )
+                } else {
+                    format!("{}, diff unavailable", file.relative)
+                }))
                 .group(group.clone())
                 .h(px(32.))
                 .w_full()
@@ -437,13 +449,17 @@ impl SessionReview {
         let expanded = self.expanded;
         frame
             .id("session-review")
+            // The card reads as its title and counts (QA audit B5).
+            .role(Role::Group)
+            .aria_label(format!(
+                "{title}, {additions} additions, {deletions} deletions"
+            ))
             .overflow_hidden()
             .child(header)
             .child(list)
             .when(count > COLLAPSED, |d| {
                 d.child(
-                    div()
-                        .id("session-review-more")
+                    keyboard_control(div().id("session-review-more"))
                         .role(Role::Button)
                         .aria_expanded(expanded)
                         .group("session-review-more")

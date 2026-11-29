@@ -175,4 +175,39 @@ impl Monos {
         })
         .detach();
     }
+
+    /// Tells the screen reader when a Mono starts working, finishes or
+    /// waits for an answer (QA audit B1): once per change, without moving
+    /// focus, never per streamed word. A Mono first seen is not announced.
+    pub(super) fn announce_status(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(chat) = self.chats.get(id) else {
+            return;
+        };
+        let status = status_key(chat.read(cx).mono_status());
+        let Some(previous) = self.announced.insert(id.to_string(), status) else {
+            return;
+        };
+        if previous == status {
+            return;
+        }
+        let Some(name) = self.roster.get(id).map(|mono| mono.label()) else {
+            return;
+        };
+        let text = match status {
+            "needs-you" => format!("{name} is waiting for your input"),
+            "working" if previous == "idle" => format!("{name} is working"),
+            "idle" if previous == "working" => format!("{name} finished"),
+            _ => return,
+        };
+        crate::a11y::announce(&text);
+    }
+}
+
+/// A Mono's status as `announce_status` keeps it.
+pub(super) fn status_key(status: &str) -> &'static str {
+    match status {
+        "needs-you" => "needs-you",
+        "working" => "working",
+        _ => "idle",
+    }
 }

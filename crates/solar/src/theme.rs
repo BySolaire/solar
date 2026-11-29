@@ -631,6 +631,26 @@ pub(crate) fn provider_icon(provider: &str, side: f32) -> Div {
         .justify_center()
         .child(mark)
 }
+/// Makes `control` reachable from the keyboard (QA audit 2026-11-29, M2):
+/// a Tab stop that Enter and Space click, with a neutral outline while the
+/// keyboard has it. The outline is a 1 pt border, transparent until then, so
+/// focus moves nothing. Neutral grey at 55%: over 3:1 on Solar's black.
+pub(crate) fn keyboard_control(control: Stateful<Div>) -> Stateful<Div> {
+    control
+        .focusable()
+        .tab_stop(true)
+        .border_1()
+        .border_color(gpui::transparent_black())
+        .focus_visible(|s| s.border_color(content(0.55)))
+}
+/// `keyboard_control` for a control that already draws its own border:
+/// focus only brightens that border.
+pub(crate) fn keyboard_reach(control: Stateful<Div>) -> Stateful<Div> {
+    control
+        .focusable()
+        .tab_stop(true)
+        .focus_visible(|s| s.border_color(content(0.55)))
+}
 pub(crate) fn icon_button(
     id: &'static str,
     label: &'static str,

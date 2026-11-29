@@ -3,6 +3,7 @@
     windows_subsystem = "windows"
 )]
 
+mod a11y;
 mod accounts;
 mod activity;
 mod app_log;
@@ -423,6 +424,7 @@ fn main() {
             cx.set_global(title_raster);
             image_memory::init(cx);
             avatars::init(cx);
+            a11y::sync_reduce_motion(cx);
             #[cfg(target_os = "macos")]
             memory_log::start(cx);
             frame_log::start(cx);

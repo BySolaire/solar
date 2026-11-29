@@ -1061,6 +1061,9 @@ impl DiffView {
         match row.kind {
             RowKind::File => self.file_header(row.file, false, cx),
             RowKind::Notice(text) => div()
+                .id(("diff-notice", ix))
+                .role(Role::Label)
+                .aria_label(text.clone())
                 .h(px(NOTICE))
                 .w_full()
                 .flex()
@@ -1075,6 +1078,10 @@ impl DiffView {
                 )
                 .into_any_element(),
             RowKind::Hunk(text) => div()
+                .id(("diff-hunk", ix))
+                // The hunk's header (`@@ -a,b +c,d @@`), read as is.
+                .role(Role::Label)
+                .aria_label(SharedString::from(format!("Changes {text}")))
                 .h(px(HUNK))
                 .w_full()
                 .flex()
@@ -1156,8 +1163,14 @@ impl DiffView {
                 };
                 let scroll_x = self.scroll_x;
                 let _ = window;
+                // Each line reads as its change, number and text: the
+                // drawn + / − and colours say nothing to VoiceOver (QA
+                // audit B4).
+                let spoken = spoken_line(added, removed, number, &text);
                 div()
                     .id(("diff-line", ix))
+                    .role(Role::Label)
+                    .aria_label(SharedString::from(spoken))
                     .h(px(LINE))
                     .w_full()
                     .flex()
@@ -1713,9 +1726,45 @@ impl Render for DiffView {
     }
 }
 
+/// A diff line as VoiceOver reads it: "Added, line 12: let x = 1;".
+fn spoken_line(added: bool, removed: bool, number: Option<u32>, text: &str) -> String {
+    let change = if added {
+        "Added"
+    } else if removed {
+        "Removed"
+    } else {
+        "Unchanged"
+    };
+    let text = if text.trim().is_empty() {
+        "blank"
+    } else {
+        text.trim()
+    };
+    match number {
+        Some(n) => format!("{change}, line {n}: {text}"),
+        None => format!("{change}: {text}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voiceover_reads_each_diff_line_as_its_change() {
+        assert_eq!(
+            spoken_line(true, false, Some(12), "  let x = 1;"),
+            "Added, line 12: let x = 1;"
+        );
+        assert_eq!(
+            spoken_line(false, true, Some(8), ""),
+            "Removed, line 8: blank"
+        );
+        assert_eq!(
+            spoken_line(false, false, None, "fn main()"),
+            "Unchanged: fn main()"
+        );
+    }
     #[gpui::test]
     fn review_overview_has_no_change_markers_and_supports_scrolling_and_dragging(
         cx: &mut gpui::TestAppContext,

@@ -156,6 +156,8 @@ pub(crate) struct Monos {
     rail_bounds: HashMap<String, AnchorSlot>,
     /// Each Mono's button in the folded sidebar, for keyboard focus.
     icon_rail_focus: HashMap<String, gpui::FocusHandle>,
+    /// Each Mono's status as last announced to the screen reader.
+    announced: HashMap<String, &'static str>,
     /// The Mono under the pointer in the folded sidebar, and the one whose
     /// name shows once it has rested there.
     icon_rail_hover: Option<String>,
@@ -392,6 +394,7 @@ impl Monos {
             drag: None,
             rail_bounds: HashMap::new(),
             icon_rail_focus: HashMap::new(),
+            announced: HashMap::new(),
             icon_rail_hover: None,
             icon_rail_tip: None,
             icon_rail_anchor: AnchorSlot::default(),
@@ -829,6 +832,7 @@ impl Monos {
                         if this.active.as_ref() == Some(&source) {
                             cx.notify();
                         }
+                        this.announce_status(&source, cx);
                         this.dispatch(&source, cx);
                     }));
                 let source = id.clone();
@@ -874,6 +878,10 @@ impl Monos {
                         this.card_action(&source, &event.0, cx)
                     },
                 ));
+                // Announced from here on: its status now is the baseline.
+                let status = view.read(cx).mono_status();
+                this.announced
+                    .insert(id.clone(), icon_rail::status_key(status));
                 this.chats.insert(id.clone(), view);
                 if let Some(handle) = this.parent_window {
                     let owner = cx.weak_entity();

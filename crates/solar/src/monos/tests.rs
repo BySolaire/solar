@@ -2817,3 +2817,25 @@ fn completion_report_flags_a_child_stopped_before_a_restart(cx: &mut TestAppCont
         );
     });
 }
+
+#[gpui::test]
+fn the_screen_reader_hears_a_mono_start_and_finish_once_each(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    cx.run_until_parked();
+    let chat = s.manager.read_with(cx, |m, _| m.chats[&s.id].clone());
+    let name = s
+        .manager
+        .read_with(cx, |m, _| m.roster.get(&s.id).unwrap().label());
+    crate::a11y::take_spoken();
+    for busy in [true, true, false] {
+        chat.update(cx, |c, cx| {
+            c.busy = busy;
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+    assert_eq!(
+        crate::a11y::take_spoken(),
+        [format!("{name} is working"), format!("{name} finished")]
+    );
+}

@@ -71,8 +71,13 @@ impl PhaseTile {
     }
     /// How far the glyph has turned into the chevron, eased (0 glyph, 1
     /// chevron), and whether it is still moving.
-    fn step(&mut self) -> (f32, bool) {
+    fn step(&mut self, reduced: bool) -> (f32, bool) {
         let wanted = self.open || self.hovered;
+        // Reduce motion: the glyph or the chevron, no turn between them.
+        if reduced {
+            self.morph = wanted.then(|| (true, Instant::now() - Duration::from_secs_f32(MORPH)));
+            return (if wanted { 1. } else { 0. }, false);
+        }
         let now = Instant::now();
         let progress =
             |at: Instant| (now.saturating_duration_since(at).as_secs_f32() / MORPH).min(1.);
@@ -102,8 +107,8 @@ impl PhaseTile {
 }
 
 impl Render for PhaseTile {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let (morph, moving) = self.step();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (morph, moving) = self.step(cx.reduce_motion());
         if moving {
             window.request_animation_frame();
         }

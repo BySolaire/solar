@@ -13,6 +13,7 @@ pub(crate) fn empty_state(
     action: impl IntoElement,
 ) -> Stateful<Div> {
     let title = title.into();
+    let line = line.into();
     let id = id.into();
     let selector = format!("{id}");
     div()
@@ -20,6 +21,8 @@ pub(crate) fn empty_state(
         .debug_selector(move || selector.clone())
         .role(Role::Status)
         .aria_label(title.clone())
+        // Why it is empty, read with the title (QA audit B5).
+        .aria_description(line.clone())
         .flex()
         .flex_col()
         .items_start()
@@ -37,7 +40,7 @@ pub(crate) fn empty_state(
                 .text_size(px(12.))
                 .line_height(px(17.))
                 .text_color(content(0.5))
-                .child(line.into()),
+                .child(line),
         )
         .child(div().mt(px(12.)).child(action))
 }
@@ -51,9 +54,15 @@ pub(crate) fn empty_button(
     let label = label.into();
     let id = id.into();
     let selector = format!("{id}");
-    crate::settings::widgets::secondary_button(id, label.clone(), false, false)
-        .debug_selector(move || selector.clone())
-        .child(label)
+    // Reachable with Tab (QA audit M8).
+    keyboard_reach(crate::settings::widgets::secondary_button(
+        id,
+        label.clone(),
+        false,
+        false,
+    ))
+    .debug_selector(move || selector.clone())
+    .child(label)
 }
 
 /// A discreet text link, for places where a bordered button would crowd
@@ -65,8 +74,7 @@ pub(crate) fn empty_link(
     let label = label.into();
     let id = id.into();
     let selector = format!("{id}");
-    div()
-        .id(id)
+    keyboard_control(div().id(id))
         .debug_selector(move || selector.clone())
         .role(Role::Button)
         .aria_label(label.clone())

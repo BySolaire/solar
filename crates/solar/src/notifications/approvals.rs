@@ -252,36 +252,38 @@ impl Render for ApprovalNotices {
                                         .px(px(14.))
                                         .py(px(10.))
                                         .child(
-                                            div()
-                                                .id(("approval-toast-allow", ix))
-                                                .role(Role::Button)
-                                                .aria_label("Allow")
-                                                .cursor_pointer()
-                                                .flex_1()
-                                                .rounded_md()
-                                                .px(px(10.))
-                                                .py_1()
-                                                .text_center()
-                                                .text_size(px(11.))
-                                                .bg(content(1.))
-                                                .text_color({
-                                                    let mut color = pane_fill();
-                                                    color.a = 1.;
-                                                    color
-                                                })
-                                                .hover(|s| s.bg(content(0.8)))
-                                                .child("Allow")
-                                                .on_click(cx.listener(move |_, _, _, cx| {
+                                            keyboard_control(
+                                                div().id(("approval-toast-allow", ix)),
+                                            )
+                                            .role(Role::Button)
+                                            .aria_label("Allow")
+                                            .cursor_pointer()
+                                            .flex_1()
+                                            .rounded_md()
+                                            .px(px(10.))
+                                            .py_1()
+                                            .text_center()
+                                            .text_size(px(11.))
+                                            .bg(content(1.))
+                                            .text_color({
+                                                let mut color = pane_fill();
+                                                color.a = 1.;
+                                                color
+                                            })
+                                            .hover(|s| s.bg(content(0.8)))
+                                            .child("Allow")
+                                            .on_click(
+                                                cx.listener(move |_, _, _, cx| {
                                                     cx.emit(Action::Decide {
                                                         session_id: allow_session.clone(),
                                                         request_id: allow_request.clone(),
                                                         decision: Decision::Allow,
                                                     })
-                                                })),
+                                                }),
+                                            ),
                                         )
                                         .child(
-                                            div()
-                                                .id(("approval-toast-deny", ix))
+                                            keyboard_control(div().id(("approval-toast-deny", ix)))
                                                 .role(Role::Button)
                                                 .aria_label("Deny")
                                                 .cursor_pointer()

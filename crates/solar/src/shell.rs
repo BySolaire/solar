@@ -8739,6 +8739,11 @@ impl Render for Shell {
             self.observations
                 .push(cx.observe_window_activation(window, |this, window, cx| {
                     this.window_active = window.is_window_active();
+                    if this.window_active {
+                        // "Reduce motion" changes in System Settings, away
+                        // from the app.
+                        crate::a11y::sync_reduce_motion(cx);
+                    }
                     this.refresh_notification_permission();
                     cx.notify();
                 }));

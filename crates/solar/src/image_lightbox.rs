@@ -251,7 +251,10 @@ impl Render for ImageLightbox {
         }
         self.view = self.view.clamp(self.viewport, self.image_size);
         let view = self.displayed_view().clamp(self.viewport, self.image_size);
-        if self
+        if cx.reduce_motion() {
+            // Reduce motion: zoom and pan jump straight to where they go.
+            self.transition = None;
+        } else if self
             .transition
             .is_some_and(|(_, born)| born.elapsed().as_secs_f32() < 0.06)
         {
