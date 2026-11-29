@@ -1,5 +1,7 @@
 //! Session visuals are a bounded native component tree, with no browser surface.
-use crate::theme::{accent_color, content};
+use crate::theme::{
+    content, focus_or_accent, primary_or_accent, secondary_or_accent, solar_wash, toggle_on_fill,
+};
 use gpui::{
     AnyElement, Bounds, Context, Div, EventEmitter, FontWeight, Hsla, IntoElement, MouseButton,
     PathBuilder, Pixels, Point, Render, Role, SharedString, Stateful, Window, canvas, div, fill,
@@ -70,7 +72,8 @@ fn color(token: &ThemeColor) -> Hsla {
     // Series 1 is the user's accent. A later series of the same hue would be
     // indistinguishable, so it takes the first spare hue that differs.
     let series = |dark, light| {
-        let accent = accent_color();
+        // The colour series 1 is really drawn in.
+        let accent = secondary_or_accent();
         let near = |c: Hsla| {
             let d = (c.h - accent.h).abs();
             accent.s > 0.25 && d.min(1. - d) < 30. / 360.
@@ -93,7 +96,8 @@ fn color(token: &ThemeColor) -> Hsla {
         ThemeColor::Ink => content(1.),
         ThemeColor::Muted => content(0.6),
         ThemeColor::Faint => content(0.2),
-        ThemeColor::Accent | ThemeColor::Series1 => accent_color(),
+        // Solar: Secondary grey; Solar Blue is only for Send and Stop.
+        ThemeColor::Accent | ThemeColor::Series1 => secondary_or_accent(),
         // Series hues, tuned separately for dark and light surfaces.
         // Semantic colours keep their meaning even when close to the accent.
         ThemeColor::Positive => hue(0x4fd57f, 0x0a924b),
@@ -128,7 +132,7 @@ fn button(id: impl Into<SharedString>) -> Stateful<Div> {
         .border_color(content(0.12))
         .text_color(content(0.8))
         .hover(|s| s.bg(content(0.06)).text_color(content(1.)))
-        .focus(|s| s.border_color(accent_color()))
+        .focus(|s| s.border_color(focus_or_accent()))
 }
 fn tab_button(id: impl Into<SharedString>, selected: bool) -> Stateful<Div> {
     let light = content(1.).l < 0.5;
@@ -358,7 +362,7 @@ impl VisualView {
                     token,
                     ThemeColor::Ink | ThemeColor::Muted | ThemeColor::Faint
                 ) {
-                    accent_color()
+                    secondary_or_accent()
                 } else {
                     color(token)
                 };
@@ -503,7 +507,7 @@ impl VisualView {
                             .h(px(18.))
                             .rounded_full()
                             .bg(if *value {
-                                accent_color()
+                                toggle_on_fill()
                             } else {
                                 content(0.18)
                             })
@@ -596,7 +600,7 @@ impl VisualView {
                                     .h(px(4.))
                                     .w(relative(fraction))
                                     .rounded_full()
-                                    .bg(accent_color()),
+                                    .bg(secondary_or_accent()),
                             )
                             .child(
                                 div()
@@ -606,7 +610,7 @@ impl VisualView {
                                     .ml(px(-6.))
                                     .size(px(12.))
                                     .rounded_full()
-                                    .bg(accent_color()),
+                                    .bg(primary_or_accent()),
                             )
                             .on_mouse_down(
                                 MouseButton::Left,
@@ -773,8 +777,8 @@ impl VisualView {
                             .aria_label(option.clone())
                             .child(option.clone())
                             .when(i == *selected, |d| {
-                                d.bg(content(0.09))
-                                    .border_color(accent_color())
+                                d.bg(solar_wash(0.08).unwrap_or_else(|| content(0.09)))
+                                    .border_color(focus_or_accent())
                                     .text_color(content(1.))
                             })
                             .on_click(cx.listener(move |this, _, _, cx| {

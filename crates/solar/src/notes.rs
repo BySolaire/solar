@@ -891,7 +891,7 @@ impl Notes {
             .rounded_lg()
             .border_1()
             .border_color(if self.image_drag {
-                accent_color()
+                focus_or_accent()
             } else {
                 content(0.)
             })

@@ -441,7 +441,7 @@ fn inline_selected(
     for run in &prepared.runs {
         let style = &run.style;
         let color = if style.link.is_some() {
-            accent_color()
+            primary_or_accent()
         } else if style.bold || style.italic || style.code {
             content(tone.strong())
         } else {
@@ -460,7 +460,7 @@ fn inline_selected(
                 thickness: px(1.),
                 color: None,
             }),
-            ..Default::default()
+            underline: link_underline(style.link.is_some()),
         };
         if fade.is_some_and(|fade| {
             fade.intersects(word_base + run.word_start..word_base + run.word_start + run.words)
@@ -615,7 +615,7 @@ fn rich_inline(
                     value
                 };
                 let color = if style.link.is_some() {
-                    accent_color()
+                    primary_or_accent()
                 } else if style.bold || style.italic {
                     content(tone.strong())
                 } else {
@@ -634,7 +634,7 @@ fn rich_inline(
                         thickness: px(1.),
                         color: None,
                     }),
-                    ..Default::default()
+                    underline: link_underline(style.link.is_some()),
                 };
                 let link = style.link.clone();
                 let menu_link = link.clone();

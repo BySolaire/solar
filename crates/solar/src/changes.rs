@@ -1489,10 +1489,11 @@ impl Changes {
                                     .items_center()
                                     .justify_center()
                                     .rounded_full()
-                                    .bg(accent_color().opacity(0.8))
+                                    .bg(solar_count_badge()
+                                        .map_or_else(|| accent_color().opacity(0.8), |b| b.0))
                                     .px_1()
                                     .text_size(px(8.))
-                                    .text_color(white(1.))
+                                    .text_color(solar_count_badge().map_or(white(1.), |b| b.1))
                                     .child(count.to_string()),
                             )
                             .on_click(cx.listener(move |this, _, _, cx| {

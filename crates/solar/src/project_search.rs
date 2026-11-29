@@ -369,12 +369,14 @@ impl Render for ProjectSearch {
                             .child(
                                 div()
                                     .rounded_full()
-                                    .bg(accent(0.2))
+                                    .bg(solar_count_badge().map_or_else(|| accent(0.2), |b| b.0))
                                     .px(px(6.))
                                     .py(px(2.))
                                     .text_size(px(10.))
                                     .font_features(tabular())
-                                    .text_color(accent_color())
+                                    .text_color(
+                                        solar_count_badge().map_or_else(accent_color, |b| b.1),
+                                    )
                                     .child(group.matches.len().to_string()),
                             ),
                     )
@@ -393,7 +395,10 @@ impl Render for ProjectSearch {
                                 (
                                     range,
                                     HighlightStyle {
-                                        background_color: Some(accent(0.35)),
+                                        background_color: Some(
+                                            solar_text_highlight(true)
+                                                .unwrap_or_else(|| accent(0.35)),
+                                        ),
                                         color: Some(content(1.)),
                                         ..Default::default()
                                     },

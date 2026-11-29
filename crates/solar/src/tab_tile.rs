@@ -250,7 +250,13 @@ fn paint_tilted(
 fn neutral_shades(depth: usize) -> (Hsla, Hsla) {
     let shade = |l: f32| {
         let mut c = content(1.);
-        c.s = c.s.min(0.08);
+        // Solar's ink is the icy #EAF2FF; even 8% of its hue reads as
+        // blue-grey slate, which Solar never uses (client, 2026-11-24).
+        c.s = if crate::theme::solar() {
+            0.
+        } else {
+            c.s.min(0.08)
+        };
         c.l = l - depth as f32 * 0.03;
         c.a = 1.;
         c
@@ -486,6 +492,16 @@ pub(crate) fn activity_face(glyph: &'static str) -> (Face, AnyElement, Hsla) {
     match glyph {
         "terminal" => (fill(0x3A3A3C, 0x1C1C1E), white("prompt.svg", 12.), ink),
         "pencil-line" => (fill(0xF6B44B, 0xE08A12), white("pencil-line", 12.), ink),
+        // Solar: a neutral graphite tile with a Primary loupe.
+        "search" if crate::theme::solar_palette() => (
+            fill(0x2B2B2B, 0x2B2B2B),
+            gpui::svg()
+                .path("search")
+                .size(px(12.))
+                .text_color(gpui::rgb(crate::theme::SOLAR_PRIMARY_DARK))
+                .into_any_element(),
+            ink,
+        ),
         "search" => (fill(0x6AAEFF, 0x2F6FE4), white("search", 12.), ink),
         "bot" => (fill(0xA98BF5, 0x7246E0), white("bot", 12.), ink),
         // The app's own logo keeps its colours.
@@ -648,5 +664,25 @@ mod fan_tests {
         assert_eq!(fan_width(&TAB_TILE, 1, 1.), TAB_TILE.w);
         assert_eq!(fan_width(&TAB_TILE, 5, 0.), TAB_TILE.w + 2. * PEEK);
         assert_eq!(fan_width(&TAB_TILE, 3, 1.), 3. * TAB_TILE.w + 2. * FAN_GAP);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn solar_neutral_tiles_are_pure_grey_never_slate() {
+        crate::theme::configure(&crate::settings::Preferences::default(), false);
+        assert!(crate::theme::solar());
+        for depth in 0..3 {
+            let (top, bottom) = neutral_shades(depth);
+            for c in [top.to_rgb(), bottom.to_rgb()] {
+                assert!(
+                    (c.r - c.g).abs() < 1e-4 && (c.g - c.b).abs() < 1e-4,
+                    "depth {depth}: {c:?} must be neutral grey"
+                );
+            }
+        }
     }
 }

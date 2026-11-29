@@ -328,7 +328,7 @@ impl TranscriptView {
                             d.role(Role::Button)
                                 .aria_label(format!("Open {path}"))
                                 .cursor_pointer()
-                                .hover(|style| style.text_color(rgb(0x7dd3fc)))
+                                .hover(crate::theme::link_hover(0x7dd3fc))
                                 .on_click(move |_, window, cx| {
                                     cx.stop_propagation();
                                     window.dispatch_action(
@@ -391,7 +391,7 @@ impl TranscriptView {
                                                 d.role(Role::Button)
                                                     .aria_label(format!("Open {path}"))
                                                     .cursor_pointer()
-                                                    .hover(|style| style.text_color(rgb(0x7dd3fc)))
+                                                    .hover(crate::theme::link_hover(0x7dd3fc))
                                                     .on_click(move |_, window, cx| {
                                                         cx.stop_propagation();
                                                         window.dispatch_action(
@@ -516,7 +516,7 @@ impl TranscriptView {
                                         d.role(Role::Button)
                                             .aria_label(format!("Open {path}"))
                                             .cursor_pointer()
-                                            .hover(|style| style.text_color(rgb(0x7dd3fc)))
+                                            .hover(crate::theme::link_hover(0x7dd3fc))
                                             .on_click(move |_, window, cx| {
                                                 cx.stop_propagation();
                                                 window.dispatch_action(

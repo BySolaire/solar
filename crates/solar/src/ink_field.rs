@@ -1,8 +1,9 @@
 //! The empty session's canvas. The pointer stirs ink through a small smoke
 //! field that drifts, curls and fades; holding charges a vortex that pulls
 //! the ink into a spiral, and letting go bursts it outward as a shockwave.
-//! Painted on the charts' 3px Bayer grid so it reads as the same halftone.
-use crate::{session_mark::SPINNER_ROWS, visuals::dither};
+//! Painted as continuous neutral grey washes with soft edges, never as
+//! halftone cells (visual language board, 2026-11-29).
+use crate::visuals::dither;
 use gpui::{
     Bounds, Context, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
     Point, Render, Window, canvas, div, point, prelude::*, px, rgb, size,
@@ -352,17 +353,7 @@ impl Sim {
         if self.quiet() {
             return;
         }
-        // The working spinner's slate, peach and pink: wisps cool, cores warm.
-        let tint = |hex: u32, alpha: f32| -> Hsla {
-            let mut color: Hsla = rgb(hex).into();
-            color.a = alpha * if dither::light() { 1.3 } else { 1. };
-            color
-        };
-        let [slate, peach, pink] = SPINNER_ROWS;
-        let ink = [tint(slate, 0.14), tint(peach, 0.18), tint(pink, 0.24)];
-        let lit_ink = [tint(slate, 0.18), tint(peach, 0.24), tint(pink, 0.3)];
-        let level = |tone: f32| (tone * 3.).clamp(0., 2.) as usize;
-
+        let shade = |alpha: f32| ink_shade(alpha, dither::light());
         let rings: Vec<_> = self
             .ripples
             .iter()
@@ -384,7 +375,7 @@ impl Sim {
                     self.origin + point(px(x) - r, px(y) - r),
                     size(r * 2., r * 2.),
                 ),
-                tint(pink, 1.),
+                shade(1.),
                 0.08 * amp,
             );
         }
@@ -407,16 +398,32 @@ impl Sim {
                     lit = lit.max((1. - d / radius).sqrt() * amp);
                 }
             }
-            // Coverage stays sparse, so the halftone never fills in solid.
-            if lit > tone && dither::inked(col, row, lit * 0.5) {
-                Some(lit_ink[level(lit)])
-            } else if dither::inked(col, row, tone * 0.55) {
-                Some(ink[level(tone)])
-            } else {
-                None
-            }
+            // A continuous wash: the shade follows the field smoothly and
+            // fades to nothing at the edges.
+            let tone = lit.max(tone * 0.8);
+            let alpha = wash(tone);
+            (alpha > 0.).then(|| shade(alpha))
         });
     }
+}
+
+/// Strongest wash, at full ink.
+const WASH: f32 = 0.2;
+
+/// How opaque the wash is for a field `tone`: eased in so the edges stay
+/// soft, then stepped finely enough to read as continuous while neighbouring
+/// samples still merge into one quad.
+pub(crate) fn wash(tone: f32) -> f32 {
+    let t = tone.clamp(0., 1.);
+    let eased = t * t * (3. - 2. * t);
+    (eased * WASH * 64.).round() / 64.
+}
+
+/// Neutral ink for the wash: white on dark surfaces, black on light ones.
+fn ink_shade(alpha: f32, light: bool) -> Hsla {
+    let mut color: Hsla = rgb(if light { 0x000000 } else { 0xffffff }).into();
+    color.a = alpha * if light { 1.3 } else { 1. };
+    color
 }
 
 /// The field at fractional cell coordinates, interpolated between cells.
@@ -581,5 +588,28 @@ mod tests {
         sim.released();
         assert!(sim.ripples[0].strength > tap);
         assert_eq!(sim.ripples.len(), 2, "a charged burst echoes");
+    }
+
+    #[test]
+    fn the_wash_is_continuous_soft_edged_and_neutral() {
+        assert_eq!(wash(0.), 0.);
+        assert!((wash(1.) - WASH).abs() <= 1. / 64.);
+        let mut last = 0.;
+        let mut levels = std::collections::BTreeSet::new();
+        for step in 0..=100 {
+            let a = wash(step as f32 / 100.);
+            assert!(a >= last, "never steps back");
+            last = a;
+            levels.insert((a * 1000.) as i32);
+        }
+        assert!(
+            levels.len() > 8,
+            "many fine steps, not a few halftone tones"
+        );
+        assert!(wash(0.1) < 0.1 * WASH, "eased in: the edges fade softly");
+        for light in [false, true] {
+            let c = ink_shade(0.2, light).to_rgb();
+            assert!(c.r == c.g && c.g == c.b, "neutral grey, never blue-grey");
+        }
     }
 }

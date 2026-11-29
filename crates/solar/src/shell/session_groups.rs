@@ -964,8 +964,8 @@ impl Shell {
                 RenameTarget::Folder(id) => self.project_groups().folder(id).cloned(),
                 _ => None,
             };
-            let mut outline = crate::theme::accent_color();
-            outline.a = 0.4;
+            let outline = crate::theme::solar_focus()
+                .unwrap_or_else(|| crate::theme::accent_color().opacity(0.4));
             let input = div()
                 .flex_1()
                 .min_w_0()
@@ -1071,7 +1071,9 @@ impl Shell {
                         .rounded_sm()
                         .bg(content(0.1))
                         .border_1()
-                        .border_color(rgba(0x4da3f566))
+                        .border_color(
+                            crate::theme::solar_focus().unwrap_or_else(|| rgba(0x4da3f566).into()),
+                        )
                         .text_size(px(14.))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(content(1.))
@@ -1104,7 +1106,7 @@ impl Shell {
                 .px(px(2.))
                 .rounded_sm()
                 .text_size(px(11.))
-                .text_color(rgb(ACCENT))
+                .text_color(crate::theme::primary_or_accent_hex(ACCENT))
                 .child(
                     icon(
                         if item.kind == "pr" {
@@ -1114,14 +1116,14 @@ impl Shell {
                         },
                         12.,
                     )
-                    .text_color(rgb(ACCENT)),
+                    .text_color(crate::theme::primary_or_accent_hex(ACCENT)),
                 )
                 .when(!compact, |d| d.child(format!("#{}", item.number)))
                 .cursor_pointer()
                 .when(compact, |d| {
                     d.border_b_1()
                         .border_color(gpui::transparent_black())
-                        .hover(|s| s.border_color(rgb(ACCENT)))
+                        .hover(|s| s.border_color(crate::theme::focus_or_hex(ACCENT)))
                 })
                 .when(!compact, |d| d.hover(|s| s.underline()))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1438,8 +1440,8 @@ impl Shell {
             .text_color(content(if expanded { 1. } else { 0.8 }))
             .hover(|s| s.bg(fill.blend(content(0.1))).text_color(content(1.)))
             .when(drop_target, |d| {
-                let mut accent = crate::theme::accent_color();
-                accent.a = 0.2;
+                let accent = crate::theme::solar_wash(0.2)
+                    .unwrap_or_else(|| crate::theme::accent_color().opacity(0.2));
                 d.bg(fill.blend(accent))
             })
             .when(

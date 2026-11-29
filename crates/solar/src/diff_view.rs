@@ -1057,7 +1057,12 @@ impl DiffView {
         };
         let gutter = self.gutter_width();
         let number_width = self.number_width;
-        let accent: Hsla = accent_color();
+        // Solar's hunk header is a neutral wash, not an accent tint.
+        let accent: Hsla = match (solar_palette(), is_light()) {
+            (true, true) => black(1.),
+            (true, false) => white(1.),
+            _ => accent_color(),
+        };
         match row.kind {
             RowKind::File => self.file_header(row.file, false, cx),
             RowKind::Notice(text) => div()

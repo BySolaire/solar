@@ -1326,10 +1326,12 @@ impl QuickComposer {
                             .px(px(10.))
                             .py_1()
                             .rounded(px(6.))
-                            .bg(accent_color())
+                            // Start and Save draft are not Send: Primary
+                            // with inverse ink in Solar.
+                            .bg(solar_primary().unwrap_or_else(accent_color))
                             .text_size(px(12.))
                             .font_weight(gpui::FontWeight::MEDIUM)
-                            .text_color(white(1.))
+                            .text_color(solar_on_primary().unwrap_or_else(|| white(1.)))
                             .when(!can_submit, |d| d.opacity(0.4))
                             .when(can_submit, |d| d.cursor_pointer())
                             .child(if draft { "Save draft" } else { "Start" })
@@ -1482,7 +1484,7 @@ impl QuickComposer {
                                     ),
                             )
                             .when(selected, |d| {
-                                d.child(icon("check-2", 14.).text_color(accent_color()))
+                                d.child(icon("check-2", 14.).text_color(primary_or_accent()))
                             })
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.choose_permission(ix, window, cx)
@@ -1599,7 +1601,7 @@ impl QuickComposer {
                 .child(icon(glyph, 14.).text_color(content(0.6)))
                 .child(div().flex_1().child(label))
                 .when(checked, |d| {
-                    d.child(icon("check-2", 14.).text_color(accent_color()))
+                    d.child(icon("check-2", 14.).text_color(primary_or_accent()))
                 })
         };
         div()
@@ -1741,7 +1743,7 @@ impl QuickComposer {
                                 .justify_center()
                                 .text_size(px(13.))
                                 .font_weight(gpui::FontWeight::MEDIUM)
-                                .text_color(accent_color())
+                                .text_color(primary_or_accent())
                                 .child(effort_label.clone()),
                         )
                         .child(
@@ -1800,7 +1802,7 @@ impl QuickComposer {
                                     div()
                                         .h_full()
                                         .w(gpui::relative(fraction))
-                                        .bg(accent_color()),
+                                        .bg(secondary_or_accent()),
                                 ),
                         )
                         .child(
@@ -2086,13 +2088,15 @@ impl Render for QuickComposer {
                                 .rounded(px(RADIUS))
                                 .border_1()
                                 .border_dashed()
-                                .border_color(accent_color().opacity(0.6))
+                                .border_color(
+                                    solar_focus().unwrap_or_else(|| accent_color().opacity(0.6)),
+                                )
                                 .bg(floating_fill().opacity(0.9))
                                 .flex()
                                 .items_center()
                                 .justify_center()
                                 .text_size(px(14.))
-                                .text_color(accent_color())
+                                .text_color(primary_or_accent())
                                 .child("Drop to attach"),
                         )
                     }),

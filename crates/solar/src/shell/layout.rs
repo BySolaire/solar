@@ -141,7 +141,7 @@ fn panel_button(enabled: bool, dot: bool) -> gpui::Stateful<gpui::Div> {
                             .right(px(-2.))
                             .size(px(6.))
                             .rounded_full()
-                            .bg(accent_color()),
+                            .bg(crate::theme::primary_or_accent()),
                     )
                 }),
         )

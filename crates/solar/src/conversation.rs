@@ -421,7 +421,7 @@ impl Conversation {
                             .text_color(if self.needs_approval() {
                                 gpui::rgb(0xfbbf24).into()
                             } else if self.responding() {
-                                accent_color()
+                                secondary_or_accent()
                             } else if done {
                                 gpui::rgb(0x34d399).into()
                             } else {
@@ -2547,7 +2547,7 @@ impl Conversation {
                         MenuAction::new("operator", "Operator")
                             .disabled(self.is_remote())
                             .icon("cursor-magic")
-                            .icon_color(tint(SKY_300, 0.8))
+                            .icon_color(solar_primary().unwrap_or_else(|| tint(SKY_300, 0.8)))
                             .description("Give this thread access to Solar"),
                         MenuAction::new("orchestrator", "Orchestrator")
                             .disabled(self.is_remote())
@@ -2911,7 +2911,9 @@ impl Conversation {
                     .border_1()
                     .border_color(composer_border(self.input.focus_handle(cx).is_focused(window)))
                     .shadow(composer_shadow())
-                    .when(self.file_drag, |d| d.border_color(accent_color().opacity(0.6)))
+                    .when(self.file_drag, |d| {
+                        d.border_color(solar_focus().unwrap_or_else(|| accent_color().opacity(0.6)))
+                    })
                     .flex()
                     .flex_col()
                     .on_mouse_down(

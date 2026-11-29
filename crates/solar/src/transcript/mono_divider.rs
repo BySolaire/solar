@@ -1,6 +1,21 @@
-//! Text replies in a combined Mono turn get a small, angular halftone break.
+//! Text replies in a combined Mono turn get a small break: a fixed, rounded
+//! wave in the avatars' round style (visual language board, 2026-11-29).
 use super::*;
-use crate::visuals::dither::{CELL, Grid, inked};
+use gpui::{PathBuilder, point};
+
+/// The wave's box and stroke, inside the divider's 144 × 18 slot.
+pub(super) const WAVE_WIDTH: f32 = 72.;
+pub(super) const WAVE_HEIGHT: f32 = 8.;
+pub(super) const WAVE_STROKE: f32 = 1.5;
+/// Two full swells across the wave.
+const WAVE_PERIODS: f32 = 2.;
+
+/// The wave's centre line at `x` in `0..=WAVE_WIDTH`, relative to its box:
+/// a sine starting and ending on the midline, so both ends sit level.
+pub(super) fn wave_y(x: f32) -> f32 {
+    let amplitude = (WAVE_HEIGHT - WAVE_STROKE) / 2.;
+    WAVE_HEIGHT / 2. - amplitude * (x / WAVE_WIDTH * WAVE_PERIODS * std::f32::consts::TAU).sin()
+}
 
 pub(super) fn insert(rows: &mut Vec<UiRow>, messages: &[Message], from: usize) {
     let tail = rows.split_off(from);
@@ -39,19 +54,37 @@ pub(super) fn render() -> gpui::AnyElement {
             canvas(
                 |_, _, _| {},
                 |bounds, _, window, _| {
-                    let grid = Grid::new(
-                        bounds.origin,
-                        bounds.size.width.as_f32(),
-                        bounds.size.height.as_f32(),
-                    );
-                    grid.paint(window, |col, row| {
-                        let (x, y) = Grid::center(col, row);
-                        // Six sharp teeth, using the charts' Bayer pattern
-                        // and pixel-snapped cells instead of a smooth path.
-                        let tooth = ((x / (CELL * 8.)).fract() * 2. - 1.).abs();
-                        let line = CELL + tooth * (bounds.size.height.as_f32() - CELL * 2.);
-                        ((y - line).abs() <= CELL && inked(col, row, 0.75)).then_some(content(0.4))
-                    });
+                    let color = content(0.4);
+                    let origin =
+                        bounds.origin + point(px(0.), (bounds.size.height - px(WAVE_HEIGHT)) / 2.);
+                    let at = |x: f32| origin + point(px(x), px(wave_y(x)));
+                    let steps = 72;
+                    let mut path = PathBuilder::stroke(px(WAVE_STROKE));
+                    for step in 0..=steps {
+                        let p = at(WAVE_WIDTH * step as f32 / steps as f32);
+                        if step == 0 {
+                            path.move_to(p);
+                        } else {
+                            path.line_to(p);
+                        }
+                    }
+                    if let Ok(path) = path.build() {
+                        window.paint_path(path, color);
+                    }
+                    // Round ends.
+                    let half = WAVE_STROKE / 2.;
+                    for x in [0., WAVE_WIDTH] {
+                        window.paint_quad(
+                            gpui::fill(
+                                Bounds::new(
+                                    at(x) - point(px(half), px(half)),
+                                    size(px(WAVE_STROKE), px(WAVE_STROKE)),
+                                ),
+                                color,
+                            )
+                            .corner_radii(px(half)),
+                        );
+                    }
                 },
             )
             .w(px(144.))

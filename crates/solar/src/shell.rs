@@ -2371,7 +2371,9 @@ impl Shell {
                     .size(px(8.))
                     .flex_shrink_0()
                     .rounded_full()
-                    .when(focused, |d| d.bg(accent_color())),
+                    .when(focused, |d| {
+                        d.bg(solar_focus().unwrap_or_else(accent_color))
+                    }),
             )
             .child(
                 div()
@@ -2707,8 +2709,12 @@ impl Shell {
         if target != id {
             return None;
         }
-        let wash = div().absolute().bg(accent_color()).opacity(0.15);
-        let line = div().absolute().bg(accent_color());
+        let wash = div()
+            .absolute()
+            .bg(solar_selection().unwrap_or_else(|| accent_color().opacity(0.15)));
+        let line = div()
+            .absolute()
+            .bg(solar_focus().unwrap_or_else(accent_color));
         let (wash, line) = match edge {
             Edge::Left => (
                 wash.top_0().bottom_0().left_0().w_1_2(),
@@ -5217,7 +5223,7 @@ impl Shell {
                                                     .right(px(-2.))
                                                     .size(px(6.))
                                                     .rounded_full()
-                                                    .bg(accent_color()),
+                                                    .bg(primary_or_accent()),
                                             )
                                         }),
                                 )
@@ -6198,8 +6204,8 @@ impl Shell {
             ),
             rails::Rail::Started(children) => (
                 "cursor-magic",
-                // sky-200/90
-                gpui::Hsla::from(rgb(0xbae6fd)).opacity(0.9),
+                // sky-200/90; Primary in Solar.
+                solar_primary().unwrap_or_else(|| gpui::Hsla::from(rgb(0xbae6fd)).opacity(0.9)),
                 format!(
                     "Operator, started {} {}",
                     children.len(),
@@ -8252,7 +8258,7 @@ impl Shell {
                                 .h(px(22.))
                                 .w(px(2.))
                                 .rounded_full()
-                                .bg(accent_color())
+                                .bg(solar_focus().unwrap_or_else(accent_color))
                         };
                         d.when(insert == Some(ix), |d| d.child(bar().left(px(-2.))))
                             .when(insert == Some(count) && ix + 1 == count, |d| {
@@ -8511,21 +8517,25 @@ impl Shell {
 /// grab area centered on that line. The wash brightens the underlying border.
 /// A sash resting on a snap spot: a 2px accent line over its border.
 fn sash_snap_line(vertical: bool) -> gpui::Div {
-    div().absolute().bg(accent_color()).rounded_full().map(|d| {
-        if vertical {
-            d.top_0()
-                .h_full()
-                .left(gpui::relative(0.5))
-                .ml(px(-1.))
-                .w(px(2.))
-        } else {
-            d.left_0()
-                .w_full()
-                .top(gpui::relative(0.5))
-                .mt(px(-1.))
-                .h(px(2.))
-        }
-    })
+    div()
+        .absolute()
+        .bg(solar_focus().unwrap_or_else(accent_color))
+        .rounded_full()
+        .map(|d| {
+            if vertical {
+                d.top_0()
+                    .h_full()
+                    .left(gpui::relative(0.5))
+                    .ml(px(-1.))
+                    .w(px(2.))
+            } else {
+                d.left_0()
+                    .w_full()
+                    .top(gpui::relative(0.5))
+                    .mt(px(-1.))
+                    .h(px(2.))
+            }
+        })
 }
 fn resize_border(vertical: bool, dragging: bool) -> gpui::Div {
     div()

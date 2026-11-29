@@ -477,7 +477,7 @@ impl Render for WorktreeSwitcher {
                                                 div()
                                                     .size(px(6.))
                                                     .rounded_full()
-                                                    .bg(accent_color()),
+                                                    .bg(secondary_or_accent()),
                                             )
                                         })
                                         .child(stats.tabs.len().to_string()),

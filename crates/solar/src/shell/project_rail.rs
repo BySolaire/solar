@@ -619,7 +619,7 @@ impl Shell {
                         })))
                         .child(div().flex_1().child(label))
                         .when(unread, |d| {
-                            d.child(div().size(px(8.)).rounded_full().bg(accent_color()))
+                            d.child(div().size(px(8.)).rounded_full().bg(primary_or_accent()))
                         })
                         .on_click(cx.listener(move |this, _, w, cx| match label {
                             "Inbox" => this.open_inbox(w, cx),
@@ -765,7 +765,7 @@ impl Shell {
                             .top(px(6.))
                             .size(px(6.))
                             .rounded_full()
-                            .bg(accent_color()),
+                            .bg(primary_or_accent()),
                     )
                 })
                 .on_click(cx.listener(move |this, _, w, cx| {
@@ -834,7 +834,7 @@ impl Shell {
                                 .top(px(6.))
                                 .size(px(6.))
                                 .rounded_full()
-                                .bg(accent_color()),
+                                .bg(primary_or_accent()),
                         )
                     })
                     .on_click(cx.listener(move |this, _, w, cx| {

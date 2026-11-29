@@ -1265,7 +1265,11 @@ impl ModelList {
                             .when(favorites, |d| d.child(provider_icon(entry.kind.id(), 14.)))
                             .child(div().min_w_0().truncate().child(entry.name.clone()))
                             .when(current, |d| {
-                                d.child(icon("check-2", 14.).ml_auto().text_color(accent_color()))
+                                d.child(
+                                    icon("check-2", 14.)
+                                        .ml_auto()
+                                        .text_color(primary_or_accent()),
+                                )
                             })
                             .on_click(cx.listener(move |this, _, _, cx| this.pick(ix, cx))),
                     )

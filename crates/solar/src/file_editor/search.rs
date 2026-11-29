@@ -64,7 +64,9 @@ impl FileEditor {
                 .text_size(px(11.))
                 .font_weight(gpui::FontWeight::SEMIBOLD)
                 .text_color(content(if on { 1. } else { 0.6 }))
-                .when(on, |d| d.bg(accent_color().opacity(0.25)))
+                .when(on, |d| {
+                    d.bg(solar_selection().unwrap_or_else(|| accent_color().opacity(0.25)))
+                })
                 .hover(|s| s.bg(content(0.1)))
                 .child(label)
         };

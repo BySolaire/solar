@@ -136,7 +136,7 @@ pub(crate) fn tab_button(
                             .left(px(10.))
                             .size(px(6.))
                             .rounded_full()
-                            .bg(accent_color()),
+                            .bg(primary_or_accent()),
                     )
                 }),
         )
@@ -170,8 +170,10 @@ pub(crate) fn tab_button(
                                         .h(px(16.))
                                         .px(px(4.))
                                         .rounded(px(4.))
-                                        .bg(accent_color())
-                                        .text_color(gpui::white())
+                                        .bg(solar_count_badge().map_or_else(accent_color, |b| b.0))
+                                        .text_color(
+                                            solar_count_badge().map_or(gpui::white(), |b| b.1),
+                                        )
                                         .text_size(px(10.))
                                         .line_height(px(16.))
                                         .font_weight(gpui::FontWeight::MEDIUM)

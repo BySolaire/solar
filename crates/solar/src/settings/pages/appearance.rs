@@ -10,6 +10,15 @@ use gpui::{
     linear_gradient, prelude::*, px, rgb,
 };
 
+/// Where the custom colour editor starts without a saved choice: MonoCode's
+/// blue, or Solar's Secondary grey (Solar Blue is reserved for Send/Stop).
+fn custom_accent_start() -> u32 {
+    match (crate::theme::solar_palette(), crate::theme::is_light()) {
+        (true, false) => crate::theme::STATUS_RUNNING_DARK,
+        (true, true) => crate::theme::STATUS_RUNNING_LIGHT,
+        _ => 0x4da3f5,
+    }
+}
 /// ACCENT_COLOR_PRESETS, after the Default swatch.
 pub(crate) const ACCENTS: [(u32, &str); 6] = [
     (0x4da3f5, "Blue"),
@@ -22,7 +31,7 @@ pub(crate) const ACCENTS: [(u32, &str); 6] = [
 
 const EFFECTS: [(&str, &str); 6] = [
     ("none", "None"),
-    ("dither", "Dither"),
+    ("dither", "Grayscale"),
     ("ascii", "ASCII"),
     ("halftone", "Halftone"),
     ("scanlines", "Scanlines"),
@@ -30,7 +39,7 @@ const EFFECTS: [(&str, &str); 6] = [
 ];
 fn effect_description(effect: &str) -> &'static str {
     match effect {
-        "dither" => "Rebuilds the artwork with a dithered color palette.",
+        "dither" => "Turns the artwork into soft, continuous greys.",
         "ascii" => "Recreates the artwork with colored characters on black.",
         "halftone" => "Recreates the artwork with colored print dots on black.",
         "scanlines" => "Adds a pronounced horizontal display-line texture.",
@@ -450,11 +459,10 @@ impl SettingsView {
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.accent_custom_open = !this.accent_custom_open;
                                 if this.accent_custom_open {
-                                    let text = this
-                                        .prefs
-                                        .accent_color
-                                        .clone()
-                                        .unwrap_or_else(|| "#4da3f5".into());
+                                    let text =
+                                        this.prefs.accent_color.clone().unwrap_or_else(|| {
+                                            format!("#{:06x}", custom_accent_start())
+                                        });
                                     this.accent_custom.update(cx, |i, cx| {
                                         i.set_text(text, cx);
                                         i.select_range(0..i.content.len(), cx);
@@ -496,7 +504,7 @@ impl SettingsView {
                                     .size(px(14.))
                                     .flex_shrink_0()
                                     .rounded_full()
-                                    .bg(rgb(custom.unwrap_or(0x4da3f5))),
+                                    .bg(rgb(custom.unwrap_or_else(custom_accent_start))),
                             )
                             .child(div().flex_1().min_w_0().child(self.accent_custom.clone())),
                     ),

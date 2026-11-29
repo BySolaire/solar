@@ -504,7 +504,7 @@ impl SettingsView {
                                     .rounded_md()
                                     .border_1()
                                     .border_color(if recording {
-                                        accent_color()
+                                        focus_or_accent()
                                     } else {
                                         content(0.15)
                                     })

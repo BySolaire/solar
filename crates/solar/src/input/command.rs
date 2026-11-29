@@ -44,6 +44,12 @@ impl Command {
         if self == Self::Draft {
             return crate::theme::content(0.6);
         }
+        // Solar: Operator is Primary, told apart by its `cursor-magic` icon.
+        if self == Self::Operator
+            && let Some(primary) = crate::theme::solar_primary()
+        {
+            return primary;
+        }
         let dark = crate::theme::content(1.).l > 0.5;
         let mut color: Hsla = rgb(match (self, dark) {
             (Self::Draft, _) => unreachable!(),

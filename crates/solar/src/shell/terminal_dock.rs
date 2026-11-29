@@ -1009,7 +1009,8 @@ impl Shell {
                             .whitespace_nowrap()
                             .map(|d| {
                                 if open {
-                                    d.text_color(accent_color()).hover(|s| s.bg(content(0.1)))
+                                    d.text_color(solar_primary().unwrap_or_else(accent_color))
+                                        .hover(|s| s.bg(content(0.1)))
                                 } else {
                                     d.text_color(content(0.4))
                                         .hover(|s| s.bg(content(0.1)).text_color(content(1.)))

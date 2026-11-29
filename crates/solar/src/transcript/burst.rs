@@ -1,5 +1,6 @@
 //! One-shot graphics inside freshly sent Operator, Plan, Orchestrator and
-//! Visualize prompt bubbles. Visualize shares the charts' ordered dither grid.
+//! Visualize prompt bubbles. Visualize washes its bubble with a continuous,
+//! neutral veil (visual language board, 2026-11-29).
 //! Timings, colors and keyframes follow index.css; CSS's radial gradient and
 //! rounded `overflow: hidden` are approximated with masked linear gradients and
 //! a coverage fade at the bubble's corners.
@@ -67,7 +68,7 @@ impl Burst {
         now.saturating_duration_since(self.born).as_secs_f32() * 1000. < self.kind.duration_ms()
     }
 
-    /// The dither washes the bubble's surface, keeping the message ink on top.
+    /// The veil washes the bubble's surface, keeping the message ink on top.
     pub(super) fn behind_text(&self) -> bool {
         self.kind == Kind::Visualize
     }
@@ -112,11 +113,14 @@ impl Burst {
     }
 }
 
-/// A diagonal wave of accent ink resolves into Bayer cells, then dissolves.
-/// Its grid and thresholds are the same ones used for inline charts.
-fn paint_visualize(bubble: &Bubble, t: f32, window: &mut Window) {
-    use crate::visuals::dither::{CELL, Grid, inked};
+/// Strongest veil over the bubble, on dark and on light surfaces.
+pub(super) const VEIL_DARK: f32 = 0.2;
+pub(super) const VEIL_LIGHT: f32 = 0.12;
 
+/// The veil's opacity at bubble-relative (x, y), `t` ms in: a soft diagonal
+/// swell of neutral ink sweeps across and fades. Continuous, stepped only
+/// finely so neighbouring samples merge into one quad.
+pub(super) fn veil(t: f32, x: f32, y: f32, w: f32, h: f32, strongest: f32) -> f32 {
     let p = progress(t, 0., 2800.);
     let fade = frames(
         p,
@@ -124,27 +128,32 @@ fn paint_visualize(bubble: &Bubble, t: f32, window: &mut Window) {
         EASE_IN_OUT,
     );
     if fade <= 0. {
-        return;
+        return 0.;
     }
+    let front = ease(progress(t, 80., 2100.), SHEEN) * 1.5 - 0.25;
+    let along = (x + y * 0.4) / (w + h * 0.4).max(1.);
+    // A smooth bell instead of a sharp crest: the ends stay soft.
+    let crest = (-((along - front) / 0.16).powi(2)).exp();
+    let tone = fade * (0.08 + crest * 0.92);
+    (tone * strongest * 64.).round() / 64.
+}
+
+/// A diagonal veil of neutral ink sweeps across the bubble, then fades.
+fn paint_visualize(bubble: &Bubble, t: f32, window: &mut Window) {
+    use crate::visuals::dither::{CELL, Grid};
+
+    let light = crate::theme::is_light();
+    let strongest = if light { VEIL_LIGHT } else { VEIL_DARK };
+    let ink: Hsla = gpui::rgb(if light { 0x000000 } else { 0xffffff }).into();
     let w = bubble.width();
     let h = bubble.height();
-    let front = ease(progress(t, 80., 2100.), SHEEN) * 1.5 - 0.25;
-    let color = mix(
-        crate::theme::accent_color(),
-        fade * if crate::theme::is_light() { 0.24 } else { 0.38 },
-    );
     let grid = Grid::new(bubble.bounds.origin, w, h);
     grid.paint(window, |col, row| {
         let (x, y) = Grid::center(col, row);
-        // Keep each entire square inside the bubble's rounded corners.
-        if bubble.coverage(x, y, CELL * std::f32::consts::FRAC_1_SQRT_2) < 1. {
-            return None;
-        }
-        let along = (x + y * 0.4) / (w + h * 0.4).max(1.);
-        let crest = (1. - ((along - front) / 0.22).abs()).max(0.);
-        let ripple = ((along * 2.5 - p * 1.8) * std::f32::consts::TAU).sin() * 0.5 + 0.5;
-        let tone = fade * (0.06 + crest * 0.68 + ripple * 0.13);
-        inked(col, row, tone).then_some(color)
+        // Fade out at the bubble's rounded corners instead of clipping hard.
+        let inside = bubble.coverage(x, y, CELL);
+        let alpha = (veil(t, x, y, w, h, strongest) * inside * 64.).round() / 64.;
+        (alpha > 0.).then_some(Hsla { a: alpha, ..ink })
     });
 }
 
@@ -1027,5 +1036,35 @@ mod tests {
         assert!(frames(0.125, &stops, EASE_OUT) > 0.5);
         assert_eq!(progress(50., 150., 2400.), 0.);
         assert_eq!(progress(9000., 150., 2400.), 1.);
+    }
+
+    #[test]
+    fn the_visualize_veil_is_a_continuous_neutral_swell_that_fades_out() {
+        let (w, h) = (320., 48.);
+        assert_eq!(veil(0., 100., 20., w, h, VEIL_DARK), 0., "starts clear");
+        assert_eq!(veil(2800., 100., 20., w, h, VEIL_DARK), 0., "ends clear");
+        // Mid-sweep, the veil changes gradually along the bubble: many
+        // steps, no jump bigger than a few hundredths between 3pt samples.
+        let sample = |t: f32| -> Vec<f32> {
+            (0..(w / 3.) as i32)
+                .map(|c| veil(t, c as f32 * 3. + 1.5, 24., w, h, VEIL_DARK))
+                .collect()
+        };
+        let t = (2..22)
+            .map(|step| step as f32 * 100.)
+            .max_by(|a, b| {
+                let peak = |t: f32| sample(t).into_iter().fold(0., f32::max);
+                peak(*a).total_cmp(&peak(*b))
+            })
+            .unwrap();
+        let row = sample(t);
+        let peak = row.iter().cloned().fold(0., f32::max);
+        assert!(peak > VEIL_DARK * 0.8 && peak <= VEIL_DARK + 1. / 64.);
+        let steps: std::collections::BTreeSet<i32> =
+            row.iter().map(|a| (a * 1000.) as i32).collect();
+        assert!(steps.len() > 6, "a continuous ramp, not on/off cells");
+        for pair in row.windows(2) {
+            assert!((pair[1] - pair[0]).abs() <= 0.04, "{pair:?}");
+        }
     }
 }

@@ -132,7 +132,7 @@ impl Effect {
     pub fn label(self) -> &'static str {
         match self {
             Self::None => "None",
-            Self::Dither => "Dither",
+            Self::Dither => "Grayscale",
             Self::Ascii => "ASCII",
             Self::Halftone => "Halftone",
             Self::Scanlines => "Scanlines",
@@ -142,7 +142,7 @@ impl Effect {
     pub fn description(self) -> &'static str {
         match self {
             Self::None => "Shows the original artwork.",
-            Self::Dither => "Rebuilds the artwork with a dithered color palette.",
+            Self::Dither => "Turns the artwork into soft, continuous greys.",
             Self::Ascii => "Recreates the artwork with colored characters on black.",
             Self::Halftone => "Recreates the artwork with colored print dots on black.",
             Self::Scanlines => "Adds a pronounced horizontal display-line texture.",
@@ -421,12 +421,6 @@ fn effect_pixels(
             } * scale,
         )
     });
-    const BAYER: [[f32; 4]; 4] = [
-        [0., 8., 2., 10.],
-        [12., 4., 14., 6.],
-        [3., 11., 1., 9.],
-        [15., 7., 13., 5.],
-    ];
     const GLYPHS: [[u8; 7]; 10] = [
         [0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 4, 0],
@@ -447,20 +441,14 @@ fn effect_pixels(
         let at = y as f32 / height as f32;
         match effect {
             Effect::None => {}
+            // Kept as `dither` in saved settings. Solar's round visual
+            // language has no halftone cells: a continuous grey photo
+            // filter, faded into the theme below by `background_fade`.
             Effect::Dither => {
-                let p = sample(x / 2 * 2 + 1, y / 2 * 2 + 1);
-                let peak = p[0].max(p[1]).max(p[2]) as f32;
-                let gain = if peak / 255.
-                    > (BAYER[(y / 2 % 4) as usize][(x / 2 % 4) as usize] + 0.5) / 16.
-                {
-                    255. / peak.max(1.)
-                } else {
-                    0.08
-                };
+                let grey = grayscale(luma(pixel));
                 for c in 0..3 {
-                    pixel[c] = (p[c] as f32 * gain).round() as u8;
+                    pixel[c] = grey;
                 }
-                pixel[3] = p[3];
             }
             Effect::Ascii => {
                 let p = sample(x / 6 * 6 + 3, y / 8 * 8 + 4);
@@ -516,6 +504,12 @@ fn effect_pixels(
     output
 }
 
+/// The grey filter's tone for a pixel's luma: continuous, a little dimmed
+/// and lifted from pure black so text above it stays legible.
+fn grayscale(luma: f32) -> u8 {
+    (10. + luma.clamp(0., 255.) * 0.82).round() as u8
+}
+
 pub fn png_bytes(image: RgbaImage) -> Result<Vec<u8>, String> {
     let mut bytes = Cursor::new(Vec::new());
     image
@@ -528,17 +522,21 @@ pub fn png_bytes(image: RgbaImage) -> Result<Vec<u8>, String> {
 mod tests {
     use super::*;
     #[test]
-    fn dither_matches_the_react_workers_palette_and_two_pixel_bayer_cells() {
+    fn grayscale_is_a_continuous_neutral_filter_without_halftone_cells() {
         let source = RgbaImage::from_pixel(9, 9, image::Rgba([130, 180, 210, 127]));
         let result = background_texture(source.clone(), Effect::Dither);
-        let bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-        for (x, y, pixel) in result.enumerate_pixels() {
-            let expected = if bayer[(y / 2 % 4) as usize][(x / 2 % 4) as usize] <= 12 {
-                [158, 219, 255, 127]
-            } else {
-                [10, 14, 17, 127]
-            };
-            assert_eq!(pixel.0, expected, "React worker sample at {x},{y}");
+        let first = *result.get_pixel(0, 0);
+        for pixel in result.pixels() {
+            assert_eq!(*pixel, first, "a flat source stays flat: no Bayer pattern");
+            assert!(pixel[0] == pixel[1] && pixel[1] == pixel[2], "neutral grey");
+            assert_eq!(pixel[3], 127);
+        }
+        // A smooth ramp stays smooth: neighbours differ by a step or two.
+        let ramp = RgbaImage::from_fn(256, 1, |x, _| image::Rgba([x as u8, x as u8, x as u8, 255]));
+        let filtered = background_texture(ramp, Effect::Dither);
+        for x in 1..256 {
+            let (a, b) = (filtered.get_pixel(x - 1, 0)[0], filtered.get_pixel(x, 0)[0]);
+            assert!(b >= a && b - a <= 1, "continuous at {x}");
         }
         assert_eq!(background_texture(source.clone(), Effect::None), source);
         assert_eq!(
@@ -579,7 +577,7 @@ mod tests {
             render_background(&dark, Effect::Dither, 4, 4, true)
                 .get_pixel(0, 0)
                 .0,
-            [0, 0, 0, 100]
+            [10, 10, 10, 100]
         );
     }
     #[test]

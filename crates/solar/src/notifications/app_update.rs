@@ -81,11 +81,7 @@ impl Render for InstalledUpdateNotice {
                     .rounded(px(8.))
                     .p(px(8.))
                     .pr(px(32.))
-                    .hover(|s| {
-                        let mut accent = accent_color();
-                        accent.a = 0.1;
-                        s.bg(accent)
-                    })
+                    .hover(|s| s.bg(solar_wash(0.1).unwrap_or_else(|| accent_color().opacity(0.1))))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(AppUpdateEvent::Open(version.clone()))
                     }))

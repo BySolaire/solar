@@ -316,7 +316,7 @@ impl Shell {
                                         .top(px(6.))
                                         .size(px(6.))
                                         .rounded_full()
-                                        .bg(accent_color()),
+                                        .bg(primary_or_accent()),
                                 )
                             })
                             .when_some(notes.filter(|_| view == AppView::Notes), |d, count| {

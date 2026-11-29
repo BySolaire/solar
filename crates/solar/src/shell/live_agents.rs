@@ -171,9 +171,9 @@ impl Shell {
                                         .size(px(6.))
                                         .flex_shrink_0()
                                         .rounded_full()
-                                        .bg(accent_color())
+                                        .bg(secondary_or_accent())
                                         .shadow(vec![
-                                            BoxShadow::new(px(0.), px(0.), accent_color())
+                                            BoxShadow::new(px(0.), px(0.), secondary_or_accent())
                                                 .blur_radius(px(8.)),
                                         ]),
                                 )

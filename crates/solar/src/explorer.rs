@@ -1333,7 +1333,7 @@ impl Explorer {
                             .rounded_sm()
                             .bg(content(0.1))
                             .border_1()
-                            .border_color(accent_color())
+                            .border_color(solar_focus().unwrap_or_else(accent_color))
                             .px_1()
                             .text_size(px(ENTRY_FONT_SIZE))
                             .text_color(content(1.))
@@ -1384,7 +1384,9 @@ impl Explorer {
                     .when(selected || over, |d| d.bg(selection()))
                     .when(!selected && !over, |d| d.hover(|s| s.bg(content(0.05))))
                     .when(selected && focused && self.keyboard, |d| {
-                        d.border_1().border_color(accent_color().opacity(0.4))
+                        d.border_1().border_color(
+                            solar_focus().unwrap_or_else(|| accent_color().opacity(0.4)),
+                        )
                     })
                     .when(cut, |d| d.opacity(0.5))
                     .when(!is_dir, |d| {

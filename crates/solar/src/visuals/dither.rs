@@ -1,6 +1,6 @@
-//! Ordered dithering for charts: a tone in [0, 1]
-//! becomes a share of inked 3px cells through a 4×4 Bayer matrix, so fills
-//! read as halftone texture instead of flat translucent colour.
+//! Shared drawing helpers for charts and effects: labels, scales, glows,
+//! readouts, and a run-merging painter for continuous washes on a fine grid.
+//! Solar's round visual language has no halftone cells (board, 2026-11-29).
 use crate::theme::content;
 use gpui::{
     App, Bounds, BoxShadow, Corners, FontWeight, Hsla, Pixels, Point, TextRun, Window, fill, point,
@@ -9,13 +9,6 @@ use gpui::{
 
 /// Cell side in logical pixels.
 pub(crate) const CELL: f32 = 3.;
-const BAYER4: [u8; 16] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-
-/// Whether the cell at (col, row) is inked for `tone`. Thresholds sit
-/// halfway between steps, so a tone of 0.25 inks exactly a quarter.
-pub(crate) fn inked(col: i32, row: i32, tone: f32) -> bool {
-    tone > (BAYER4[((row & 3) * 4 + (col & 3)) as usize] as f32 + 0.5) / 16.
-}
 
 /// Whether the interface draws dark ink on a light surface. Glows turn
 /// muddy there, so they are softer.
@@ -502,48 +495,51 @@ pub(super) fn glowing_line(
     super::paint_path(points, origin, 1., width, false, color, window);
 }
 
-/// A square end marker in a faint halo of its colour.
+/// A round end marker in a faint halo of its colour.
 pub(super) fn marker(window: &mut Window, center: Point<Pixels>, side: f32, color: Hsla) {
     let mut halo = color;
     halo.a = 0.25;
     for (side, color) in [(side + 6., halo), (side, color)] {
-        window.paint_quad(fill(
-            Bounds::new(
-                center - point(px(side / 2.), px(side / 2.)),
-                size(px(side), px(side)),
-            ),
-            color,
-        ));
+        window.paint_quad(
+            fill(
+                Bounds::new(
+                    center - point(px(side / 2.), px(side / 2.)),
+                    size(px(side), px(side)),
+                ),
+                color,
+            )
+            .corner_radii(px(side / 2.)),
+        );
     }
 }
 
-/// A legend swatch: a translucent body under a solid cap, like a bar.
+/// A legend swatch: a flat rounded square, like a bar's fill.
 pub(super) fn swatch(color: Hsla) -> gpui::Div {
-    use gpui::{Styled, div, prelude::*};
-    let mut body = color;
-    body.a = 0.4;
+    use gpui::{Styled, div};
     div()
         .size(px(10.))
         .flex_shrink_0()
-        .bg(body)
-        .child(div().h(px(2.)).w_full().bg(color))
+        .rounded(px(3.))
+        .bg(color)
+}
+
+/// The outline of an empty calendar or heatmap cell: an opaque neutral grey
+/// that keeps the board's non-text contrast (#767676 on #111111 is 4.16:1,
+/// #666666 on #F5F5F5 is 5.27:1). Never blue-grey.
+pub(crate) const EMPTY_CELL_DARK: u32 = 0x767676;
+pub(crate) const EMPTY_CELL_LIGHT: u32 = 0x666666;
+pub(crate) fn empty_cell_edge() -> Hsla {
+    gpui::rgb(if light() {
+        EMPTY_CELL_LIGHT
+    } else {
+        EMPTY_CELL_DARK
+    })
+    .into()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tones_ink_their_share_of_a_tile() {
-        for steps in 0..=16 {
-            let tone = steps as f32 / 16.;
-            let count = (0..4)
-                .flat_map(|y| (0..4).map(move |x| (x, y)))
-                .filter(|&(x, y)| inked(x, y, tone))
-                .count();
-            assert_eq!(count, steps);
-        }
-    }
 
     #[test]
     fn nice_scales_round_their_ends_and_include_zero() {

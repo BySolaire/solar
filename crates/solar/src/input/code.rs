@@ -458,7 +458,9 @@ impl Input {
                                 .text_size(px(12.))
                                 .text_color(crate::theme::content(1.))
                                 .when(n == code.completion_index, |d| {
-                                    d.bg(crate::theme::accent_color().opacity(0.25))
+                                    d.bg(crate::theme::solar_selection().unwrap_or_else(|| {
+                                        crate::theme::accent_color().opacity(0.25)
+                                    }))
                                 })
                                 .child(div().text_color(crate::theme::content(0.5)).child(
                                     match option.kind.as_str() {
@@ -1259,7 +1261,7 @@ fn paint_rail(
             });
         }
         let cursor_y = code.row(i.cursor()) as f32 / code.offsets.len().max(1) as f32 * height;
-        let mut cursor_color = crate::theme::accent_color();
+        let mut cursor_color = crate::theme::focus_or_accent();
         cursor_color.a *= if i.focus.is_focused(w) { 1. } else { 0.6 };
         w.paint_quad(fill(
             Bounds::new(

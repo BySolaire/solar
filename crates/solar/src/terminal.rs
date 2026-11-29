@@ -1004,7 +1004,7 @@ impl Element for Grid {
         {
             let x = origin.x + cell_width * at.column.0 as f32;
             let y = origin.y + line_height * at.line as f32;
-            let accent: Hsla = accent_color();
+            let accent: Hsla = primary_or_accent();
             let (bounds, hollow) = match (cursor_shape, self.focused) {
                 (CursorShape::Beam, _) => {
                     (Bounds::new(point(x, y), size(px(2.), line_height)), false)
@@ -1191,6 +1191,13 @@ fn color_rgb(index: usize, colors: &Colors) -> Rgb {
         0..=255 => indexed_rgb(index as u8),
         256 => OSC_FOREGROUND,
         257 => OSC_BACKGROUND,
+        258 if solar_palette() => {
+            if is_light() {
+                SOLAR_PRIMARY_LIGHT
+            } else {
+                SOLAR_PRIMARY_DARK
+            }
+        }
         258 => ACCENT,
         _ => OSC_FOREGROUND,
     })
@@ -1219,7 +1226,7 @@ fn color(value: AnsiColor, colors: &Colors, foreground: bool) -> Hsla {
                         gpui::transparent_black()
                     }
                 }
-                NamedColor::Cursor => accent_color(),
+                NamedColor::Cursor => primary_or_accent(),
                 NamedColor::DimBlack => dim(ANSI[0]),
                 NamedColor::DimRed => dim(ANSI[1]),
                 NamedColor::DimGreen => dim(ANSI[2]),

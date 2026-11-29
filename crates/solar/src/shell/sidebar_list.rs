@@ -806,7 +806,7 @@ impl Shell {
                                             6.
                                         }))
                                         .rounded_full()
-                                        .bg(accent_color())
+                                        .bg(primary_or_accent())
                                         .into_any_element(),
                                 ),
                                 _ => None,

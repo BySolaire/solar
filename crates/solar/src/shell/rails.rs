@@ -493,8 +493,8 @@ impl Shell {
             .cloned()
             .unwrap_or_default();
         self.sidebar_list.track_anchor(anchor.clone());
-        let mut selected_fill = crate::theme::accent_color();
-        selected_fill.a = 0.15;
+        let selected_fill = crate::theme::solar_selection()
+            .unwrap_or_else(|| crate::theme::accent_color().opacity(0.15));
         div()
             .id(("sidebar-session", id as usize))
             .debug_selector(move || format!("sidebar-session-{id}"))
@@ -545,8 +545,8 @@ impl Shell {
             .when(
                 self.sidebar_drop == Some(session_groups::ListDrop::Session(id)),
                 |d| {
-                    let mut fill = crate::theme::accent_color();
-                    fill.a = 0.2;
+                    let fill = crate::theme::solar_wash(0.2)
+                        .unwrap_or_else(|| crate::theme::accent_color().opacity(0.2));
                     d.bg(fill)
                 },
             )
@@ -686,7 +686,7 @@ impl Shell {
                 .into_any_element()
         } else if session.responding() {
             status
-                .text_color(crate::theme::accent_color())
+                .text_color(crate::theme::secondary_or_accent())
                 .children(self.session_marks.get(&id).cloned())
                 .child("Working...")
                 .into_any_element()
@@ -774,7 +774,7 @@ impl Shell {
                         let tone: gpui::Hsla = if alert {
                             rgb(0xfbbf24).into()
                         } else if working {
-                            accent_color()
+                            crate::theme::secondary_or_accent()
                         } else if done {
                             rgb(0x34d399).into()
                         } else {

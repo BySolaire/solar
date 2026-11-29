@@ -1601,7 +1601,7 @@ impl Element for InputElement {
                     if *mention {
                         crate::theme::content(1.)
                     } else {
-                        crate::theme::accent_color()
+                        crate::theme::primary_or_accent()
                     }
                 } else {
                     run.color
@@ -1796,7 +1796,7 @@ impl Element for InputElement {
                                     "note".into(),
                                     None,
                                     Default::default(),
-                                    crate::theme::accent_color(),
+                                    crate::theme::secondary_or_accent(),
                                     cx,
                                 );
                             }

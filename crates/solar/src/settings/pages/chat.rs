@@ -168,7 +168,7 @@ impl SettingsView {
                 Some("empty-session"),
                 false,
                 "Empty session",
-                Some("Stir dithered ink, play a game, or leave it blank.".into()),
+                Some("Stir soft ink, play a game, or leave it blank.".into()),
                 vec![self.segmented(
                     "empty-session",
                     "Empty session",

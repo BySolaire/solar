@@ -995,7 +995,7 @@ impl Conversation {
             ))
             .shadow(composer_shadow())
             .when(self.file_drag, |d| {
-                d.border_color(accent_color().opacity(0.6))
+                d.border_color(solar_focus().unwrap_or_else(|| accent_color().opacity(0.6)))
             })
             .flex()
             .flex_col()

@@ -1,14 +1,12 @@
 //! The Overview tab: who the Mono is and what it is doing, its code
-//! contributions as a dithered calendar, today's numbers, what runs next and
+//! contributions as a calendar of rounded cells in the Mono's colour, today's numbers, what runs next and
 //! what it made today.
 use super::*;
 use crate::right_panel::{DIFF_ADD, DIFF_DEL, format_integer, tabular};
 use crate::runtime::{Database, locked};
-use crate::visuals::dither::{
-    Align, CELL, Grid, Label, Motion, glow, hoverable, inked, pointer, readout,
-};
+use crate::visuals::dither::{Align, Label, Motion, glow, hoverable, pointer, readout};
 use chrono::{DateTime, Datelike, Duration as Days, Local, NaiveDate};
-use gpui::{Bounds, Div, FontWeight, Hsla, canvas, point, size};
+use gpui::{Bounds, Div, FontWeight, Hsla, Pixels, Window, canvas, point, size};
 use solar_core::contributions::{self, Contribution, Kind};
 use solar_core::time::{now_ms, relative};
 use std::collections::HashSet;
@@ -226,42 +224,134 @@ pub(super) fn local_day(ms: u64) -> Option<NaiveDate> {
     DateTime::from_timestamp_millis(ms as i64).map(|t| t.with_timezone(&Local).date_naive())
 }
 
-/// Dithered tone per level: a quarter of the cells up to every cell.
-const TONES: [f32; 5] = [0., 0.25, 0.5, 0.75, 1.];
-/// Each day is a square of 4×4 dither cells, a cell apart.
-const SQUARE: i32 = 4;
-const PITCH: i32 = 5;
+/// Each day is a rounded 12pt cell on a 15pt pitch (visual language board).
+const SQUARE: f32 = 12.;
+const PITCH: f32 = 15.;
+const RADIUS: f32 = 3.;
+/// An empty day is a neutral 1.5pt outline, no fill.
+const EMPTY_STROKE: f32 = 1.5;
 const GUTTER: f32 = 28.;
 const MONTHS: f32 = 18.;
 const LEGEND: f32 = 22.;
 
+/// The surfaces the calendar's contrast is measured against: the board's
+/// opaque dark card and the light theme's page.
+pub(super) const DARK_SURFACE: u32 = 0x111111;
+pub(super) const LIGHT_SURFACE: u32 = 0xf5f5f5;
+/// The empty cell's outline, shared with the /visualize heatmap: 4.16:1 on
+/// #111111, 5.27:1 on #F5F5F5.
+pub(super) const DARK_EMPTY: u32 = crate::visuals::dither::EMPTY_CELL_DARK;
+pub(super) const LIGHT_EMPTY: u32 = crate::visuals::dither::EMPTY_CELL_LIGHT;
+/// Contrast of levels 1 to 4 with the surface. Level 1 already clears the
+/// 3:1 asked of graphics; more contributions read brighter on dark and
+/// darker on light.
+const LEVEL_CONTRAST: [f32; 4] = [3.4, 5.0, 6.8, 9.0];
+
+/// WCAG relative luminance.
+pub(super) fn luminance(c: Hsla) -> f32 {
+    let c = c.to_rgb();
+    let lin = |v: f32| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+}
+
+/// WCAG contrast ratio of two opaque colours.
+pub(super) fn contrast(a: Hsla, b: Hsla) -> f32 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// The outline of an empty day.
+pub(super) fn empty_ink(light: bool) -> Hsla {
+    rgb(if light { LIGHT_EMPTY } else { DARK_EMPTY }).into()
+}
+
+/// The fill of an active day at `level` (1 to 4): the Mono's own colour,
+/// softened as its avatar is, with its lightness moved until it reaches the
+/// level's contrast with the surface. Never the Solar accent.
+pub(super) fn level_fill(mono_color: u32, level: u8, light: bool) -> Hsla {
+    let soft = crate::avatars::soften(mono_color);
+    let surface: Hsla = rgb(if light { LIGHT_SURFACE } else { DARK_SURFACE }).into();
+    let target = LEVEL_CONTRAST[(level.clamp(1, 4) - 1) as usize];
+    let at = |l: f32| Hsla { l, a: 1., ..soft };
+    // Contrast grows with lightness on dark and with darkness on light.
+    let (mut lo, mut hi) = (0f32, 1f32);
+    for _ in 0..24 {
+        let mid = (lo + hi) / 2.;
+        let enough = contrast(at(mid), surface) >= target;
+        if enough == light {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    at(if light { lo } else { hi })
+}
+
+/// One day's cell: a flat rounded fill, or an outline when empty.
+fn paint_day(
+    window: &mut Window,
+    origin: gpui::Point<Pixels>,
+    fill_color: Option<Hsla>,
+    empty: Hsla,
+    hovered: bool,
+) {
+    let cell = Bounds::new(origin, size(px(SQUARE), px(SQUARE)));
+    match fill_color {
+        Some(color) => {
+            window.paint_quad(gpui::fill(cell, color).corner_radii(px(RADIUS)));
+            if hovered {
+                window.paint_quad(
+                    gpui::fill(cell, gpui::transparent_black())
+                        .corner_radii(px(RADIUS))
+                        .border_widths(px(EMPTY_STROKE))
+                        .border_color(content(0.9)),
+                );
+            }
+        }
+        None => window.paint_quad(
+            gpui::fill(cell, gpui::transparent_black())
+                .corner_radii(px(RADIUS))
+                .border_widths(px(EMPTY_STROKE))
+                .border_color(if hovered { content(0.9) } else { empty }),
+        ),
+    }
+}
+
 /// The contribution calendar: weeks as columns, Sunday to Saturday down,
-/// each day a Bayer-dithered square in the Mono's colour.
-fn graph(days: Arc<Vec<Day>>, tint: Hsla, motion: Motion) -> AnyElement {
+/// each day a rounded cell in the Mono's colour. The legend repeats the same
+/// five cells.
+fn graph(days: Arc<Vec<Day>>, mono_color: u32, motion: Motion) -> AnyElement {
     let levels = levels(&days);
     let start = days.first().map(|d| d.date);
-    let height = MONTHS + (7 * PITCH) as f32 * CELL + LEGEND;
+    let height = MONTHS + 7. * PITCH + LEGEND;
     let map = canvas(
         |_, _, _| {},
         move |bounds, _, window, cx| {
             let Some(start) = start else { return };
-            let track = content(0.07);
-            let pitch = PITCH as f32 * CELL;
-            let square = SQUARE as f32 * CELL;
-            let grid = Grid::new(
-                bounds.origin + point(px(GUTTER), px(MONTHS)),
-                bounds.size.width.as_f32() - GUTTER,
-                7. * pitch,
+            let light = crate::visuals::dither::light();
+            let empty = empty_ink(light);
+            let fills: [Hsla; 4] =
+                std::array::from_fn(|i| level_fill(mono_color, i as u8 + 1, light));
+            let origin = point(
+                (bounds.origin.x + px(GUTTER)).round(),
+                (bounds.origin.y + px(MONTHS)).round(),
             );
             let weeks = (days.len() as i32 + 6) / 7;
+            let room = bounds.size.width.as_f32() - GUTTER;
             // A narrow panel keeps the latest weeks, as calendars do.
-            let fits = ((grid.cols + PITCH - SQUARE) / PITCH).clamp(1, weeks);
+            let fits = (((room - SQUARE) / PITCH).floor() as i32 + 1).clamp(1, weeks);
             let skip = weeks - fits;
             let day = |c: i32, r: i32| {
                 let ix = ((c + skip) * 7 + r) as usize;
                 (r < 7).then_some(ix).filter(|ix| *ix < days.len())
             };
-            // Weeks thicken in left to right.
+            // Weeks fade in left to right.
             let grown: Vec<f32> = (0..fits)
                 .map(|c| motion.at(c as f32 * 12., 420., window, cx))
                 .collect();
@@ -270,46 +360,39 @@ fn graph(days: Arc<Vec<Day>>, tint: Hsla, motion: Motion) -> AnyElement {
                 if x < 0. || y < 0. {
                     return None;
                 }
-                let (c, r) = ((x / pitch) as i32, (y / pitch) as i32);
+                let (c, r) = ((x / PITCH) as i32, (y / PITCH) as i32);
                 (c < fits).then_some(()).and(day(c, r)).map(|ix| (c, r, ix))
             });
+            let at = |c: i32, r: i32| origin + point(px(c as f32 * PITCH), px(r as f32 * PITCH));
             let today = days.len() - 1;
             if levels[today] > 0 {
                 let c = (today / 7) as i32 - skip;
-                let r = (today % 7) as f32;
+                let r = (today % 7) as i32;
                 glow(
                     window,
-                    Bounds::new(
-                        grid.origin + point(px(c as f32 * pitch), px(r * pitch)),
-                        size(px(square), px(square)),
-                    ),
-                    tint,
+                    Bounds::new(at(c, r), size(px(SQUARE), px(SQUARE))),
+                    fills[3],
                     0.35,
                 );
             }
-            grid.paint(window, |col, row| {
-                let (x, y) = (col % PITCH, row % PITCH);
-                let (c, r) = (col / PITCH, row / PITCH);
-                if x >= SQUARE || y >= SQUARE || c >= fits {
-                    return None;
+            for c in 0..fits {
+                for r in 0..7 {
+                    let Some(ix) = day(c, r) else { continue };
+                    let level = levels[ix];
+                    let fill_color = (level > 0).then(|| {
+                        let mut color = fills[level as usize - 1];
+                        color.a = grown[c as usize];
+                        color
+                    });
+                    let hover = hovered.is_some_and(|(hc, hr, _)| (hc, hr) == (c, r));
+                    paint_day(window, at(c, r), fill_color, empty, hover);
                 }
-                let ix = day(c, r)?;
-                let level = levels[ix];
-                if level == 0 {
-                    return Some(track);
-                }
-                let mut tone = TONES[level as usize] * grown[c as usize];
-                if hovered.is_some_and(|(hc, hr, _)| (hc, hr) == (c, r)) {
-                    tone = (tone + 0.3).min(1.);
-                }
-                let tone = (tone * 16.).round() / 16.;
-                Some(if inked(x, y, tone) { tint } else { track })
-            });
-            let axis = Label::mono(10., content(0.45));
+            }
+            let axis = Label::sans(10., content(0.55), FontWeight::NORMAL);
             for (r, name) in [(1, "Mon"), (3, "Wed"), (5, "Fri")] {
                 axis.paint(
                     name,
-                    grid.origin + point(px(-GUTTER), px(r as f32 * pitch + square / 2.)),
+                    origin + point(px(-GUTTER), px(r as f32 * PITCH + SQUARE / 2.)),
                     Align::Left,
                     window,
                     cx,
@@ -320,60 +403,58 @@ fn graph(days: Arc<Vec<Day>>, tint: Hsla, motion: Motion) -> AnyElement {
             for c in 0..fits {
                 let week = start + Days::weeks((c + skip) as i64);
                 let label_month = c == 0 || week.day() <= 7;
-                let x = c as f32 * pitch;
+                let x = c as f32 * PITCH;
                 if !label_month || x - last_at < 30. {
                     continue;
                 }
                 last_at = x;
                 axis.paint(
                     &week.format("%b").to_string(),
-                    grid.origin + point(px(x), px(-MONTHS / 2.)),
+                    origin + point(px(x), px(-MONTHS / 2.)),
                     Align::Left,
                     window,
                     cx,
                 );
             }
-            // Less ▫▪▪▪▪ More, flush right under the latest weeks.
-            let legend_y = grid.origin.y.as_f32() + 7. * pitch + LEGEND / 2. + 2.;
-            let more = Label::mono(10., content(0.4));
-            let edge = (grid.origin.x.as_f32() + fits as f32 * pitch - CELL).round();
-            more.paint(
+            // Less ▢■■■■ More, flush right under the latest weeks: the same
+            // five cells as the calendar.
+            let legend_y = origin.y.as_f32() + 7. * PITCH + LEGEND / 2. + 2.;
+            let caption = Label::sans(10., content(0.55), FontWeight::NORMAL);
+            let edge = (origin.x.as_f32() + (fits - 1) as f32 * PITCH + SQUARE).round();
+            caption.paint(
                 "More",
                 point(px(edge), px(legend_y)),
                 Align::Right,
                 window,
                 cx,
             );
-            let right = edge - more.measure("More", window) - 6.;
-            let swatches = (right - 5. * pitch + CELL).round();
-            more.paint(
+            let right = edge - caption.measure("More", window) - 6.;
+            let swatches = (right - 4. * PITCH - SQUARE).round();
+            caption.paint(
                 "Less",
                 point(px(swatches - 6.), px(legend_y)),
                 Align::Right,
                 window,
                 cx,
             );
-            let key = Grid::new(
-                point(px(swatches), px(legend_y - square / 2.)),
-                5. * pitch,
-                square,
-            );
-            key.paint(window, |col, row| {
-                let (x, level) = (col % PITCH, (col / PITCH) as usize);
-                if x >= SQUARE || level > 4 {
-                    return None;
-                }
-                Some(if inked(x, row, TONES[level]) {
-                    tint
-                } else {
-                    track
-                })
-            });
+            for level in 0..5usize {
+                let cell = point(
+                    px(swatches + level as f32 * PITCH),
+                    px((legend_y - SQUARE / 2.).round()),
+                );
+                paint_day(
+                    window,
+                    cell,
+                    (level > 0).then(|| fills[level - 1]),
+                    empty,
+                    false,
+                );
+            }
             if let Some((c, r, ix)) = hovered {
                 let d = &days[ix];
                 let mut rows = vec![];
                 if d.count() == 0 {
-                    rows.push((track, "Contributions".into(), "None".into()));
+                    rows.push((empty, "Contributions".into(), "None".into()));
                 } else {
                     for (name, n) in [
                         ("Commits", d.commits),
@@ -382,7 +463,7 @@ fn graph(days: Arc<Vec<Day>>, tint: Hsla, motion: Motion) -> AnyElement {
                         ("PRs merged", d.merged),
                     ] {
                         if n > 0 {
-                            rows.push((tint, name.into(), n.to_string()));
+                            rows.push((fills[3], name.into(), n.to_string()));
                         }
                     }
                     rows.push((
@@ -394,7 +475,7 @@ fn graph(days: Arc<Vec<Day>>, tint: Hsla, motion: Motion) -> AnyElement {
                 readout(
                     &d.date.format("%a, %b %-d").to_string(),
                     &rows,
-                    grid.origin + point(px(c as f32 * pitch + square), px(r as f32 * pitch)),
+                    at(c, r) + point(px(SQUARE), px(0.)),
                     bounds,
                     window,
                     cx,
@@ -672,7 +753,7 @@ impl Monos {
                                 .when(live, |d| {
                                     d.child(div().size(px(6.)).flex_shrink_0().rounded_full().bg(
                                         if state == "needs-you" {
-                                            accent_color()
+                                            primary_or_accent()
                                         } else {
                                             tint
                                         },
@@ -720,7 +801,7 @@ impl Monos {
                         )
                     }),
             )
-            .child(graph(days, accent_color(), Motion(shown)));
+            .child(graph(days, mono.color, Motion(shown)));
 
         // Today's numbers: code from contributions, work from the Mono.
         let sessions_today = mine
@@ -1079,5 +1160,75 @@ mod tests {
         assert_eq!(run(&[1, 0, 2, 3, 1]), 3);
         assert_eq!(run(&[1, 2, 3, 0]), 3);
         assert_eq!(run(&[1, 0, 0]), 0);
+    }
+
+    #[test]
+    fn empty_days_reach_the_boards_contrast_on_both_themes() {
+        let dark = contrast(empty_ink(false), rgb(DARK_SURFACE).into());
+        let light = contrast(empty_ink(true), rgb(LIGHT_SURFACE).into());
+        assert!(dark >= 4.1, "board: 4.16:1, got {dark:.2}");
+        assert!(light >= 5.2, "board: 5.27:1, got {light:.2}");
+        for hex in [DARK_EMPTY, LIGHT_EMPTY] {
+            let (r, g, b) = (hex >> 16, (hex >> 8) & 0xff, hex & 0xff);
+            assert!(r == g && g == b, "neutral grey, never blue-grey");
+        }
+    }
+
+    #[test]
+    fn levels_take_the_monos_hue_and_clear_3_to_1_on_both_themes() {
+        // Presets from the colour picker, the board's green, grey and white.
+        for color in [
+            0x459cf7u32,
+            0x37beb4,
+            0x8b63e9,
+            0xea603e,
+            0xff8800,
+            0xff0000,
+            0x3fb950,
+            0xffff00,
+            0x808080,
+            0xffffff,
+        ] {
+            let soft = crate::avatars::soften(color);
+            for light in [false, true] {
+                let surface: Hsla = rgb(if light { LIGHT_SURFACE } else { DARK_SURFACE }).into();
+                let mut last = 0.;
+                for level in 1..=4 {
+                    let fill = level_fill(color, level, light);
+                    let ratio = contrast(fill, surface);
+                    assert!(
+                        ratio >= 3.,
+                        "#{color:06x} level {level} light={light}: {ratio:.2}:1"
+                    );
+                    assert!(ratio > last, "each level stands out more than the last");
+                    last = ratio;
+                    if soft.s > 0.05 {
+                        assert!((fill.h - soft.h).abs() < 1e-4, "the Mono's own hue");
+                        assert!((fill.s - soft.s).abs() < 1e-4);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_green_mono_fills_its_calendar_green_not_solar_blue() {
+        let green = 0x3fb950;
+        for level in 1..=4 {
+            let fill = level_fill(green, level, false).to_rgb();
+            assert!(fill.g > fill.r && fill.g > fill.b, "level {level} is green");
+        }
+        let solar: Hsla = rgb(0xa9c9ff).into();
+        for color in [0x459cf7u32, 0x84b9f0, 0xa9c9ff] {
+            for level in 1..=4 {
+                let fill = level_fill(color, level, false);
+                assert!(
+                    (fill.h - solar.h).abs() > 1e-3
+                        || (fill.s - solar.s).abs() > 1e-3
+                        || (fill.l - solar.l).abs() > 1e-3,
+                    "never the Solar accent itself"
+                );
+            }
+        }
     }
 }

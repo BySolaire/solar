@@ -411,3 +411,49 @@ fn width_changes_emit_row_remeasure_events(cx: &mut TestAppContext) {
         "Responsive width changes must also remeasure the transcript row"
     );
 }
+
+#[gpui::test]
+fn every_chart_kind_paints_in_the_round_style(cx: &mut TestAppContext) {
+    // Bars, lines, areas, stat trend, gauge, donut, heatmap and progress all
+    // paint (and repaint under the pointer) without the old halftone grid.
+    let window = cx.update(|cx| {
+        cx.set_reduce_motion(true);
+        cx.open_window(Default::default(), |_, cx| {
+            cx.new(|cx| {
+                VisualView::new(
+                    document(
+                        r#"
+        const labels = ['Mon', 'Tue', 'Wed'];
+        const series = [{label: 'A', values: [3, -1, 5]}, {label: 'B', values: [2, 4, 1], color: 'series2'}];
+        return () => visual.column([
+            visual.chart('bar', series, {labels, height: 160}),
+            visual.chart('line', series, {labels, height: 160}),
+            visual.chart('area', series, {labels, height: 160}),
+            visual.stat('Total', 12, {delta: '+4%', trend: [1, 3, 2, 5]}),
+            visual.gauge('Load', 40, {unit: '%'}),
+            visual.donut([{label: 'x', value: 2}, {label: 'y', value: 1}, {label: 'z', value: 0}]),
+            visual.heatmap([[0, 1, 2], [3, 0, 5]], {rows: ['Mon', 'Tue']}),
+            visual.progress('Build', 28),
+        ]);
+    "#,
+                    ),
+                    cx,
+                )
+            })
+        })
+        .unwrap()
+    });
+    let visual = &mut gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    for y in [40., 200., 380., 700.] {
+        visual.simulate_mouse_move(
+            gpui::point(gpui::px(120.), gpui::px(y)),
+            None,
+            Default::default(),
+        );
+        visual.run_until_parked();
+    }
+    window
+        .update(visual, |view, _, _| assert!(view.tree.is_some()))
+        .unwrap();
+}

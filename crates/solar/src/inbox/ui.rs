@@ -625,10 +625,10 @@ impl Inbox {
                                         .flex()
                                         .items_center()
                                         .gap(px(2.))
-                                        .text_color(accent_color())
+                                        .text_color(primary_or_accent())
                                         .child(
                                             icon("message-multiple", 12.)
-                                                .text_color(accent_color()),
+                                                .text_color(primary_or_accent()),
                                         )
                                         .child(sessions.to_string()),
                                 )
@@ -639,7 +639,7 @@ impl Inbox {
                                     .child(relative_time(&item.updated_at)),
                             )
                             .when(unread, |d| {
-                                d.child(div().size(px(6.)).rounded_full().bg(accent_color()))
+                                d.child(div().size(px(6.)).rounded_full().bg(primary_or_accent()))
                             }),
                     )
                     .child(
@@ -839,7 +839,7 @@ impl Inbox {
                             .when(!item.attention_reason.is_empty(), |d| {
                                 d.child(
                                     div()
-                                        .text_color(accent_color())
+                                        .text_color(primary_or_accent())
                                         .child(attention_label(&item.attention_reason)),
                                 )
                             })
@@ -2687,7 +2687,7 @@ impl Inbox {
                     .hover(|s| s.bg(content(0.08)))
                     .child(div().mt(px(4.)).size(px(6.)).rounded_full().bg(
                         if self.merge_action == name {
-                            accent_color()
+                            focus_or_accent()
                         } else {
                             content(0.2)
                         },

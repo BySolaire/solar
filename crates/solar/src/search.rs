@@ -674,7 +674,7 @@ impl SearchView {
                     range,
                     HighlightStyle {
                         font_weight: Some(gpui::FontWeight::SEMIBOLD),
-                        color: Some(accent_color()),
+                        color: Some(primary_or_accent()),
                         ..Default::default()
                     },
                 )
@@ -709,7 +709,7 @@ impl SearchView {
                         .w(px(2.5))
                         .h(px(18.))
                         .rounded_full()
-                        .bg(accent_color()),
+                        .bg(focus_or_accent()),
                 )
             })
             .child(
@@ -798,7 +798,9 @@ impl SearchView {
                             range,
                             HighlightStyle {
                                 font_weight: None,
-                                color: Some(accent_color()),
+                                color: Some(primary_or_accent()),
+                                // Primary is the text ink in Solar: underline.
+                                underline: link_underline(true),
                                 ..Default::default()
                             },
                         )
@@ -1143,12 +1145,14 @@ impl SearchView {
                                     .rounded_full()
                                     .border_1()
                                     .border_color(if selected {
-                                        accent_color().opacity(0.45)
+                                        solar_focus()
+                                            .unwrap_or_else(|| accent_color().opacity(0.45))
                                     } else {
                                         content(0.08)
                                     })
                                     .bg(if selected {
-                                        accent_color().opacity(0.14)
+                                        solar_selection()
+                                            .unwrap_or_else(|| accent_color().opacity(0.14))
                                     } else {
                                         content(0.)
                                     })
@@ -1156,7 +1160,7 @@ impl SearchView {
                                     .text_color(content(if selected { 1. } else { 0.55 }))
                                     .hover(|s| s.bg(content(0.05)).text_color(content(0.95)))
                                     .child(icon(glyph, 12.).text_color(if selected {
-                                        accent_color()
+                                        primary_or_accent()
                                     } else {
                                         content(0.45)
                                     }))

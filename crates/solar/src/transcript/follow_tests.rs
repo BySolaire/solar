@@ -1391,7 +1391,7 @@ fn mono_reply_divider_waits_for_the_reply_and_disappears_when_a_card_arrives(
 }
 
 #[gpui::test]
-fn mono_reply_divider_paints_a_short_dithered_zigzag(cx: &mut TestAppContext) {
+fn mono_reply_divider_paints_a_short_rounded_wave(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_reduce_motion(true));
     let window = chat(cx);
     window
@@ -1418,38 +1418,53 @@ fn mono_reply_divider_paints_a_short_dithered_zigzag(cx: &mut TestAppContext) {
     window
         .update(visual, |_, window, _| {
             let scale = window.scale_factor();
-            let ink: Vec<_> = window
+            let inside: Vec<_> = window
                 .painted_quads()
                 .into_iter()
                 .filter(|quad| {
                     let bounds = quad.bounds / scale;
-                    bounds.size.height.0 == 3.
-                        && bounds.top().0 >= divider.top().as_f32()
+                    bounds.top().0 >= divider.top().as_f32()
                         && bounds.bottom().0 <= divider.bottom().as_f32()
-                        && bounds.left().0 >= divider.left().as_f32()
+                        && bounds.left().0 >= divider.left().as_f32() - 1.
                         && bounds.right().0 <= divider.left().as_f32() + 144.
                 })
                 .collect();
             assert!(
-                ink.len() > 20,
-                "the zigzag is drawn in separate chart-sized dither cells"
+                inside
+                    .iter()
+                    .all(|quad| (quad.bounds.size.height.0 / scale - 3.).abs() > 0.01),
+                "no 3px halftone cells are left in the divider"
             );
-            let left = ink
+            // The stroke itself is a path; its two round caps are the only
+            // quads, one at each end of the 72pt wave.
+            assert_eq!(inside.len(), 2, "two round caps");
+            let caps: Vec<f32> = inside
                 .iter()
-                .map(|quad| quad.bounds.left().0 / scale)
-                .fold(f32::INFINITY, f32::min);
-            let right = ink
-                .iter()
-                .map(|quad| quad.bounds.right().0 / scale)
-                .fold(f32::NEG_INFINITY, f32::max);
-            assert!((right - left - 144.).abs() <= 3.);
-            assert!(
-                ink.iter()
-                    .all(|quad| quad.bounds.size.width.0 / scale <= 18.),
-                "the fill keeps gaps rather than becoming a solid rule"
-            );
+                .map(|quad| (quad.bounds.center().x.0 / scale) - divider.left().as_f32())
+                .collect();
+            assert!(caps.iter().any(|x| x.abs() <= 0.5));
+            assert!(caps.iter().any(|x| (x - 72.).abs() <= 0.5));
+            assert!(inside.iter().all(|quad| quad.corner_radii.top_left.0 > 0.));
         })
         .unwrap();
+}
+
+#[test]
+fn mono_divider_wave_is_level_at_both_ends_and_stays_in_its_8pt_box() {
+    use super::mono_divider::{WAVE_HEIGHT, WAVE_STROKE, WAVE_WIDTH, wave_y};
+    assert!((wave_y(0.) - WAVE_HEIGHT / 2.).abs() < 0.01);
+    assert!((wave_y(WAVE_WIDTH) - WAVE_HEIGHT / 2.).abs() < 0.01);
+    let (mut low, mut high) = (f32::MAX, f32::MIN);
+    for step in 0..=720 {
+        let y = wave_y(WAVE_WIDTH * step as f32 / 720.);
+        low = low.min(y);
+        high = high.max(y);
+    }
+    assert!(low - WAVE_STROKE / 2. >= -0.01 && high + WAVE_STROKE / 2. <= WAVE_HEIGHT + 0.01);
+    assert!(
+        high - low > WAVE_HEIGHT / 2.,
+        "a visible swell, not a flat rule"
+    );
 }
 
 #[gpui::test]

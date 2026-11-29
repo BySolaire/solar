@@ -558,7 +558,7 @@ impl Monos {
                     .text_size(px(12.))
                     .font_weight(gpui::FontWeight::NORMAL)
                     .text_color(if state == "needs-you" {
-                        accent_color()
+                        primary_or_accent()
                     } else {
                         content(0.45)
                     })
@@ -1416,7 +1416,7 @@ impl Monos {
                                         .bg(if state == "working" {
                                             rgb(mono.color).into()
                                         } else if state == "needs-you" {
-                                            accent_color()
+                                            primary_or_accent()
                                         } else {
                                             content(0.3)
                                         }),
@@ -1468,7 +1468,10 @@ impl Monos {
                                                 .justify_center()
                                                 .text_size(px(10.))
                                                 .font_weight(gpui::FontWeight::MEDIUM)
-                                                .text_color(rgb(0xffffff))
+                                                .text_color(
+                                                    solar_count_badge()
+                                                        .map_or(rgb(0xffffff).into(), |b| b.1),
+                                                )
                                                 .child(if unread > 99 {
                                                     "99+".into()
                                                 } else {
@@ -1476,7 +1479,11 @@ impl Monos {
                                                 })
                                         })
                                         .rounded_full()
-                                        .bg(accent_color()),
+                                        // A dot is Primary; the count is a badge.
+                                        .bg(match solar_count_badge() {
+                                            Some((fill, _)) if original => fill,
+                                            _ => primary_or_accent(),
+                                        }),
                                 ),
                         )
                     })

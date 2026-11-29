@@ -51,7 +51,7 @@ impl Choice {
             Some("compact") => ("command-compact", 0xc4b5fd, 0x6d28d9),
             Some("stage") => (GitAction::Stage.icon(), 0xbbf7d0, 0x15803d),
             Some("commit") => (GitAction::Commit.icon(), 0xfed7aa, 0xc2410c),
-            Some("visualize") => return ("command-visualize", accent_color()),
+            Some("visualize") => return ("command-visualize", secondary_or_accent()),
             _ => {
                 return (
                     if self.insertion.starts_with("@note/") {
@@ -59,7 +59,7 @@ impl Choice {
                     } else {
                         "sparkles"
                     },
-                    accent_color(),
+                    secondary_or_accent(),
                 );
             }
         };

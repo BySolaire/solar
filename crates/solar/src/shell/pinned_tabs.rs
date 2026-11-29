@@ -296,7 +296,7 @@ impl Shell {
                                 .w(px(10.))
                                 .h(px(2.))
                                 .rounded_full()
-                                .bg(accent_color()),
+                                .bg(solar_focus().unwrap_or_else(accent_color)),
                         )
                     })
                     .when(hovered && !selected, |d| {

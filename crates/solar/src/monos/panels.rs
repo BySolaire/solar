@@ -289,7 +289,7 @@ fn sub_agent_card(agent: SubAgent) -> Stateful<Div> {
         .map_or(model.clone(), |short| short.to_owned().into());
     let amber: gpui::Hsla = rgb(0xfbbf24).into();
     let (label, color, live): (String, gpui::Hsla, bool) = match agent.state {
-        AgentState::Working => ("Working".into(), accent_color(), true),
+        AgentState::Working => ("Working".into(), secondary_or_accent(), true),
         AgentState::NeedsInput => ("Needs approval".into(), amber, true),
         AgentState::Idle(at) => (
             solar_core::time::relative(at, solar_core::time::now_ms()),
@@ -2072,7 +2072,7 @@ impl Monos {
             .h(px(20.))
             .flex_shrink_0()
             .rounded_full()
-            .bg(if on { accent_color() } else { content(0.2) })
+            .bg(if on { toggle_on_fill() } else { content(0.2) })
             .child(
                 div()
                     .size(px(16.))

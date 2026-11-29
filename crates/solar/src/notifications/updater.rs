@@ -351,7 +351,7 @@ pub(crate) fn row(entity: Entity<Updater>, cx: &App) -> gpui::AnyElement {
         .into_any_element()
     } else {
         icon("arrow-down-circle", 16.)
-            .text_color(accent_color())
+            .text_color(primary_or_accent())
             .into_any_element()
     };
     let mut button = div()
@@ -364,7 +364,7 @@ pub(crate) fn row(entity: Entity<Updater>, cx: &App) -> gpui::AnyElement {
         .items_center()
         .gap_2()
         .bg(if available {
-            accent_color().opacity(0.15)
+            solar_wash(0.1).unwrap_or_else(|| accent_color().opacity(0.15))
         } else {
             content(0.05)
         })
@@ -406,7 +406,7 @@ pub(crate) fn row(entity: Entity<Updater>, cx: &App) -> gpui::AnyElement {
         button = button
             .aria_label("Install the available Solar update")
             .cursor_pointer()
-            .hover(|s| s.bg(accent_color().opacity(0.2)))
+            .hover(|s| s.bg(solar_wash(0.15).unwrap_or_else(|| accent_color().opacity(0.2))))
             .on_click(move |_, _, cx| action.update(cx, |updater, cx| updater.install(cx)));
     }
     div()

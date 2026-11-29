@@ -54,7 +54,7 @@ fn status_label(state: &str) -> &'static str {
 fn status_fill(state: &str, color: u32) -> gpui::Hsla {
     match state {
         "working" => rgb(color).into(),
-        "needs-you" => accent_color(),
+        "needs-you" => primary_or_accent(),
         _ => content(0.3),
     }
 }

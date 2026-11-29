@@ -176,7 +176,7 @@ impl InboxDocument {
                         .into_any_element(),
                     Some(Err(_)) => div()
                         .text_size(px(14.))
-                        .text_color(crate::theme::accent_color())
+                        .text_color(crate::theme::primary_or_accent())
                         .child(label.clone())
                         .into_any_element(),
                     None => div()

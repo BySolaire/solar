@@ -145,7 +145,7 @@ enum Body {
     RemotePlan(crate::conversation::remote_plans::Plan),
     SavedDraft,
     Markdown(Arc<MarkdownRow>),
-    /// A dithered break between text replies in one Mono turn.
+    /// A rounded wave between text replies in one Mono turn.
     MonoDivider,
     Visual(Arc<solar_core::visual::VisualDocument>),
     Plain(SharedString),
@@ -4523,7 +4523,7 @@ impl TranscriptView {
                                     let menu_path = path.clone();
                                     d.role(Role::Link)
                                         .cursor_pointer()
-                                        .hover(|s| s.text_color(rgb(0x7dd3fc)))
+                                        .hover(crate::theme::link_hover(0x7dd3fc))
                                         .on_click(move |event, window, cx| {
                                             if event.click_count() == 1 {
                                                 window.dispatch_action(

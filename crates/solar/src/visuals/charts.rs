@@ -1,18 +1,21 @@
-//! Charts drawn as dithered cells: bar, area, line, stat, gauge, donut,
-//! heatmap and progress.
+//! Charts in Solar's round visual language: flat bars with rounded ends,
+//! continuous lines and areas, solid arcs and rounded cells. Bar, area,
+//! line, stat, gauge, donut, heatmap and progress.
 use super::{
     color,
     dither::{
-        Align, CELL, Curve, Grid, Label, Motion, Scale, compact, crosshair, glow, glowing_line,
-        hoverable, inked, marker, pointer, readout, swatch,
+        Align, Curve, Label, Motion, Scale, compact, crosshair, empty_cell_edge, glow,
+        glowing_line, hoverable, marker, pointer, readout, swatch,
     },
 };
 use crate::theme::content;
 use gpui::{
-    AnyElement, App, Bounds, FontWeight, Hsla, IntoElement, Pixels, SharedString, Window, canvas,
-    div, point, prelude::*, px,
+    AnyElement, App, Bounds, Corners, FontWeight, Hsla, IntoElement, PathBuilder, Pixels, Point,
+    SharedString, Window, canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*,
+    px, size, transparent_black,
 };
 use solar_core::visual::{ChartKind, Series, Slice, ThemeColor};
+use std::f32::consts::TAU;
 
 /// Axis type: the shared mono caption.
 fn axis() -> Label {
@@ -25,21 +28,22 @@ fn faint(color: Hsla, alpha: f32) -> Hsla {
     c
 }
 
-/// Bars and areas fade from their top edge toward the axis.
-const BAR_LEVEL: f32 = 0.75;
-const BAR_FLOOR: f32 = 0.125;
-const BAR_FADE: f32 = 0.7;
+/// Bars are flat fills; the hovered group comes up to full strength.
+const BAR_ALPHA: f32 = 0.78;
 const MAX_BAR: f32 = 36.;
-const AREA_LEVEL: f32 = 0.625;
-/// Area coverage by depth below the line, as a share of the plot height.
-const AREA_BANDS: [(f32, f32); 5] = [
-    (0.05, 1.),
-    (0.13, 0.8),
-    (0.25, 0.65),
-    (0.4, 0.5),
-    (0.6, 0.35),
-];
-const AREA_REST: f32 = 0.2;
+/// Gap between bars of one group.
+const BAR_GAP: f32 = 3.;
+/// Rounded end of a bar, at most half its width.
+const BAR_RADIUS: f32 = 4.;
+/// Areas fade continuously from under their line to the axis.
+const AREA_TOP: f32 = 0.42;
+const AREA_BOTTOM: f32 = 0.04;
+/// Heatmap and calendar cells: 12pt rounded squares on a 15pt pitch.
+pub(crate) const CELL_SIDE: f32 = 12.;
+pub(crate) const CELL_PITCH: f32 = 15.;
+pub(crate) const CELL_RADIUS: f32 = 3.;
+/// An empty cell's outline, thick enough to survive antialiasing.
+pub(crate) const CELL_EDGE: f32 = 1.5;
 
 /// A value for a readout: compact, to two decimals at most.
 fn reading(value: f64) -> String {
@@ -133,14 +137,12 @@ fn cartesian(
     // Room above the plot for the highlighted bar's value.
     let top = if bars { 16. } else { 8. };
     let right = width - if bars { 0. } else { 6. };
-    let grid = Grid::new(
-        bounds.origin + point(px(left), px(top)),
-        right - left,
-        height - top - 22.,
+    let origin = point(
+        px((bounds.origin.x.as_f32() + left).round()),
+        px((bounds.origin.y.as_f32() + top).round()),
     );
-    let plot_w = grid.cols as f32 * CELL;
-    let plot_h = grid.rows as f32 * CELL;
-    let origin = grid.origin;
+    let plot_w = (right - left).max(0.).floor();
+    let plot_h = (height - top - 22.).max(0.).floor();
     let y_of = |v: f64| scale.depth(v) * plot_h;
     let band = plot_w / count as f32;
     let x_of = |i: usize| {
@@ -229,7 +231,7 @@ fn cartesian(
             ));
         }
         bar_marks(
-            series, count, &scale, &grid, band, hovered, motion, window, cx,
+            series, count, &scale, origin, plot_h, band, hovered, motion, window, cx,
         );
         if let Some(i) = hovered {
             let peak = series
@@ -268,44 +270,15 @@ fn cartesian(
     if matches!(kind, ChartKind::Area) {
         let baseline = y_of(scale.min.max(0.));
         let colors: Vec<Hsla> = series.iter().map(|s| color(&s.color)).collect();
-        // A wash of each colour under its area stands in for bloom.
+        // Each area is one continuous fill, strongest under its line and
+        // fading to the axis. Later series sit in front, as stacked paper
+        // would.
         for (curve, color) in curves.iter().zip(&colors) {
-            let mut area: Vec<[f32; 2]> = curve
-                .samples(4.)
-                .into_iter()
-                .filter(|p| p[0] <= reach)
-                .collect();
-            if let (Some(first), Some(last)) = (area.first().copied(), area.last().copied()) {
-                area.push([last[0], baseline]);
-                area.push([first[0], baseline]);
-                let wash = faint(*color, if super::dither::light() { 0.04 } else { 0.07 });
-                super::paint_path(&area, origin, 1., 0., true, wash, window);
+            let line = drawn_to(&curve.samples(2.), curve, reach);
+            if let Some(area) = area_outline(&line, baseline) {
+                paint_shape(&area, origin, area_fill(*color), window);
             }
         }
-        grid.paint(window, |col, row| {
-            let (x, y) = Grid::center(col, row);
-            if y > baseline || x > reach {
-                return None;
-            }
-            // Later series sit in front, as stacked paper would.
-            let (index, curve) = curves
-                .iter()
-                .enumerate()
-                .rev()
-                .find(|(_, c)| x >= c.first_x() && x <= c.last_x() && y >= c.at(x))?;
-            let depth = (y - curve.at(x)) / plot_h.max(1.);
-            let lead = (2. * CELL / plot_h.max(1.)).max(AREA_BANDS[0].0);
-            let share = if depth < lead {
-                1.
-            } else {
-                AREA_BANDS
-                    .iter()
-                    .find(|(d, _)| depth < *d)
-                    .map_or(AREA_REST, |(_, s)| *s)
-            };
-            let tone = (AREA_LEVEL * share * 16.).round() / 16.;
-            inked(col, row, tone).then_some(colors[index])
-        });
     }
     let hovered = hover.map(|(x, _)| {
         if count <= 1 {
@@ -330,15 +303,10 @@ fn cartesian(
         if hovered.is_none()
             && let Some(head) = head
         {
-            marker(
-                window,
-                origin + point(px(head[0]), px(head[1])),
-                2. * CELL,
-                c,
-            );
+            marker(window, origin + point(px(head[0]), px(head[1])), MARKER, c);
         }
         if let Some(p) = hovered.and_then(|i| points.get(i)) {
-            marker(window, origin + point(px(p[0]), px(p[1])), 2. * CELL, c);
+            marker(window, origin + point(px(p[0]), px(p[1])), MARKER, c);
         }
     }
     if let Some(i) = hovered {
@@ -358,69 +326,134 @@ fn cartesian(
     }
 }
 
+/// The round end marker of a line, as wide as two of the old cells.
+const MARKER: f32 = 6.;
+
+/// One bar, relative to the plot's origin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Bar {
+    x: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    /// Rises above the axis (rounded on top) or hangs below it.
+    up: bool,
+    series: usize,
+    category: usize,
+}
+
+/// Lays out every bar: one flat mark per series and category, grouped
+/// round each category's centre. `rise` is how far category `i` has grown.
+fn bar_layout(
+    series: &[Series],
+    count: usize,
+    scale: &Scale,
+    plot_h: f32,
+    band: f32,
+    rise: impl Fn(usize) -> f32,
+) -> Vec<Bar> {
+    let n = series.len().max(1);
+    let width = ((band * 0.7 - BAR_GAP * (n - 1) as f32) / n as f32)
+        .clamp(1., MAX_BAR)
+        .round();
+    let group = width * n as f32 + BAR_GAP * (n - 1) as f32;
+    let y_of = |v: f64| scale.depth(v) * plot_h;
+    let zero = y_of(scale.min.max(0.).min(scale.max));
+    let mut bars = Vec::new();
+    for i in 0..count {
+        let grown = rise(i);
+        let start = (band * (i as f32 + 0.5) - group / 2.).round();
+        for (j, s) in series.iter().enumerate() {
+            let Some(value) = s.values.get(i) else {
+                continue;
+            };
+            let end = zero + (y_of(*value) - zero) * grown;
+            let (top, bottom) = (end.min(zero), end.max(zero));
+            bars.push(Bar {
+                x: start + j as f32 * (width + BAR_GAP),
+                top,
+                width,
+                height: bottom - top,
+                up: end <= zero,
+                series: j,
+                category: i,
+            });
+        }
+    }
+    bars
+}
+
+/// A mark's corners: rounded at the end away from the axis, never more than
+/// half its width or its whole length.
+fn bar_corners(bar: &Bar) -> Corners<Pixels> {
+    let r = px(BAR_RADIUS.min(bar.width / 2.).min(bar.height).max(0.));
+    let zero = px(0.);
+    if bar.up {
+        Corners {
+            top_left: r,
+            top_right: r,
+            bottom_right: zero,
+            bottom_left: zero,
+        }
+    } else {
+        Corners {
+            top_left: zero,
+            top_right: zero,
+            bottom_right: r,
+            bottom_left: r,
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn bar_marks(
     series: &[Series],
     count: usize,
     scale: &Scale,
-    grid: &Grid,
+    origin: Point<Pixels>,
+    plot_h: f32,
     band: f32,
     hovered: Option<usize>,
     motion: Motion,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let plot_h = grid.rows as f32 * CELL;
-    let n = series.len().max(1);
-    let width_px = ((band * 0.7 - CELL * (n - 1) as f32) / n as f32).min(MAX_BAR);
-    let wide = (width_px / CELL).round().max(1.) as i32;
-    let group = wide * n as i32 + (n as i32 - 1);
-    let row_of = |v: f64| ((scale.depth(v) * plot_h) / CELL).round() as i32;
-    let zero = row_of(scale.min.max(0.).min(scale.max));
     let last = count - 1;
-    let fade = (grid.rows as f32 * BAR_FADE).max(1.);
-    // Each column's bar, if any: (top row, bottom row, series, category).
-    let mut columns: Vec<Option<(i32, i32, usize, usize)>> = vec![None; grid.cols.max(0) as usize];
-    let mut last_top = None;
-    let mut settled = true;
-    for i in 0..count {
-        // Each group rises from the axis, a beat after the one before.
-        let rise = motion.at((i as f32 * 30.).min(360.), 700., window, cx);
-        settled &= rise >= 1.;
-        let start = ((band * (i as f32 + 0.5)) / CELL - group as f32 / 2.).round() as i32;
-        for (j, s) in series.iter().enumerate() {
-            let Some(value) = s.values.get(i) else {
-                continue;
-            };
-            let end = zero + ((row_of(*value) - zero) as f32 * rise).round() as i32;
-            let (top, bottom) = (end.min(zero), end.max(zero));
-            let first = start + j as i32 * (wide + 1);
-            for col in first..first + wide {
-                if let Some(slot) = columns.get_mut(col as usize) {
-                    *slot = Some((top, bottom, j, i));
-                }
-            }
-            if i == last {
-                last_top = Some(top);
-            }
-        }
-    }
+    // Each group rises from the axis, a beat after the one before.
+    let rises: Vec<f32> = (0..count)
+        .map(|i| motion.at((i as f32 * 30.).min(360.), 700., window, cx))
+        .collect();
+    let settled = rises.iter().all(|r| *r >= 1.);
+    let bars = bar_layout(series, count, scale, plot_h, band, |i| rises[i]);
     let colors: Vec<Hsla> = series.iter().map(|s| color(&s.color)).collect();
-    grid.paint(window, |col, row| {
-        let (top, bottom, j, i) = columns.get(col as usize).copied().flatten()?;
-        if row < top || row >= bottom {
-            return None;
+    for bar in &bars {
+        if bar.height <= 0. {
+            continue;
         }
-        let depth = (row - top) as f32;
-        let mut tone = BAR_LEVEL - (BAR_LEVEL - BAR_FLOOR) * (depth / fade).min(1.);
-        // The hovered group lights up: a denser dither, never solid.
-        if hovered == Some(i) {
-            tone = 0.5 + tone * 0.5;
-        }
-        (row == top || inked(col, row, tone)).then_some(colors[j])
-    });
+        // Flat fills; the hovered group comes up to full strength.
+        let alpha = if hovered == Some(bar.category) {
+            1.
+        } else {
+            BAR_ALPHA
+        };
+        window.paint_quad(
+            fill(
+                Bounds::new(
+                    origin + point(px(bar.x), px(bar.top)),
+                    size(px(bar.width), px(bar.height)),
+                ),
+                faint(colors[bar.series], colors[bar.series].a * alpha),
+            )
+            .corner_radii(bar_corners(bar)),
+        );
+    }
     // With one series, the latest value is written over its bar once it has
     // risen. A group's value would be ambiguous.
+    let last_top = bars
+        .iter()
+        .filter(|b| b.category == last)
+        .map(|b| b.top)
+        .next_back();
     if let ([s], Some(top)) = (series, last_top)
         && settled
         && hovered.is_none()
@@ -428,7 +461,7 @@ fn bar_marks(
     {
         Label::mono(10., content(0.9)).paint(
             &compact(*value, scale.step / 10.),
-            grid.origin + point(px(band * (last as f32 + 0.5)), px(top as f32 * CELL - 9.)),
+            origin + point(px(band * (last as f32 + 0.5)), px(top - 9.)),
             Align::Center,
             window,
             cx,
@@ -436,20 +469,134 @@ fn bar_marks(
     }
 }
 
-/// The sparkline under a stat: a line over bands that step lighter downward.
+/// The closed outline under a drawn line, down to `baseline`.
+fn area_outline(line: &[[f32; 2]], baseline: f32) -> Option<Vec<[f32; 2]>> {
+    let (first, last) = (*line.first()?, *line.last()?);
+    if line.len() < 2 {
+        return None;
+    }
+    let mut area = line.to_vec();
+    area.push([last[0], baseline]);
+    area.push([first[0], baseline]);
+    Some(area)
+}
+
+/// A continuous vertical fade of `color` over the shape it fills, from its
+/// top edge to the axis, so an area reads as one soft sheet, not halftone.
+fn area_fill(color: Hsla) -> gpui::Background {
+    let dim = if super::dither::light() { 0.7 } else { 1. };
+    linear_gradient(
+        180.,
+        linear_color_stop(faint(color, AREA_TOP * dim), 0.),
+        linear_color_stop(faint(color, AREA_BOTTOM * dim), 1.),
+    )
+}
+
+/// Fills the closed polygon `points` (relative to `origin`).
+fn paint_shape(
+    points: &[[f32; 2]],
+    origin: Point<Pixels>,
+    color: impl Into<gpui::Background>,
+    window: &mut Window,
+) {
+    if points.len() < 3 {
+        return;
+    }
+    let mut path = PathBuilder::fill();
+    for (i, p) in points.iter().enumerate() {
+        let p = origin + point(px(p[0]), px(p[1]));
+        if i == 0 {
+            path.move_to(p);
+        } else {
+            path.line_to(p);
+        }
+    }
+    path.close();
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
+}
+
+/// Points along a circle of `radius` round `center`, from angle `from` to
+/// `to` in radians clockwise from twelve o'clock, about 2px apart.
+fn arc_points(center: [f32; 2], radius: f32, from: f32, to: f32) -> Vec<[f32; 2]> {
+    let steps = ((to - from).abs() * radius / 2.).ceil().max(2.) as usize;
+    (0..=steps)
+        .map(|i| {
+            let a = from + (to - from) * i as f32 / steps as f32;
+            [center[0] + radius * a.sin(), center[1] - radius * a.cos()]
+        })
+        .collect()
+}
+
+/// A solid arc of `width` with round ends, for gauges.
+#[allow(clippy::too_many_arguments)]
+fn stroke_arc(
+    origin: Point<Pixels>,
+    center: [f32; 2],
+    radius: f32,
+    from: f32,
+    to: f32,
+    width: f32,
+    color: Hsla,
+    window: &mut Window,
+) {
+    if to <= from {
+        return;
+    }
+    let points = arc_points(center, radius, from, to);
+    super::paint_path(&points, origin, 1., width, false, color, window);
+    for p in [points[0], points[points.len() - 1]] {
+        window.paint_quad(
+            fill(
+                Bounds::new(
+                    origin + point(px(p[0] - width / 2.), px(p[1] - width / 2.)),
+                    size(px(width), px(width)),
+                ),
+                color,
+            )
+            .corner_radii(px(width / 2.)),
+        );
+    }
+}
+
+/// A ring slice between radii `inner` and `outer`, from `from` to `to`.
+fn ring_slice(center: [f32; 2], inner: f32, outer: f32, from: f32, to: f32) -> Vec<[f32; 2]> {
+    let mut points = arc_points(center, outer, from, to);
+    let mut back = arc_points(center, inner, from, to);
+    back.reverse();
+    points.extend(back);
+    points
+}
+
+/// One rounded calendar-style cell: a flat fill, or a neutral outline when
+/// it holds nothing.
+pub(crate) fn paint_cell(window: &mut Window, at: Point<Pixels>, ink: Option<Hsla>) {
+    let bounds = Bounds::new(at, size(px(CELL_SIDE), px(CELL_SIDE)));
+    let quad = match ink {
+        Some(color) => fill(bounds, color),
+        None => fill(bounds, transparent_black())
+            .border_widths(px(CELL_EDGE))
+            .border_color(empty_cell_edge()),
+    };
+    window.paint_quad(quad.corner_radii(px(CELL_RADIUS)));
+}
+
+/// The sparkline under a stat: a line over a continuous fade.
 pub(super) fn trend(values: Vec<f64>, tint: Hsla, motion: Motion) -> AnyElement {
     const HEIGHT: f32 = 56.;
-    const LEVELS: [f32; 4] = [10. / 16., 6. / 16., 3. / 16., 1. / 16.];
-    const DEPTH: f32 = 7.;
     canvas(
         |_, _, _| {},
         move |bounds, _, window, cx| {
             if values.len() < 2 {
                 return;
             }
-            let grid = Grid::new(bounds.origin, bounds.size.width.as_f32(), HEIGHT);
-            let width = grid.cols as f32 * CELL;
-            let height = grid.rows as f32 * CELL;
+            let origin = point(
+                px(bounds.origin.x.as_f32().round()),
+                px(bounds.origin.y.as_f32().round()),
+            );
+            let width = bounds.size.width.as_f32().floor();
+            let height = HEIGHT;
             let low = values.iter().copied().fold(f64::MAX, f64::min);
             let high = values.iter().copied().fold(f64::MIN, f64::max);
             let range = if high > low { high - low } else { 1. };
@@ -466,22 +613,16 @@ pub(super) fn trend(values: Vec<f64>, tint: Hsla, motion: Motion) -> AnyElement 
                 .collect();
             let curve = Curve::new(&points);
             let reach = motion.at(150., 900., window, cx) * width;
-            grid.paint(window, |col, row| {
-                let (x, y) = Grid::center(col, row);
-                let depth = y - curve.at(x);
-                if depth < 0. || x > reach {
-                    return None;
-                }
-                let tone = LEVELS[((depth / DEPTH) as usize).min(LEVELS.len() - 1)];
-                inked(col, row, tone).then_some(tint)
-            });
             let samples = drawn_to(&curve.samples(2.), &curve, reach);
-            glowing_line(&samples, grid.origin, 1.5, tint, window);
+            if let Some(area) = area_outline(&samples, height) {
+                paint_shape(&area, origin, area_fill(tint), window);
+            }
+            glowing_line(&samples, origin, 1.5, tint, window);
             if let Some(end) = samples.last() {
                 marker(
                     window,
-                    grid.origin + point(px(end[0].min(width - CELL)), px(end[1])),
-                    2. * CELL,
+                    origin + point(px(end[0].min(width - MARKER / 2.)), px(end[1])),
+                    MARKER,
                     tint,
                 );
             }
@@ -525,7 +666,7 @@ pub(super) fn split_delta(detail: &str) -> Option<(&str, &str)> {
     Some((delta, rest.trim()))
 }
 
-/// A radial dial of dithered blocks.
+/// A radial dial: a solid arc over its track, with round ends.
 pub(super) fn gauge(
     label: String,
     value: f64,
@@ -535,9 +676,9 @@ pub(super) fn gauge(
     token: ThemeColor,
     motion: Motion,
 ) -> AnyElement {
-    const SEGMENTS: usize = 36;
-    const SPAN: f32 = 270.;
-    const START: f32 = -135.;
+    /// The dial's open sweep, centred on six o'clock.
+    const SPAN: f32 = 0.75 * TAU;
+    const START: f32 = -0.375 * TAU;
     let ratio = ((value - min) / (max - min)).clamp(0., 1.) as f32;
     let format = move |value: f64| match unit.as_deref() {
         Some("%") => format!("{}%", compact(value, 1.)),
@@ -545,64 +686,53 @@ pub(super) fn gauge(
         None => compact(value, 0.1),
     };
     let size = 220f32;
-    let outer = size / 2. - 1. - CELL;
-    let height = size / 2. + (outer + CELL) * std::f32::consts::FRAC_1_SQRT_2 + 18.;
+    let outer = size / 2. - 4.;
+    let height = size / 2. + (outer + 3.) * std::f32::consts::FRAC_1_SQRT_2 + 18.;
     canvas(
         |_, _, _| {},
         move |bounds, _, window, cx| {
             let tint = color(&token);
             let size = size.min(bounds.size.width.as_f32());
             let left = ((bounds.size.width.as_f32() - size) / 2.).round();
-            let grid = Grid::new(bounds.origin + point(px(left), px(0.)), size, height);
-            let center = (size / 2., size / 2.);
-            let outer = size / 2. - 1. - CELL;
-            let thickness = ((size * 0.12) / CELL).round().max(2.) * CELL;
-            let inner = outer - thickness;
-            let step = SPAN / SEGMENTS as f32;
+            let origin = point(
+                px((bounds.origin.x.as_f32() + left).round()),
+                px(bounds.origin.y.as_f32().round()),
+            );
+            let center = [size / 2., size / 2.];
+            let outer = size / 2. - 4.;
+            let thickness = (size * 0.12).round().max(6.);
             let middle = outer - thickness / 2.;
-            let gap = (2. / middle).to_degrees();
-            // The blocks fill in one by one as the reading counts up.
+            // The arc sweeps out as the reading counts up.
             let grow = motion.at(0., 1000., window, cx);
-            let filled = ratio * grow * SEGMENTS as f32;
             let reading = format(min + (value - min) * grow as f64);
-            let active = (filled - 1e-6).ceil().max(0.) as usize;
-            let track = faint(tint, 0.14);
-            grid.paint(window, |col, row| {
-                let (x, y) = Grid::center(col, row);
-                let (dx, dy) = (x - center.0, y - center.1);
-                let r = (dx * dx + dy * dy).sqrt();
-                if r < inner || r > outer + CELL {
-                    return None;
-                }
-                let angle = dx.atan2(-dy).to_degrees();
-                let along = angle - START;
-                if !(0. ..SPAN).contains(&along) {
-                    return None;
-                }
-                let index = (along / step) as usize;
-                let within = along - index as f32 * step;
-                if within < gap / 2. || within > step - gap / 2. {
-                    return None;
-                }
-                let head = active > 0 && index == active - 1;
-                // The block at the value steps out a cell, like a needle.
-                if r > outer && !head {
-                    return None;
-                }
-                if index >= active {
-                    return Some(track);
-                }
-                if head {
-                    let part = (filled - index as f32).clamp(0., 1.);
-                    if within > gap / 2. + (step - gap) * part.max(0.15) {
-                        return (r <= outer).then_some(track);
-                    }
-                    return Some(tint);
-                }
-                let tone = (1. - (active - 1 - index) as f32 / 16.).max(9. / 16.);
-                inked(col, row, tone).then_some(tint)
-            });
-            let at = |dx: f32, dy: f32| grid.origin + point(px(center.0 + dx), px(center.1 + dy));
+            // Round ends reach past the angle by half the stroke; start and
+            // end inside the span by that much so the dial keeps its shape.
+            let inset = (thickness / 2.) / middle;
+            let (from, to) = (START + inset, START + SPAN - inset);
+            stroke_arc(
+                origin,
+                center,
+                middle,
+                from,
+                to,
+                thickness,
+                faint(tint, 0.14),
+                window,
+            );
+            let reach = ratio * grow;
+            if reach > 0. {
+                stroke_arc(
+                    origin,
+                    center,
+                    middle,
+                    from,
+                    from + (to - from) * reach,
+                    thickness,
+                    tint,
+                    window,
+                );
+            }
+            let at = |dx: f32, dy: f32| origin + point(px(center[0] + dx), px(center[1] + dy));
             Label::sans((size * 0.15).round(), content(1.), FontWeight::SEMIBOLD).paint(
                 &reading,
                 at(0., -4.),
@@ -634,7 +764,18 @@ pub(super) fn gauge(
     .into_any_element()
 }
 
-/// Parts of a whole as a dithered ring with a legend.
+/// The angle of a slice boundary after `running` of `total`.
+fn slice_edges(slices: &[Slice], total: f64) -> Vec<f32> {
+    let mut edges = Vec::with_capacity(slices.len());
+    let mut running = 0.;
+    for s in slices {
+        edges.push((running / total.max(1e-9)) as f32 * TAU);
+        running += s.value.max(0.);
+    }
+    edges
+}
+
+/// Parts of a whole as a solid ring with a legend.
 pub(super) fn donut(
     slices: Vec<Slice>,
     label: Option<String>,
@@ -643,7 +784,8 @@ pub(super) fn donut(
     id: SharedString,
 ) -> AnyElement {
     const SIZE: f32 = 184.;
-    const FLOOR: f32 = 3. / 16.;
+    /// The space between two slices, measured along the ring's middle.
+    const GAP: f32 = 2.;
     let total: f64 = slices.iter().map(|s| s.value.max(0.)).sum();
     let total_reading = value.unwrap_or_else(|| {
         let s = format!("{total:.0}");
@@ -699,82 +841,59 @@ pub(super) fn donut(
     let ring = canvas(
         |_, _, _| {},
         move |bounds, _, window, cx| {
-            let grid = Grid::new(bounds.origin, SIZE, SIZE);
-            let half = (grid.cols as f32 * CELL) / 2.;
-            let outer = half - 2. * CELL;
-            let inner = outer - ((SIZE * 0.17) / CELL).round() * CELL;
+            let origin = point(
+                px(bounds.origin.x.as_f32().round()),
+                px(bounds.origin.y.as_f32().round()),
+            );
+            let half = SIZE / 2.;
+            let outer = half - 6.;
+            let inner = outer - (SIZE * 0.17).round();
+            let center_xy = [half, half];
             // The ring sweeps round from twelve o'clock.
-            let sweep = motion.at(0., 900., window, cx) * std::f32::consts::TAU;
+            let sweep = motion.at(0., 900., window, cx) * TAU;
             let angle_of = |dx: f32, dy: f32| {
                 let a = dx.atan2(-dy);
-                if a < 0. { a + std::f32::consts::TAU } else { a }
+                if a < 0. { a + TAU } else { a }
             };
-            let mut edges = Vec::new();
-            let mut running = 0.;
-            for s in &slices {
-                edges.push((running / total.max(1e-9)) as f32 * std::f32::consts::TAU);
-                running += s.value.max(0.);
-            }
+            let edges = slice_edges(&slices, total);
             let shown = slices.iter().filter(|s| s.value > 0.).count();
             // The hovered slice stays bright and the others dim.
             let hovered = pointer(bounds, window).and_then(|(x, y)| {
                 let (dx, dy) = (x - half, y - half);
                 let r = (dx * dx + dy * dy).sqrt();
-                (r >= inner - CELL && r <= outer + CELL)
+                (r >= inner - 3. && r <= outer + 3.)
                     .then(|| edges.iter().rposition(|e| angle_of(dx, dy) >= *e))
                     .flatten()
             });
-            let colors: Vec<Hsla> = slices
-                .iter()
-                .enumerate()
-                .map(|(i, s)| {
-                    let c = color(&s.color);
-                    if hovered.is_some_and(|h| h != i) {
-                        faint(c, 0.25)
-                    } else {
-                        c
-                    }
-                })
-                .collect();
-            grid.paint(window, |col, row| {
-                let (x, y) = Grid::center(col, row);
-                let (dx, dy) = (x - half, y - half);
-                let r = (dx * dx + dy * dy).sqrt();
-                if r < inner || r > outer {
-                    return None;
+            let half_gap = if shown > 1 {
+                GAP / 2. / ((outer + inner) / 2.)
+            } else {
+                0.
+            };
+            for (i, s) in slices.iter().enumerate() {
+                if s.value <= 0. {
+                    continue;
                 }
-                let angle = angle_of(dx, dy);
-                if angle > sweep {
-                    return None;
+                let start = edges[i];
+                let end = edges.get(i + 1).copied().unwrap_or(TAU);
+                let (from, to) = (start + half_gap, end.min(sweep) - half_gap);
+                if to <= from {
+                    continue;
                 }
-                let index = edges.iter().rposition(|e| angle >= *e)?;
-                let mut outline = r > outer - CELL || r < inner + CELL;
-                if shown > 1 {
-                    // Distance in cells from the nearest slice edge.
-                    let near = edges
-                        .iter()
-                        .zip(&slices)
-                        .filter(|(_, s)| s.value > 0.)
-                        .map(|(e, _)| {
-                            let d = (angle - e).abs();
-                            let d = d.min(std::f32::consts::TAU - d);
-                            if d > std::f32::consts::FRAC_PI_2 {
-                                f32::MAX
-                            } else {
-                                r * d.sin() / CELL
-                            }
-                        })
-                        .fold(f32::MAX, f32::min);
-                    if near < 0.75 {
-                        return None;
-                    }
-                    outline |= near < 1.75;
-                }
-                let depth = (outer - r) / (outer - inner);
-                let tone = FLOOR + (1. - FLOOR) * (1. - depth).powf(1.4);
-                (outline || inked(col, row, tone)).then_some(colors[index])
-            });
-            let center = grid.origin + point(px(half), px(half));
+                let c = color(&s.color);
+                let c = if hovered.is_some_and(|h| h != i) {
+                    faint(c, 0.25)
+                } else {
+                    c
+                };
+                paint_shape(
+                    &ring_slice(center_xy, inner, outer, from, to),
+                    origin,
+                    c,
+                    window,
+                );
+            }
+            let center = origin + point(px(half), px(half));
             // The middle names the hovered slice, else the whole.
             let (caption, figure, share) = match hovered.and_then(|h| slices.get(h)) {
                 Some(s) => (
@@ -825,7 +944,14 @@ pub(super) fn donut(
         .into_any_element()
 }
 
-/// A grid of dithered squares, one Bayer tile each.
+/// A heatmap cell's fill strength for `value` of the largest `high`, before
+/// it grows in: a quarter for the faintest, solid for the largest.
+fn heat_alpha(value: f64, high: f64) -> Option<f32> {
+    (value > 0.).then(|| 0.25 + 0.75 * (value / high.max(1e-9)).min(1.) as f32)
+}
+
+/// A grid of rounded squares, as the Contributions calendar: flat cells in
+/// the series colour, empty ones as a neutral outline.
 pub(super) fn heatmap(
     values: Vec<Vec<f64>>,
     rows: Vec<String>,
@@ -834,12 +960,10 @@ pub(super) fn heatmap(
     motion: Motion,
     id: SharedString,
 ) -> AnyElement {
-    const SQUARE: i32 = 4;
-    const PITCH: i32 = 5;
     let width = values.first().map_or(0, Vec::len) as i32;
     let gutter = if rows.is_empty() { 0. } else { 34. };
     let top = if columns.is_empty() { 0. } else { 18. };
-    let height = top + (values.len() as i32 * PITCH * CELL as i32) as f32;
+    let height = top + values.len() as f32 * CELL_PITCH;
     let high = values
         .iter()
         .flatten()
@@ -850,17 +974,15 @@ pub(super) fn heatmap(
         |_, _, _| {},
         move |bounds, _, window, cx| {
             let tint = color(&token);
-            let track = content(0.07);
-            let grid = Grid::new(
-                bounds.origin + point(px(gutter), px(top)),
-                bounds.size.width.as_f32() - gutter,
-                height - top,
+            let origin = point(
+                px((bounds.origin.x.as_f32() + gutter).round()),
+                px((bounds.origin.y.as_f32() + top).round()),
             );
-            let pitch = PITCH as f32 * CELL;
+            let room = bounds.size.width.as_f32() - gutter;
             // A narrow heatmap keeps its latest columns, as calendars do.
-            let fits = ((grid.cols + PITCH - SQUARE) / PITCH).max(1);
+            let fits = (((room + CELL_PITCH - CELL_SIDE) / CELL_PITCH).floor() as i32).max(1);
             let skip = (width - fits).max(0);
-            // Each column's dither thickens in, left to right.
+            // Each column fills in, left to right.
             let levels: Vec<f32> = (0..fits)
                 .map(|c| motion.at(c as f32 * 14., 420., window, cx))
                 .collect();
@@ -869,28 +991,26 @@ pub(super) fn heatmap(
                 if x < 0. || y < 0. {
                     return None;
                 }
-                let (c, r) = ((x / pitch) as i32, (y / pitch) as i32);
+                let (c, r) = ((x / CELL_PITCH) as i32, (y / CELL_PITCH) as i32);
                 (c < fits && (r as usize) < values.len()).then_some((c, r))
             });
-            grid.paint(window, |col, row| {
-                let (x, y) = (col % PITCH, row % PITCH);
-                if x >= SQUARE || y >= SQUARE || col / PITCH >= fits {
-                    return None;
+            for (r, row) in values.iter().enumerate() {
+                for c in 0..fits.min(width - skip) {
+                    let Some(v) = row.get((c + skip) as usize) else {
+                        continue;
+                    };
+                    let at = origin + point(px(c as f32 * CELL_PITCH), px(r as f32 * CELL_PITCH));
+                    let ink = heat_alpha(*v, high).map(|alpha| {
+                        let mut alpha = alpha * levels[c as usize];
+                        // The hovered square lights up.
+                        if hovered == Some((c, r as i32)) {
+                            alpha = (alpha + 0.3).min(1.);
+                        }
+                        faint(tint, tint.a * alpha)
+                    });
+                    paint_cell(window, at, ink);
                 }
-                let v = *values
-                    .get((row / PITCH) as usize)?
-                    .get((col / PITCH + skip) as usize)?;
-                if v <= 0. {
-                    return Some(track);
-                }
-                let mut tone = (0.25 + 0.75 * (v / high) as f32) * levels[(col / PITCH) as usize];
-                // The hovered square lights up, still dithered.
-                if hovered == Some((col / PITCH, row / PITCH)) {
-                    tone = (tone + 0.3).min(14. / 16.);
-                }
-                let tone = (tone * 16.).round() / 16.;
-                Some(if inked(x, y, tone) { tint } else { track })
-            });
+            }
             for (i, label) in rows.iter().enumerate() {
                 // Every other row, as calendars label Mon, Wed, Fri.
                 if rows.len() > 4 && i % 2 == 1 {
@@ -898,11 +1018,7 @@ pub(super) fn heatmap(
                 }
                 axis().paint(
                     label,
-                    grid.origin
-                        + point(
-                            px(-gutter),
-                            px(i as f32 * pitch + SQUARE as f32 * CELL / 2.),
-                        ),
+                    origin + point(px(-gutter), px(i as f32 * CELL_PITCH + CELL_SIDE / 2.)),
                     Align::Left,
                     window,
                     cx,
@@ -912,14 +1028,14 @@ pub(super) fn heatmap(
             // starts, when it clears the one before.
             let mut previous: Option<(&String, f32)> = None;
             for (i, label) in columns.iter().enumerate().skip(skip as usize) {
-                let x = (i - skip as usize) as f32 * pitch;
+                let x = (i - skip as usize) as f32 * CELL_PITCH;
                 if previous.is_some_and(|(p, at)| p == label || x - at < 36.) {
                     continue;
                 }
                 previous = Some((label, x));
                 axis().paint(
                     label,
-                    grid.origin + point(px(x), px(-top / 2.)),
+                    origin + point(px(x), px(-top / 2.)),
                     Align::Left,
                     window,
                     cx,
@@ -938,14 +1054,14 @@ pub(super) fn heatmap(
                 .flatten()
                 .collect::<Vec<_>>()
                 .join(" · ");
-                let square = SQUARE as f32 * CELL;
+                let square = CELL_SIDE;
                 readout(
                     &name,
                     &[(tint, "Value".into(), reading(*v))],
-                    grid.origin
+                    origin
                         + point(
-                            px(c as f32 * pitch + square),
-                            px(r as f32 * pitch + square / 2.),
+                            px(c as f32 * CELL_PITCH + square),
+                            px(r as f32 * CELL_PITCH + square / 2.),
                         ),
                     bounds,
                     window,
@@ -962,7 +1078,7 @@ pub(super) fn heatmap(
         .into_any_element()
 }
 
-/// A dithered progress bar with a solid head.
+/// A rounded progress bar: a solid fill over a faint track.
 pub(super) fn progress(
     label: String,
     value: f64,
@@ -971,42 +1087,35 @@ pub(super) fn progress(
     token: ThemeColor,
     motion: Motion,
 ) -> AnyElement {
+    const HEIGHT: f32 = 8.;
     let ratio = (value / max).clamp(0., 1.) as f32;
     let bar = canvas(
         |_, _, _| {},
         move |bounds, _, window, cx| {
             let tint = color(&token);
-            let track = faint(tint, 0.14);
-            let grid = Grid::new(bounds.origin, bounds.size.width.as_f32(), 3. * CELL);
+            let origin = point(
+                px(bounds.origin.x.as_f32().round()),
+                px(bounds.origin.y.as_f32().round()),
+            );
+            let width = bounds.size.width.as_f32().floor();
             let grow = motion.at(0., 800., window, cx);
-            let head = (grid.cols as f32 * ratio * grow).round() as i32;
-            if head > 0 {
-                glow(
-                    window,
-                    Bounds::new(
-                        grid.origin,
-                        gpui::size(px(head as f32 * CELL), px(3. * CELL)),
-                    ),
-                    tint,
-                    0.3,
-                );
+            let head = (width * ratio * grow).round();
+            window.paint_quad(
+                fill(
+                    Bounds::new(origin, size(px(width), px(HEIGHT))),
+                    faint(tint, 0.14),
+                )
+                .corner_radii(px(HEIGHT / 2.)),
+            );
+            if head > 0. {
+                let filled = Bounds::new(origin, size(px(head.max(HEIGHT)), px(HEIGHT)));
+                glow(window, filled, tint, 0.3);
+                window.paint_quad(fill(filled, tint).corner_radii(px(HEIGHT / 2.)));
             }
-            grid.paint(window, |col, row| {
-                if col >= head {
-                    return Some(track);
-                }
-                // A comet: sparse at the start, solid at the head.
-                let tone = 0.3 + 0.7 * (col as f32 / head.max(1) as f32).powf(1.5);
-                Some(if col >= head - 3 || inked(col, row, tone) {
-                    tint
-                } else {
-                    track
-                })
-            });
         },
     )
     .w_full()
-    .h(px(3. * CELL));
+    .h(px(HEIGHT));
     div()
         .w_full()
         .flex()
@@ -1040,6 +1149,17 @@ pub(super) fn progress(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use solar_core::visual::{Series, ThemeColor};
+
+    fn series(values: &[f64]) -> Series {
+        Series {
+            label: "s".into(),
+            values: values.to_vec(),
+            color: ThemeColor::Accent,
+        }
+    }
+
     #[test]
     fn stat_details_lend_their_leading_change_to_the_delta() {
         assert_eq!(
@@ -1049,5 +1169,110 @@ mod tests {
         assert_eq!(super::split_delta("-3"), Some(("-3", "")));
         assert_eq!(super::split_delta("requests per day"), None);
         assert_eq!(super::split_delta("+ more"), None);
+    }
+
+    #[test]
+    fn charts_paint_no_halftone_cells() {
+        // The round visual language: no Bayer cells left in any chart.
+        let source = include_str!("charts.rs");
+        for pattern in [
+            concat!("ink", "ed("),
+            concat!("Grid", "::"),
+            concat!(".pa", "int(window, |col"),
+        ] {
+            assert!(!source.contains(pattern), "charts still use {pattern}");
+        }
+    }
+
+    #[test]
+    fn each_bar_is_one_flat_mark_with_a_rounded_end() {
+        let data = [series(&[4., 8., 2.]), series(&[6., 1., 3.])];
+        let scale = Scale::nice(data.iter().flat_map(|s| s.values.clone()), true);
+        let (plot_h, band) = (120., 60.);
+        let bars = bar_layout(&data, 3, &scale, plot_h, band, |_| 1.);
+        // One mark per series and category, nothing more.
+        assert_eq!(bars.len(), 6);
+        for bar in &bars {
+            assert!(bar.up && bar.height > 0. && bar.width <= MAX_BAR);
+            assert!(
+                (bar.top + bar.height - plot_h).abs() < 0.01,
+                "sits on the axis"
+            );
+            let corners = bar_corners(bar);
+            assert!(corners.top_left > px(0.) && corners.top_right > px(0.));
+            assert_eq!(corners.bottom_left, px(0.));
+            assert!(corners.top_left.as_f32() <= bar.width / 2.);
+        }
+        // Bars of one group don't overlap and stay inside their band.
+        for i in 0..3 {
+            let group: Vec<_> = bars.iter().filter(|b| b.category == i).collect();
+            assert!(group[0].x + group[0].width < group[1].x);
+            assert!(
+                group[0].x >= band * i as f32
+                    && group[1].x + group[1].width <= band * (i + 1) as f32
+            );
+        }
+        // A bar still rising is shorter, with a radius no longer than itself.
+        let low = bar_layout(&data, 3, &scale, plot_h, band, |_| 0.01);
+        for bar in &low {
+            assert!(bar_corners(bar).top_left.as_f32() <= bar.height + 1e-4);
+        }
+    }
+
+    #[test]
+    fn negative_bars_hang_below_the_axis_rounded_at_the_bottom() {
+        let data = [series(&[-5., 5.])];
+        let scale = Scale::nice([-5., 5.], true);
+        let bars = bar_layout(&data, 2, &scale, 100., 40., |_| 1.);
+        assert!(!bars[0].up && bars[1].up);
+        let corners = bar_corners(&bars[0]);
+        assert_eq!(corners.top_left, px(0.));
+        assert!(corners.bottom_left > px(0.));
+    }
+
+    #[test]
+    fn arcs_and_ring_slices_follow_their_circle() {
+        let points = arc_points([50., 50.], 40., 0., TAU / 4.);
+        assert!((points[0][0] - 50.).abs() < 1e-3 && (points[0][1] - 10.).abs() < 1e-3);
+        let end = points[points.len() - 1];
+        assert!((end[0] - 90.).abs() < 1e-3 && (end[1] - 50.).abs() < 1e-3);
+        for p in &points {
+            assert!(((p[0] - 50.).hypot(p[1] - 50.) - 40.).abs() < 1e-3);
+        }
+        // Smooth: neighbours a couple of pixels apart at most.
+        for w in points.windows(2) {
+            assert!((w[0][0] - w[1][0]).hypot(w[0][1] - w[1][1]) <= 2.01);
+        }
+        let slice = ring_slice([50., 50.], 30., 40., 0., 1.);
+        let r = |p: &[f32; 2]| (p[0] - 50.).hypot(p[1] - 50.);
+        assert!(
+            slice
+                .iter()
+                .all(|p| (r(p) - 30.).abs() < 1e-3 || (r(p) - 40.).abs() < 1e-3)
+        );
+    }
+
+    #[test]
+    fn slices_split_the_whole_turn() {
+        let slice = |value| Slice {
+            label: "x".into(),
+            value,
+            color: ThemeColor::Accent,
+        };
+        let edges = slice_edges(&[slice(1.), slice(1.), slice(2.)], 4.);
+        assert_eq!(edges, vec![0., TAU / 4., TAU / 2.]);
+    }
+
+    #[test]
+    fn heat_cells_fill_flat_and_empty_ones_stay_outlined() {
+        assert_eq!(heat_alpha(0., 10.), None);
+        assert_eq!(heat_alpha(10., 10.), Some(1.));
+        let faint = heat_alpha(1., 10.).unwrap();
+        assert!(faint > 0.25 && faint < 0.4);
+        // The calendar's geometry from the board: 12pt cells, 15pt pitch.
+        assert_eq!(
+            (CELL_SIDE, CELL_PITCH, CELL_RADIUS, CELL_EDGE),
+            (12., 15., 3., 1.5)
+        );
     }
 }

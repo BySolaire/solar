@@ -104,7 +104,7 @@ impl Render for LinkedActivity {
             .py(px(8.))
             .border_b_1()
             .border_color(content(0.1))
-            .child(div().size(px(8.)).rounded_full().bg(accent_color()))
+            .child(div().size(px(8.)).rounded_full().bg(primary_or_accent()))
             .child(icon(
                 if card.item.kind == "pr" {
                     "git-pull-request"

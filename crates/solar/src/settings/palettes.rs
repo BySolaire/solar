@@ -10,7 +10,7 @@ pub(crate) struct Palette {
 pub(crate) const PALETTES: &[(&str, &str, Palette, Palette)] = &[
     // Solar, the default: one continuous black, a graphite field (white 9%
     // over black) for the composer and menus, icy ink, and Solar Blue kept
-    // for focus and the active send button. Values from the Studio Design
+    // for the active Send and Stop buttons only. Values from the Studio Design
     // tokens. The design system has no light variant yet, so light mode
     // reuses Ink's neutral one.
     (
@@ -21,14 +21,17 @@ pub(crate) const PALETTES: &[(&str, &str, Palette, Palette)] = &[
             panel: 0x000000,
             solid: 0x171717,
             content: 0xeaf2ff,
-            accent: 0xa9c9ff,
+            // Solar Blue is reserved for Send and Stop (`theme::SOLAR_BLUE`);
+            // the generic accent and the palette preview are the neutral
+            // Secondary grey.
+            accent: 0x9f9f9f,
         },
         Palette {
             surface: 0xffffff,
             panel: 0xffffff,
             solid: 0xffffff,
             content: 0x000000,
-            accent: 0x0050d8,
+            accent: 0x595959,
         },
     ),
     (

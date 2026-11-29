@@ -1,6 +1,9 @@
 use super::*;
 
 pub(crate) fn search_background(current: bool) -> gpui::Hsla {
+    if let Some(highlight) = solar_text_highlight(current) {
+        return highlight;
+    }
     let mut color = if current {
         accent_color()
     } else {

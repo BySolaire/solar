@@ -226,7 +226,11 @@ impl SettingsView {
                     .overflow_hidden()
                     .rounded_xl()
                     .border_1()
-                    .border_color(if flash { accent(0.6) } else { content(0.1) })
+                    .border_color(if flash {
+                        solar_focus().unwrap_or_else(|| accent(0.6))
+                    } else {
+                        content(0.1)
+                    })
                     .bg(content(0.03))
                     .flex()
                     .flex_col()
@@ -296,7 +300,9 @@ impl SettingsView {
             .px_4()
             .py(px(14.))
             .when(!first, |d| d.border_t_1().border_color(content(0.05)))
-            .when(flash, |d| d.bg(accent(0.1)))
+            .when(flash, |d| {
+                d.bg(solar_wash(0.1).unwrap_or_else(|| accent(0.1)))
+            })
             .when_some(id, |d, id| d.child(self.reveal_probe(id)))
             .child(
                 div()
@@ -385,7 +391,7 @@ impl SettingsView {
             .w(px(36.))
             .flex_shrink_0()
             .rounded_full()
-            .bg(if on { accent_color() } else { content(0.2) })
+            .bg(if on { toggle_on_fill() } else { content(0.2) })
             .when(disabled, |d| d.opacity(0.4))
             .child(
                 div()

@@ -17,7 +17,7 @@ pub(super) fn toggle(id: impl Into<gpui::ElementId>, on: bool) -> gpui::Stateful
         .px(px(2.))
         .flex()
         .items_center()
-        .when(on, |d| d.bg(accent_color()).justify_end())
+        .when(on, |d| d.bg(toggle_on_fill()).justify_end())
         .when(!on, |d| d.bg(content(0.2)))
         .child(div().size(px(12.)).rounded_full().bg(rgb(0xffffff)))
 }
@@ -1099,15 +1099,16 @@ impl Automations {
                         rgb(0xf59e0b).alpha(0.12).into(),
                     ),
                     "cancelled" => ("Cancelled", content(0.5), content(0.08)),
+                    // Solar: neutral badges, told apart by their labels.
                     "running" => (
                         "Running",
-                        rgb(0x60a5fa).into(),
-                        rgb(0x3b82f6).alpha(0.12).into(),
+                        secondary_or_hex(0x60a5fa),
+                        solar_wash(0.12).unwrap_or_else(|| rgb(0x3b82f6).alpha(0.12).into()),
                     ),
                     _ => (
                         "Pending",
-                        rgb(0x60a5fa).into(),
-                        rgb(0x3b82f6).alpha(0.12).into(),
+                        primary_or_accent_hex(0x60a5fa),
+                        solar_wash(0.12).unwrap_or_else(|| rgb(0x3b82f6).alpha(0.12).into()),
                     ),
                 };
                 table = table.child(

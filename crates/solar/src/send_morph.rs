@@ -139,9 +139,17 @@ impl Morph {
     }
 }
 
+impl Face {
+    /// Send and Stop: the only faces that wear Solar Blue.
+    pub(crate) fn sends_or_stops(&self) -> bool {
+        self.stop || self.label == "Send"
+    }
+}
+
 /// The colours: a fill (accent, or the inverse of the surface), its ink.
-fn palette(enabled: bool) -> (Hsla, Hsla) {
-    if let Some(pair) = primary_action(enabled) {
+/// They follow the final face, also while the label rolls between two.
+pub(crate) fn palette(face: Face, enabled: bool) -> (Hsla, Hsla) {
+    if let Some(pair) = primary_action_for(face.sends_or_stops(), enabled) {
         return pair;
     }
     let light = is_light();
@@ -312,7 +320,7 @@ pub(crate) fn button(
     frame: &Frame,
     enabled: bool,
 ) -> gpui::Stateful<gpui::Div> {
-    let (fill, ink) = palette(enabled);
+    let (fill, ink) = palette(face, enabled);
     let open = frame.open;
     let lines: Vec<AnyElement> = match frame.roll {
         // The new action rises in as the old one leaves, or drops back.
@@ -372,4 +380,32 @@ pub(crate) fn button(
             )
         })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn face(label: &'static str, stop: bool) -> Face {
+        Face {
+            label,
+            glyph: "send",
+            stop,
+            expanded: true,
+        }
+    }
+
+    #[test]
+    fn only_send_and_stop_wear_solar_blue() {
+        crate::theme::configure(&crate::settings::Preferences::default(), false);
+        let blue: Hsla = gpui::rgb(SOLAR_BLUE).into();
+        assert_eq!(palette(face("Send", false), true).0, blue);
+        assert_eq!(palette(face("Stop", true), true).0, blue);
+        for label in ["Queue", "Steer", "Save draft"] {
+            let (fill, ink) = palette(face(label, false), true);
+            assert_ne!(fill, blue, "{label}");
+            assert_eq!(fill, gpui::rgb(SOLAR_PRIMARY_DARK).into(), "{label}");
+            assert_eq!(ink, black(1.), "{label}");
+        }
+    }
 }

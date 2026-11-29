@@ -621,7 +621,9 @@ impl Accounts {
                 .as_ref()
                 .is_some_and(|p| p.kind == kind && p.index == index);
             let fill = if active {
-                accent(if highlighted { 0.14 } else { 0.1 })
+                // Solar: the Selection fill, a step brighter when highlighted.
+                solar_wash(if highlighted { 0.2 } else { 0.15 })
+                    .unwrap_or_else(|| accent(if highlighted { 0.14 } else { 0.1 }))
             } else {
                 content(if highlighted { 0.075 } else { 0.035 })
             };
@@ -634,9 +636,19 @@ impl Accounts {
                     .py_2()
                     .rounded_lg()
                     .border_1()
-                    .border_color(if active { accent(0.2) } else { content(0.06) })
+                    .border_color(if active {
+                        solar_wash(0.2).unwrap_or_else(|| accent(0.2))
+                    } else {
+                        content(0.06)
+                    })
                     .bg(fill)
-                    .hover(move |s| s.bg(if active { accent(0.14) } else { content(0.075) }))
+                    .hover(move |s| {
+                        s.bg(if active {
+                            solar_wash(0.2).unwrap_or_else(|| accent(0.14))
+                        } else {
+                            content(0.075)
+                        })
+                    })
                     .cursor_pointer()
                     .flex()
                     .items_center()
@@ -700,7 +712,9 @@ impl Accounts {
                                     }),
                             ),
                     )
-                    .children(active.then(|| icon("check", 14.).text_color(accent(1.))))
+                    .children(active.then(|| {
+                        icon("check", 14.).text_color(solar_primary().unwrap_or_else(|| accent(1.)))
+                    }))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.choose(kind, id.clone(), project.clone(), session, cx)
                     })),

@@ -406,7 +406,7 @@ impl Shell {
                     .cursor_pointer()
                     .map(|d| {
                         if selected {
-                            d.border_color(accent_color()).bg(content(0.08))
+                            d.border_color(focus_or_accent()).bg(content(0.08))
                         } else {
                             d.border_color(content(0.1)).hover(|s| s.bg(content(0.06)))
                         }

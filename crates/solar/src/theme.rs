@@ -5,6 +5,11 @@ pub(crate) const CHAT: u32 = 0x141414;
 pub(crate) const TEXT: u32 = 0xebebeb;
 pub(crate) const MUTED: u32 = 0x969696;
 pub(crate) const ACCENT: u32 = 0x4da3f5;
+/// Solar Blue: only the active Send and Stop faces wear it, with black ink
+/// (client rule). Its old light variant is listed so a saved preference
+/// holding either is read as the reserved colour, not as an accent.
+pub(crate) const SOLAR_BLUE: u32 = 0xa9c9ff;
+const SOLAR_RESERVED: [u32; 2] = [SOLAR_BLUE, 0x0050d8];
 pub(crate) const COLUMN: f32 = 832.;
 /// The transcript's side padding inside `COLUMN`: the docked composer's
 /// 10px inset, 1px border and 12px text padding, so prose lines up with the
@@ -53,6 +58,9 @@ struct Tokens {
     /// The Solar palette in dark mode: graphite composer and menus, Solar
     /// Blue send button, and the horizon on the empty home.
     solar: bool,
+    /// The Solar palette in either mode: Solar Blue is reserved for Send and
+    /// Stop, every other accent role is a neutral (client, 2026-11-24).
+    solar_palette: bool,
     /// Solar on see-through glass: secondary ink is lifted so small labels
     /// keep their contrast over a bright desktop.
     glass_ink: bool,
@@ -127,9 +135,13 @@ pub(crate) fn configure_project(
     let mut inset_pane = shell;
     inset_pane.l = if light { 1. } else { shell.l * 0.45 };
     inset_pane.a = if glass && p.body_glass { 0. } else { 1. };
+    let solar_palette = workspace_theme == "solar";
     let custom = accent_color
         .filter(|s| s.len() == 7)
-        .and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok());
+        .and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok())
+        // In Solar, a saved Solar Blue (or its light variant) is the
+        // reserved Send/Stop colour, not an accent for other roles.
+        .filter(|c| !(solar_palette && SOLAR_RESERVED.contains(c)));
     let tokens = Tokens {
         light,
         ink: rgb(palette.content).into(),
@@ -140,6 +152,7 @@ pub(crate) fn configure_project(
         inset_pane,
         solid: rgb(palette.solid).into(),
         solar,
+        solar_palette,
         glass_ink: solar && glass_alpha < 1.,
         diff: diff_palette(&p.diff_palette, light),
         diff_strong: p.diff_palette == "high-contrast",
@@ -344,15 +357,26 @@ pub(crate) fn draft_bubble_edge() -> Hsla {
 /// `.primary-action` under `has-user-accent`: the accent, with black or white
 /// ink by its relative luminance; `None` keeps the default solid button.
 pub(crate) fn primary_action(enabled: bool) -> Option<(Hsla, Hsla)> {
+    primary_action_for(true, enabled)
+}
+/// The composer button's colours for a face: `send_stop` for Send and Stop,
+/// false for Queue, Steer, Save draft and Start. In Solar only Send and Stop
+/// wear Solar Blue; the other faces take the Primary ink with inverse ink.
+pub(crate) fn primary_action_for(send_stop: bool, enabled: bool) -> Option<(Hsla, Hsla)> {
     let accent = match user_accent() {
         Some(accent) => accent,
         // Solar Blue lights the send button only once it can send, with
         // black ink; at rest it is a graphite key with muted ink.
-        None if solar() => {
-            return Some(if enabled {
-                (accent_color(), black(1.))
+        None if solar_palette() => {
+            if !enabled {
+                return solar().then(|| (solid_fill(), content(0.55)));
+            }
+            return Some(if send_stop {
+                (send_stop_fill(), black(1.))
+            } else if is_light() {
+                (rgb(SOLAR_PRIMARY_LIGHT).into(), white(1.))
             } else {
-                (solid_fill(), content(0.55))
+                (rgb(SOLAR_PRIMARY_DARK).into(), black(1.))
             });
         }
         None => return None,
@@ -380,9 +404,138 @@ pub(crate) fn primary_action(enabled: bool) -> Option<(Hsla, Hsla)> {
 }
 
 /// Selected text is tinted with the accent; light surfaces get a paler wash
-/// so dark ink stays readable on top.
+/// so dark ink stays readable on top. Solar uses its neutral highlight.
 pub(crate) fn text_selection() -> Hsla {
-    accent_color().opacity(if is_light() { 0.2 } else { 0.35 })
+    solar_text_highlight(true)
+        .unwrap_or_else(|| accent_color().opacity(if is_light() { 0.2 } else { 0.35 }))
+}
+
+// Solar roles from the Solar Blue replacement table (Identité & Design
+// System, 2026-11-29). Each returns `None` outside the Solar palette, so the
+// other palettes keep MonoCode's accent exactly. Every grey is neutral
+// (equal channels): Solar never uses blue-grey.
+pub(crate) const SOLAR_PRIMARY_DARK: u32 = 0xeaf2ff;
+pub(crate) const SOLAR_PRIMARY_LIGHT: u32 = 0x171717;
+pub(crate) const SOLAR_FOCUS_DARK: u32 = 0x929292;
+pub(crate) const SOLAR_FOCUS_LIGHT: u32 = 0x595959;
+
+/// The Solar palette, dark or light.
+pub(crate) fn solar_palette() -> bool {
+    TOKENS.with(|tokens| tokens.borrow().as_ref().is_some_and(|t| t.solar_palette))
+}
+fn solar_pick(dark: u32, light: u32) -> Option<Hsla> {
+    solar_palette().then(|| rgb(if is_light() { light } else { dark }).into())
+}
+/// The fill of the active Send and Stop faces, and nothing else.
+pub(crate) fn send_stop_fill() -> Hsla {
+    rgb(SOLAR_BLUE).into()
+}
+/// Primary: labels, underlined links, check marks, unread dots.
+pub(crate) fn solar_primary() -> Option<Hsla> {
+    solar_pick(SOLAR_PRIMARY_DARK, SOLAR_PRIMARY_LIGHT)
+}
+/// Primary in Solar, the accent elsewhere: unread dots, check marks, links.
+pub(crate) fn primary_or_accent() -> Hsla {
+    solar_primary().unwrap_or_else(accent_color)
+}
+/// Focus in Solar, the accent elsewhere: rings, insertion bars, outlines.
+pub(crate) fn focus_or_accent() -> Hsla {
+    solar_focus().unwrap_or_else(accent_color)
+}
+/// Primary in Solar, a fixed MonoCode colour elsewhere.
+pub(crate) fn primary_or_accent_hex(hex: u32) -> Hsla {
+    solar_primary().unwrap_or_else(|| rgb(hex).into())
+}
+/// Focus in Solar, a fixed MonoCode colour elsewhere.
+pub(crate) fn focus_or_hex(hex: u32) -> Hsla {
+    solar_focus().unwrap_or_else(|| rgb(hex).into())
+}
+/// Secondary in Solar, a fixed MonoCode colour elsewhere.
+pub(crate) fn secondary_or_hex(hex: u32) -> Hsla {
+    solar_secondary().unwrap_or_else(|| rgb(hex).into())
+}
+/// Secondary in Solar, the accent elsewhere: activity, secondary icons.
+pub(crate) fn secondary_or_accent() -> Hsla {
+    solar_secondary().unwrap_or_else(accent_color)
+}
+/// Solar links share the Primary ink with body text, so an interactive
+/// link is underlined; other palettes tell links apart by their accent.
+pub(crate) fn link_underline(link: bool) -> Option<gpui::UnderlineStyle> {
+    (link && solar_palette()).then_some(gpui::UnderlineStyle {
+        thickness: px(1.),
+        color: None,
+        wavy: false,
+    })
+}
+/// Hover on a link to a file or tool target: `hex` elsewhere; in Solar the
+/// Primary ink, underlined to show the action.
+pub(crate) fn link_hover(hex: u32) -> impl Fn(gpui::StyleRefinement) -> gpui::StyleRefinement {
+    move |style| {
+        let style = style.text_color(primary_or_accent_hex(hex));
+        if solar_palette() {
+            style.underline()
+        } else {
+            style
+        }
+    }
+}
+/// The ink on a Primary fill: black on dark, white on light.
+pub(crate) fn solar_on_primary() -> Option<Hsla> {
+    solar_palette().then(|| if is_light() { white(1.) } else { black(1.) })
+}
+/// Secondary: activity status, secondary icons (`status.running`).
+pub(crate) fn solar_secondary() -> Option<Hsla> {
+    solar_pick(STATUS_RUNNING_DARK, STATUS_RUNNING_LIGHT)
+}
+/// Focus: functional rings and strokes.
+pub(crate) fn solar_focus() -> Option<Hsla> {
+    solar_pick(SOLAR_FOCUS_DARK, SOLAR_FOCUS_LIGHT)
+}
+/// A neutral wash: white at `alpha` on dark, black at two thirds of it on
+/// light (selection is white 15% / black 10%).
+pub(crate) fn solar_wash(alpha: f32) -> Option<Hsla> {
+    solar_palette().then(|| {
+        if is_light() {
+            black(alpha * 2. / 3.)
+        } else {
+            white(alpha)
+        }
+    })
+}
+/// Selected rows and options.
+pub(crate) fn solar_selection() -> Option<Hsla> {
+    solar_wash(0.15)
+}
+/// Text highlight behind selected or matched text; the text keeps its ink.
+/// Neutral white or black at the strength that gives the table's opaque
+/// values on the theme's own surface (#414141 and #2B2B2B over black,
+/// #D4D4D4 and #ECECEC over white), so a highlight painted over glyphs
+/// still lets them read.
+pub(crate) fn solar_text_highlight(active: bool) -> Option<Hsla> {
+    solar_palette().then(|| match (is_light(), active) {
+        (false, true) => white(0x41 as f32 / 255.),
+        (false, false) => white(0x2b as f32 / 255.),
+        (true, true) => black(1. - 0xd4 as f32 / 255.),
+        (true, false) => black(1. - 0xec as f32 / 255.),
+    })
+}
+/// A count in a pill: its fill and its ink.
+pub(crate) fn solar_count_badge() -> Option<(Hsla, Hsla)> {
+    solar_palette().then(|| {
+        if is_light() {
+            (rgb(0xd4d4d4).into(), rgb(SOLAR_PRIMARY_LIGHT).into())
+        } else {
+            (rgb(0x454545).into(), rgb(SOLAR_PRIMARY_DARK).into())
+        }
+    })
+}
+/// The track of a switch that is on; the knob stays white.
+pub(crate) fn solar_toggle_track() -> Option<Hsla> {
+    solar_pick(0x727272, 0x595959)
+}
+/// A switch that is on: Solar's neutral track, the accent elsewhere.
+pub(crate) fn toggle_on_fill() -> Hsla {
+    solar_toggle_track().unwrap_or_else(accent_color)
 }
 
 /// Light mode lifts the solid composer off the matching page with a soft
@@ -397,6 +550,19 @@ pub(crate) fn composer_shadow() -> Vec<gpui::BoxShadow> {
             .blur_radius(px(20.))
             .spread_radius(px(-4.)),
     ]
+}
+
+/// `status.running` from the design system: the neutral grey of the working
+/// arc (#9F9F9F dark, #595959 light). Never blue-grey (client, 2026-11-24).
+pub(crate) const STATUS_RUNNING_DARK: u32 = 0x9f9f9f;
+pub(crate) const STATUS_RUNNING_LIGHT: u32 = 0x595959;
+pub(crate) fn status_running() -> Hsla {
+    rgb(if is_light() {
+        STATUS_RUNNING_LIGHT
+    } else {
+        STATUS_RUNNING_DARK
+    })
+    .into()
 }
 
 /// Light themes paint floating surfaces opaque instead of frosting them.
@@ -876,8 +1042,9 @@ mod composer_tests {
         assert_eq!(floating_fill(), rgb(0x171717).into());
         assert_eq!(composer_blur(), 0.);
         assert_eq!(composer_border(true), white(0.45));
-        // Solar Blue with black ink once the send button can send.
-        assert_eq!(accent_color(), rgb(0xa9c9ff).into());
+        // Solar Blue with black ink once the send button can send; the
+        // generic accent is the neutral Secondary grey.
+        assert_eq!(accent_color(), rgb(0x9f9f9f).into());
         assert_eq!(primary_action(true), Some((rgb(0xa9c9ff).into(), black)));
         let (rest, _) = primary_action(false).unwrap();
         assert_eq!(rest, rgb(0x171717).into());
@@ -997,5 +1164,140 @@ mod composer_tests {
         assert!(configure_project(&preferences, None, false, false));
         assert!(!tweening());
         assert_eq!(accent_color(), app_accent);
+    }
+}
+
+#[cfg(test)]
+mod solar_blue_tests {
+    use super::*;
+
+    struct Restore(Option<Tokens>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TOKENS.with(|tokens| *tokens.borrow_mut() = self.0);
+        }
+    }
+    fn restore() -> Restore {
+        Restore(TOKENS.with(|tokens| *tokens.borrow()))
+    }
+    fn neutral(color: Hsla) -> bool {
+        let c = color.to_rgb();
+        (c.r - c.g).abs() < 1e-3 && (c.g - c.b).abs() < 1e-3
+    }
+    fn blue() -> Hsla {
+        rgb(SOLAR_BLUE).into()
+    }
+    /// Every Solar role outside Send and Stop, for one mode.
+    fn roles() -> Vec<(&'static str, Hsla)> {
+        let (badge, badge_ink) = solar_count_badge().unwrap();
+        vec![
+            ("accent", accent_color()),
+            ("picked accent", picked_accent()),
+            ("secondary", solar_secondary().unwrap()),
+            ("focus", solar_focus().unwrap()),
+            ("selection", solar_selection().unwrap()),
+            ("highlight", solar_text_highlight(true).unwrap()),
+            ("highlight 2", solar_text_highlight(false).unwrap()),
+            ("text selection", text_selection()),
+            ("badge", badge),
+            ("badge ink", badge_ink),
+            ("toggle", solar_toggle_track().unwrap()),
+            ("user bubble", user_bubble_fill()),
+            ("draft bubble", draft_bubble_fill()),
+            ("draft edge", draft_bubble_edge()),
+        ]
+    }
+
+    #[test]
+    fn solar_dark_keeps_solar_blue_for_send_and_stop_only() {
+        let _restore = restore();
+        let preferences = crate::settings::Preferences::default();
+        configure(&preferences, false);
+        assert!(solar_palette());
+        assert_eq!(primary_action_for(true, true), Some((blue(), black(1.))));
+        assert_eq!(primary_action(true), Some((blue(), black(1.))));
+        // Queue, Steer, Save draft and Start: Primary with inverse ink.
+        let (fill, ink) = primary_action_for(false, true).unwrap();
+        assert_ne!(fill, blue());
+        assert_eq!(fill, rgb(SOLAR_PRIMARY_DARK).into());
+        assert_eq!(ink, black(1.));
+        // At rest every face is the graphite key.
+        assert_eq!(primary_action_for(true, false).unwrap().0, solid_fill());
+        assert_eq!(solar_primary(), Some(rgb(0xeaf2ff).into()));
+        for (role, color) in roles() {
+            assert_ne!(color.opacity(1.), blue(), "{role}");
+            if role != "badge ink" {
+                assert!(neutral(color), "{role} is not neutral: {color:?}");
+            }
+        }
+        assert_eq!(solar_secondary(), Some(rgb(0x9f9f9f).into()));
+        assert_eq!(solar_focus(), Some(rgb(0x929292).into()));
+        assert_eq!(solar_toggle_track(), Some(rgb(0x727272).into()));
+    }
+
+    #[test]
+    fn solar_light_keeps_solar_blue_for_send_and_stop_only() {
+        let _restore = restore();
+        let preferences = crate::settings::Preferences {
+            theme: "light".into(),
+            ..Default::default()
+        };
+        configure(&preferences, false);
+        assert!(solar_palette() && is_light() && !solar());
+        assert_eq!(primary_action_for(true, true), Some((blue(), black(1.))));
+        let (fill, ink) = primary_action_for(false, true).unwrap();
+        assert_eq!(fill, rgb(SOLAR_PRIMARY_LIGHT).into());
+        assert_eq!(ink, white(1.));
+        // The old light variant #0050D8 is gone from every role.
+        let old: Hsla = rgb(0x0050d8).into();
+        for (role, color) in roles() {
+            assert_ne!(color.opacity(1.), blue(), "{role}");
+            assert_ne!(color.opacity(1.), old, "{role}");
+            assert!(neutral(color), "{role} is not neutral: {color:?}");
+        }
+        assert_eq!(solar_primary(), Some(rgb(0x171717).into()));
+        assert_eq!(solar_secondary(), Some(rgb(0x595959).into()));
+    }
+
+    #[test]
+    fn a_saved_solar_blue_is_not_an_accent_but_other_picks_are_kept() {
+        let _restore = restore();
+        let mut preferences = crate::settings::Preferences {
+            accent_color: Some("#A9C9FF".to_lowercase()),
+            ..Default::default()
+        };
+        configure(&preferences, false);
+        assert_eq!(accent_color(), rgb(0x9f9f9f).into());
+        assert_eq!(user_bubble_fill(), content(0.1));
+        assert_eq!(primary_action(true), Some((blue(), black(1.))));
+        preferences.accent_color = Some("#0050d8".into());
+        configure(&preferences, false);
+        assert!(neutral(accent_color()));
+        // Any other saved colour is still the user's accent.
+        preferences.accent_color = Some("#ef4444".into());
+        configure(&preferences, false);
+        assert_eq!(accent_color(), rgb(0xef4444).into());
+    }
+
+    #[test]
+    fn other_palettes_keep_their_own_accent() {
+        let _restore = restore();
+        let mut preferences = crate::settings::Preferences::default();
+        preferences.apply_workspace_theme("default".into());
+        configure(&preferences, false);
+        assert!(!solar_palette());
+        assert_eq!(accent_color(), rgb(ACCENT).into());
+        assert_eq!(primary_or_accent(), accent_color());
+        assert_eq!(focus_or_accent(), accent_color());
+        assert_eq!(secondary_or_accent(), accent_color());
+        assert_eq!(toggle_on_fill(), accent_color());
+        assert_eq!(solar_selection(), None);
+        assert_eq!(solar_count_badge(), None);
+        assert_eq!(link_underline(true), None);
+        assert_eq!(primary_action_for(false, true), None);
+        assert_eq!(text_selection(), accent_color().opacity(0.35));
+        // A palette preview of Solar shows the neutral accent.
+        let (_, _, dark, light) = crate::settings::PALETTES[0];
+        assert_eq!((dark.accent, light.accent), (0x9f9f9f, 0x595959));
     }
 }

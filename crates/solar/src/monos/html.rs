@@ -94,6 +94,7 @@ struct Hosted {
 struct Markup {
     ink: gpui::Hsla,
     accent: gpui::Hsla,
+    link: gpui::Hsla,
     html: Arc<str>,
 }
 pub(super) struct Html {
@@ -124,14 +125,18 @@ fn sandbox(body: &str) -> String {
     };
     let ink: gpui::Rgba = crate::theme::content(1.).into();
     let foreground = color(crate::theme::content(1.));
-    let accent = color(crate::theme::accent_color());
+    // Solar: `--accent` and `--chart-1` are the Secondary grey, `--link` the
+    // Primary ink (links stay underlined by the browser); Solar Blue is
+    // reserved for Send and Stop. Other palettes keep their accent.
+    let accent = color(crate::theme::secondary_or_accent());
+    let link = color(crate::theme::primary_or_accent());
     let light = ink.r * 0.2126 + ink.g * 0.7152 + ink.b * 0.0722 < 0.5;
     let background = if light { "#fafafa" } else { "#141414" };
     let muted = if light { "#737373" } else { "#969696" };
     let surface = if light { "#eeeeee" } else { "#222222" };
     let border = if light { "#d4d4d4" } else { "#383838" };
     let source = format!(
-        "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; media-src data: blob: https:; worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'\"><meta name=viewport content=\"width=device-width,initial-scale=1\"><style>:root{{--background:{background};--foreground:{foreground};--muted:{muted};--surface:{surface};--border:{border};--accent:{accent};--link:{accent};--positive:#10b981;--negative:#f43f5e;--chart-1:{accent};--chart-2:#10b981;--chart-3:#f59e0b;--chart-4:#f43f5e;--chart-5:#a78bfa;--chart-6:#22d3ee;--font-sans:system-ui;--font-mono:ui-monospace,monospace;--radius:10px;color-scheme:{scheme}}}body{{font:14px var(--font-sans);margin:20px;color:var(--foreground);background:var(--background)}}a{{color:var(--link)}}</style>{body}",
+        "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; media-src data: blob: https:; worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'\"><meta name=viewport content=\"width=device-width,initial-scale=1\"><style>:root{{--background:{background};--foreground:{foreground};--muted:{muted};--surface:{surface};--border:{border};--accent:{accent};--link:{link};--positive:#10b981;--negative:#f43f5e;--chart-1:{accent};--chart-2:#10b981;--chart-3:#f59e0b;--chart-4:#f43f5e;--chart-5:#a78bfa;--chart-6:#22d3ee;--font-sans:system-ui;--font-mono:ui-monospace,monospace;--radius:10px;color-scheme:{scheme}}}body{{font:14px var(--font-sans);margin:20px;color:var(--foreground);background:var(--background)}}a{{color:var(--link)}}</style>{body}",
         scheme = if light { "light" } else { "dark" }
     );
     format!(
@@ -153,15 +158,18 @@ impl Html {
     #[cfg(target_os = "macos")]
     fn markup(&mut self) -> Arc<str> {
         let ink = crate::theme::content(1.);
-        let accent = crate::theme::accent_color();
+        // The cache follows every colour the markup is built from.
+        let accent = crate::theme::secondary_or_accent();
+        let link = crate::theme::primary_or_accent();
         if self
             .markup
             .as_ref()
-            .is_none_or(|m| m.ink != ink || m.accent != accent)
+            .is_none_or(|m| m.ink != ink || m.accent != accent || m.link != link)
         {
             self.markup = Some(Markup {
                 ink,
                 accent,
+                link,
                 html: sandbox(&self.body).into(),
             });
         }

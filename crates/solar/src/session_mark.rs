@@ -2,49 +2,80 @@
 //! attention mark, for sidebar rows and title tabs.
 use crate::pulse::{self, Rate};
 use crate::theme::*;
-use gpui::{AnyElement, Context, ElementId, Hsla, Render, Role, Window, div, prelude::*, px, rgb};
+use gpui::{
+    AnyElement, Bounds, Context, ElementId, PathBuilder, Render, Role, Window, canvas, div, fill,
+    point, prelude::*, px, rgb, size,
+};
 use std::f32::consts::TAU;
 use std::time::Duration;
 
-/// One wave across the grid, as TerminalSpinner's `solar-spinner-wave`.
+/// One turn of the working arc.
 pub(crate) const SPINNER_PERIOD: Duration = Duration::from_millis(1_200);
-/// Slate, peach and pink, top row to bottom.
-pub(crate) const SPINNER_ROWS: [u32; 3] = [0x6f84a3, 0xe8b583, 0xe47fa6];
+/// The arc's box, stroke and sweep, from the visual language board: a 12pt
+/// neutral arc with round ends, a quarter left open.
+pub(crate) const SPINNER_SIDE: f32 = 12.;
+pub(crate) const SPINNER_STROKE: f32 = 1.5;
+pub(crate) const SPINNER_SWEEP: f32 = 0.75 * TAU;
 
-/// The working spinner turning on the shared clock at `rate`.
+/// The working spinner turning on the shared clock at `rate`. Under reduced
+/// motion the clock gives phase 0, so the arc rests, still labelled Working
+/// by its callers.
 pub(crate) fn spinner(id: impl Into<ElementId>, rate: Rate) -> pulse::Looping {
     pulse::looping(id, SPINNER_PERIOD, rate, spinner_at)
 }
 
-/// TerminalSpinner's 12px 3×3 grid at `fraction` of its period: a soft wave
-/// washes from the top-left corner to the bottom-right, and dots off the
-/// center diagonal peak dimmer.
+/// Where the arc starts, in radians clockwise from three o'clock, at
+/// `fraction` of its period. At rest it opens toward the top right, as on
+/// the board.
+pub(crate) fn spinner_start(fraction: f32) -> f32 {
+    -std::f32::consts::FRAC_PI_2 + fraction.rem_euclid(1.) * TAU
+}
+
+/// The working arc at `fraction` of its turn: `status.running` grey, never
+/// blue-grey (client rule, 2026-11-24).
 pub(crate) fn spinner_at(fraction: f32) -> gpui::Div {
-    let phase = fraction * TAU;
-    div()
-        .size(px(12.))
-        .flex()
-        .flex_col()
-        .children((0..3).map(|row| {
-            div().flex().children((0..3).map(move |col| {
-                let wave = (0.5 - 0.5 * (phase - (col + row) as f32 * 0.9).cos()).powf(3.52);
-                let peak = 0.93 * (1. - 0.65 * (col as f32 - row as f32).abs() / 2.);
-                let alpha = 0.07 + peak * wave;
-                let mut color: Hsla = rgb(SPINNER_ROWS[row]).into();
-                color.a = alpha;
-                div()
-                    .size(px(4.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .size(px(2.5 * (0.89 + 0.11 * peak * wave)))
-                            .rounded_full()
-                            .bg(color),
-                    )
-            }))
-        }))
+    let start = spinner_start(fraction);
+    div().size(px(SPINNER_SIDE)).flex_shrink_0().child(
+        canvas(
+            |_, _, _| {},
+            move |bounds, _, window, _| {
+                let color = status_running();
+                let center = bounds.center();
+                let radius = (SPINNER_SIDE - SPINNER_STROKE) / 2. - 0.75;
+                let at =
+                    |angle: f32| center + point(px(radius * angle.cos()), px(radius * angle.sin()));
+                let steps = 48;
+                let mut path = PathBuilder::stroke(px(SPINNER_STROKE));
+                for step in 0..=steps {
+                    let p = at(start + SPINNER_SWEEP * step as f32 / steps as f32);
+                    if step == 0 {
+                        path.move_to(p);
+                    } else {
+                        path.line_to(p);
+                    }
+                }
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+                // Round ends.
+                let half = SPINNER_STROKE / 2.;
+                for angle in [start, start + SPINNER_SWEEP] {
+                    let p = at(angle);
+                    window.paint_quad(
+                        fill(
+                            Bounds::new(
+                                p - point(px(half), px(half)),
+                                size(px(SPINNER_STROKE), px(SPINNER_STROKE)),
+                            ),
+                            color,
+                        )
+                        .corner_radii(px(half)),
+                    );
+                }
+            },
+        )
+        .size_full(),
+    )
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum State {
@@ -136,7 +167,7 @@ impl Render for SessionMark {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::TestAppContext;
+    use gpui::{Hsla, TestAppContext};
     #[gpui::test]
     fn working_mark_spins_on_the_shared_clock_and_stops_after_completion(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_reduce_motion(false));
@@ -150,5 +181,54 @@ mod tests {
         cx.executor().advance_clock(Duration::from_secs(2));
         cx.run_until_parked();
         cx.update(|_, cx| assert!(!pulse::running(cx)));
+    }
+
+    #[test]
+    fn working_arc_is_neutral_grey_never_blue_grey() {
+        for hex in [STATUS_RUNNING_DARK, STATUS_RUNNING_LIGHT] {
+            let (r, g, b) = (hex >> 16, (hex >> 8) & 0xff, hex & 0xff);
+            assert!(r == g && g == b, "#{hex:06x} must be a neutral grey");
+        }
+        assert_eq!(
+            STATUS_RUNNING_DARK, 0x9f9f9f,
+            "status.running, design tokens"
+        );
+        assert!((SPINNER_SWEEP - 0.75 * TAU).abs() < 1e-6);
+        assert_eq!(SPINNER_SIDE, 12.);
+    }
+
+    #[test]
+    fn working_arc_rests_at_the_top_and_turns_once_per_period() {
+        let rest = spinner_start(0.);
+        assert!((rest + std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+        assert!((spinner_start(1.) - rest).abs() < 1e-5);
+        assert!((spinner_start(0.25) - rest - TAU / 4.).abs() < 1e-5);
+    }
+
+    #[gpui::test]
+    fn reduced_motion_paints_a_still_arc_with_two_round_ends(cx: &mut TestAppContext) {
+        cx.update(|cx| cx.set_reduce_motion(true));
+        let (mark, cx) = cx.add_window_view(|_, _| SessionMark::new("codex".into()));
+        mark.update(cx, |mark, cx| mark.set("codex", State::Working, cx));
+        cx.run_until_parked();
+        cx.update(|_, cx| assert!(!pulse::running(cx), "no clock under reduced motion"));
+        cx.update(|window, _| {
+            let scale = window.scale_factor();
+            let quads = window.painted_quads();
+            let caps: Vec<_> = quads
+                .iter()
+                .filter(|q| (q.bounds.size.width.0 / scale - SPINNER_STROKE).abs() < 0.01)
+                .collect();
+            assert_eq!(caps.len(), 2, "the arc's two round ends");
+            assert!(caps.iter().all(|q| q.corner_radii.top_left.0 > 0.));
+            let grey: Hsla = rgb(STATUS_RUNNING_DARK).into();
+            assert!(caps.iter().all(|q| q.background == grey.into()));
+            assert!(
+                quads
+                    .iter()
+                    .all(|q| (q.bounds.size.width.0 / scale - 2.5 * 0.89).abs() > 0.05),
+                "the old dot grid is gone"
+            );
+        });
     }
 }
