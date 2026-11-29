@@ -8546,7 +8546,7 @@ mod tests {
         }"#;
         assert_eq!(
             parse_github_repositories(json).unwrap(),
-            vec!["EricRasputin/solar-eric", "hardbeat920/monocode"]
+            vec!["EricRasputin/solar-eric", "hardbeat920/solar"]
         );
     }
 
@@ -8699,7 +8699,7 @@ mod tests {
     #[test]
     fn split_github_repo_reads_owner_and_name() {
         assert_eq!(
-            split_github_repo(" hardbeat920/monocode ").unwrap(),
+            split_github_repo(" hardbeat920/solar ").unwrap(),
             ("hardbeat920".into(), "solar".into())
         );
         assert!(split_github_repo("solar").is_err());

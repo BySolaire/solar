@@ -123,7 +123,7 @@ describe("filterQuickProjects", () => {
   const projects = ["/Users/me/code/solar", "/Users/me/work/api"];
 
   it("matches the project name or its parent folder", () => {
-    expect(filterQuickProjects(projects, "mono")).toEqual([
+    expect(filterQuickProjects(projects, "sol")).toEqual([
       "/Users/me/code/solar",
     ]);
     expect(filterQuickProjects(projects, "work")).toEqual([
