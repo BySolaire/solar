@@ -146,7 +146,7 @@ impl Render for ProjectTooltip {
 impl Shell {
     pub(super) fn project_rail_drawn_width(&self) -> f32 {
         if !self.workspace.classic_layout {
-            0.
+            self.focused_rail_width()
         } else if self.workspace.project_rail_open || self.settings.is_some() {
             self.workspace.project_rail_width
         } else {

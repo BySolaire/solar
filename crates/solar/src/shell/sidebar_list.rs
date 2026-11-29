@@ -604,6 +604,10 @@ impl Shell {
                 .disabled(!self.workspace.preferences.working_agents)
                 .into(),
             MenuItem::Separator,
+            MenuAction::new("sidebar-icon-rail", "Keep icons when collapsed")
+                .icon("sidebar")
+                .toggle(self.workspace.sidebar_icon_rail)
+                .into(),
             MenuAction::new("compact-session-cards", "Compact view")
                 .icon("list-bullet")
                 .toggle(self.workspace.compact_session_cards)
@@ -620,6 +624,7 @@ impl Shell {
             "sidebar-monos" => &mut self.workspace.preferences.monos,
             "sidebar-activity" => &mut self.workspace.sidebar_activity_visible,
             "compact-session-cards" => &mut self.workspace.compact_session_cards,
+            "sidebar-icon-rail" => &mut self.workspace.sidebar_icon_rail,
             _ => return,
         };
         *value = !*value;
@@ -845,7 +850,7 @@ impl Shell {
             .into_any()
     }
     /// The workspace shows an open session that has no messages yet.
-    fn active_session_is_blank(&self, cx: &App) -> bool {
+    pub(super) fn active_session_is_blank(&self, cx: &App) -> bool {
         !self.app_view_open()
             && self.app_search.is_none()
             && !self.mono_active(cx)

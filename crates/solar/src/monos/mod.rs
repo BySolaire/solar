@@ -10,6 +10,7 @@ mod filters;
 mod floating;
 mod host;
 mod html;
+pub(crate) mod icon_rail;
 mod memory_ui;
 mod mobile;
 mod notifications;
@@ -153,6 +154,13 @@ pub(crate) struct Monos {
     backgrounds: HashMap<String, Entity<crate::project_background::ProjectBackground>>,
     drag: Option<(String, gpui::Point<gpui::Pixels>, Option<String>)>,
     rail_bounds: HashMap<String, AnchorSlot>,
+    /// Each Mono's button in the folded sidebar, for keyboard focus.
+    icon_rail_focus: HashMap<String, gpui::FocusHandle>,
+    /// The Mono under the pointer in the folded sidebar, and the one whose
+    /// name shows once it has rested there.
+    icon_rail_hover: Option<String>,
+    icon_rail_tip: Option<String>,
+    icon_rail_anchor: AnchorSlot,
     skip_click: bool,
     floating: Vec<gpui::AnyWindowHandle>,
     scheduling: bool,
@@ -383,6 +391,10 @@ impl Monos {
             backgrounds: HashMap::new(),
             drag: None,
             rail_bounds: HashMap::new(),
+            icon_rail_focus: HashMap::new(),
+            icon_rail_hover: None,
+            icon_rail_tip: None,
+            icon_rail_anchor: AnchorSlot::default(),
             skip_click: false,
             floating: Vec::new(),
             scheduling: false,

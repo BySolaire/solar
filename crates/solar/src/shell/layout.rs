@@ -263,6 +263,13 @@ impl Shell {
             )
             .child(card_corner_mask(false));
         let footer = self.footer_row(cx);
+        // Solar's icon rail: alone when the sidebar is folded, over the
+        // sidebar's still left edge while it slides.
+        let rail_width = self.focused_rail_width();
+        let over_sidebar = sidebar_width > 0.;
+        let mut rail =
+            (rail_width > 0.).then(|| self.focused_rail(rail_width, false, over_sidebar, cx));
+        let left_width = sidebar_width + if over_sidebar { rail_width } else { 0. };
         vec![
             div()
                 .h(px(TITLE_BAR_HEIGHT))
@@ -275,6 +282,7 @@ impl Shell {
                 .min_h_0()
                 .flex()
                 .relative()
+                .when(!over_sidebar, |d| d.children(rail.take()))
                 .when(sidebar_width > 0., |d| {
                     d.child(
                         // Keep the sidebar still beneath the moving card. Clip
@@ -286,7 +294,7 @@ impl Shell {
                             .absolute()
                             .left_0()
                             .top_0()
-                            .w(px(sidebar_width))
+                            .w(px(left_width))
                             .h_full()
                             .overflow_hidden()
                             .bg(inset_chrome_wash())
@@ -302,7 +310,8 @@ impl Shell {
                             ),
                     )
                 })
-                .child(div().w(px(sidebar_width)).h_full().flex_shrink_0())
+                .children(rail)
+                .child(div().w(px(left_width)).h_full().flex_shrink_0())
                 .child(
                     div()
                         .id("main-pane-frame")
@@ -385,6 +394,17 @@ impl Shell {
         let show_navigation = !spans_window;
         let navigation = show_navigation.then(|| self.navigation(cx));
         let corner = (self.settings.is_none() && !original).then(|| self.panel_toggle(window, cx));
+        // Solar's icon rail: alone when the sidebar is folded, over the
+        // sidebar's still left edge while it slides.
+        let rail_width = self.focused_rail_width();
+        let over_sidebar = sidebar_width > 0.;
+        let rail = (rail_width > 0.).then(|| self.focused_rail(rail_width, true, over_sidebar, cx));
+        let (lone_rail, rail_over) = if over_sidebar {
+            (None, rail)
+        } else {
+            (rail, None)
+        };
+        let left_width = sidebar_width + if over_sidebar { rail_width } else { 0. };
         let body = div()
             .flex_1()
             .min_h_0()
@@ -393,13 +413,14 @@ impl Shell {
             .when(self.workspace.classic_layout, |d| {
                 d.child(self.project_rail_frame(cx))
             })
+            .children(lone_rail)
             .when(sidebar_width > 0., |d| {
                 d.child(
                     div()
                         .id("sidebar-frame")
                         .debug_selector(|| "sidebar-frame".into())
                         .relative()
-                        .w(px(sidebar_width))
+                        .w(px(left_width))
                         .h_full()
                         .flex_shrink_0()
                         .overflow_hidden()
@@ -436,6 +457,7 @@ impl Shell {
                         ),
                 )
             })
+            .children(rail_over)
             .child(
                 div()
                     .id("main-pane-frame")
@@ -1146,7 +1168,9 @@ mod tests {
             window
                 .update(cx, |shell, w, cx| {
                     let slide = shell.right_slide.as_ref().unwrap();
-                    slide.elapsed(Duration::from_millis(ms));
+                    // Frozen, so a loaded machine's slow frames can't run
+                    // the spring to its end before the frame is measured.
+                    slide.freeze_elapsed(Duration::from_millis(ms));
                     let now = Instant::now();
                     let before = slide.at(now);
                     if shell.mono_active(cx) {

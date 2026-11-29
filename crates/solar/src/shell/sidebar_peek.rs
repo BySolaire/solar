@@ -151,8 +151,11 @@ impl Shell {
     }
 
     fn peek_pointer(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let edge =
-            event.position.x.as_f32() <= PEEK_EDGE && event.position.y.as_f32() > TITLE_BAR_HEIGHT;
+        // With the icon rail the window's edge is the rail's: only the
+        // sidebar toggle peeks.
+        let edge = !self.focused_rail_available()
+            && event.position.x.as_f32() <= PEEK_EDGE
+            && event.position.y.as_f32() > TITLE_BAR_HEIGHT;
         if edge && event.pressed_button.is_none() {
             self.set_peek(true, cx);
             return;

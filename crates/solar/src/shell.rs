@@ -8,6 +8,7 @@ mod classic_sidebar;
 mod classic_surface_tests;
 mod classic_surfaces;
 mod file_panes;
+mod focused_rail;
 mod github_star;
 mod idle_agents;
 #[cfg(test)]
@@ -650,6 +651,13 @@ pub(crate) struct Shell {
     settings_nav_visible: bool,
     /// The collapsed inset sidebar peeking out over the workspace.
     sidebar_peek: Option<sidebar_peek::SidebarPeek>,
+    /// The folded sidebar's buttons, for keyboard focus (`focused_rail`).
+    rail_focus: HashMap<&'static str, FocusHandle>,
+    /// The folded sidebar's button under the pointer, and the one whose
+    /// name shows once it has rested there, with its label.
+    rail_hover: Option<&'static str>,
+    rail_tip: Option<(&'static str, SharedString)>,
+    rail_tip_anchor: AnchorSlot,
     peek_animating: bool,
     peek_close: Option<gpui::Task<()>>,
     peek_toggle_bounds: AnchorSlot,
@@ -1047,6 +1055,10 @@ impl Shell {
             sidebar_fraction: if workspace.sidebar_visible { 1. } else { 0. },
             settings_nav_visible: true,
             sidebar_peek: None,
+            rail_focus: HashMap::new(),
+            rail_hover: None,
+            rail_tip: None,
+            rail_tip_anchor: AnchorSlot::default(),
             peek_animating: false,
             peek_close: None,
             peek_toggle_bounds: AnchorSlot::default(),
@@ -2962,9 +2974,20 @@ impl Shell {
     /// the sidebar: each pane's share of the card, less its review.
     fn narrowest_chat(&self, sidebar: bool, cx: &App) -> f32 {
         // The card's inset and border.
-        let mut main = self.viewport_width - 10. - self.project_rail_drawn_width();
+        // The classic project rail, or nothing: the Focused layout's icon
+        // rail takes the sidebar's place, counted just below. Its animated
+        // width would make the room depend on the sidebar's own state.
+        let rail = if self.workspace.classic_layout {
+            self.project_rail_drawn_width()
+        } else {
+            0.
+        };
+        let mut main = self.viewport_width - 10. - rail;
         if sidebar && self.session_sidebar_available(cx) {
             main -= self.workspace.sidebar_width;
+        } else if self.focused_rail_available() {
+            // Folded, the Focused sidebar still keeps its column of icons.
+            main -= focused_rail::FOCUSED_RAIL_WIDTH;
         }
         if self.right_panel_shown(cx) {
             main -= self.right_panel_width();
@@ -11068,13 +11091,234 @@ mod tests {
         );
     }
     #[gpui::test]
-    fn collapsed_sidebar_peeks_from_the_edge_and_the_toggle(cx: &mut TestAppContext) {
+    fn a_folded_focused_sidebar_keeps_its_icons(cx: &mut TestAppContext) {
+        let (window, _, _) = window(cx);
+        cx.update(|cx| {
+            cx.set_reduce_motion(true);
+            bind_keys(cx);
+        });
+        let cx = &mut gpui::VisualTestContext::from_window(window.into(), cx);
+        cx.run_until_parked();
+        // Open, the sidebar shows and the rail does not. Note where its
+        // rows' icons sit: folded, each icon keeps its height.
+        assert!(cx.debug_bounds("focused-rail-frame").is_none());
+        let rows = [
+            ("sidebar-project-button", "focused-rail-project"),
+            ("sidebar-navigation-New", "focused-rail-new"),
+            ("sidebar-navigation-Inbox", "focused-rail-inbox"),
+            ("sidebar-navigation-Notes", "focused-rail-notes"),
+            ("sidebar-navigation-Automations", "focused-rail-automations"),
+        ];
+        let open: Vec<_> = rows
+            .iter()
+            .map(|(row, _)| cx.debug_bounds(row).unwrap().center().y)
+            .collect();
+        let space = [
+            "project-space-0",
+            "project-space-1",
+            "project-space-2",
+            "project-space-3",
+            "project-space-4",
+        ]
+        .into_iter()
+        .find_map(|selector| cx.debug_bounds(selector))
+        .unwrap()
+        .center()
+        .y;
+        window
+            .update(cx, |shell, window, cx| shell.toggle_sidebar(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        let rail = cx.debug_bounds("focused-rail-frame").unwrap();
+        assert_eq!(rail.left(), px(0.));
+        assert_eq!(rail.size.width, px(focused_rail::FOCUSED_RAIL_WIDTH));
+        assert!(cx.debug_bounds("sidebar-frame").is_none());
+        let main = cx.debug_bounds("main-pane-frame").unwrap();
+        assert_eq!(main.left(), px(focused_rail::FOCUSED_RAIL_WIDTH));
+        for ((_, button), y) in rows.iter().zip(open) {
+            let bounds = cx.debug_bounds(button).unwrap();
+            assert_eq!(bounds.size.width, px(32.), "{button}");
+            assert_eq!(bounds.center().x, rail.center().x, "{button} centred");
+            assert!(
+                (bounds.center().y - y).abs() < px(0.6),
+                "{button} holds its height"
+            );
+        }
+        let foot = cx.debug_bounds("focused-rail-space").unwrap();
+        assert!(
+            (foot.center().y - space).abs() < px(0.6),
+            "the project bar's avatar"
+        );
+        assert!(
+            cx.debug_bounds("focused-rail-search").is_none(),
+            "no Search"
+        );
+        // Resting on a button names it right of the rail, 6 pt past its
+        // rule and centred on the button, over no other icon.
+        let inbox = cx.debug_bounds("focused-rail-inbox").unwrap();
+        cx.simulate_mouse_move(inbox.center(), None, Default::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("focused-rail-tip").is_none(), "not at once");
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(450));
+        cx.run_until_parked();
+        let tip = cx.debug_bounds("focused-rail-tip").unwrap();
+        assert!(
+            (tip.left() - (rail.right() + px(6.))).abs() < px(0.6),
+            "{tip:?}"
+        );
+        assert!(
+            (tip.center().y - inbox.center().y).abs() < px(0.6),
+            "{tip:?}"
+        );
+        cx.simulate_mouse_move(gpui::point(px(400.), px(400.)), None, Default::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("focused-rail-tip").is_none());
+        // The keyboard visits them in the open sidebar's order, and Enter
+        // clicks the focused one.
+        let order = [
+            "focused-rail-project",
+            "focused-rail-new",
+            "focused-rail-inbox",
+            "focused-rail-notes",
+            "focused-rail-automations",
+            "focused-rail-space",
+        ];
+        let handles: Vec<_> = window
+            .update(cx, |shell, _, _| {
+                order
+                    .iter()
+                    .map(|id| shell.rail_focus_handle(id).unwrap())
+                    .collect()
+            })
+            .unwrap();
+        window
+            .update(cx, |_, w, cx| w.focus(&handles[0], cx))
+            .unwrap();
+        cx.run_until_parked();
+        for (next, id) in handles.iter().zip(order).skip(1) {
+            cx.simulate_keystrokes("tab");
+            cx.run_until_parked();
+            window
+                .update(cx, |_, w, _| {
+                    assert!(next.is_focused(w), "tab reaches {id}")
+                })
+                .unwrap();
+        }
+        window
+            .update(cx, |_, w, cx| w.focus(&handles[4], cx))
+            .unwrap();
+        cx.run_until_parked();
+        let enter = gpui::Keystroke::parse("enter").unwrap();
+        cx.simulate_event(gpui::KeyDownEvent {
+            keystroke: enter.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(gpui::KeyUpEvent { keystroke: enter });
+        cx.run_until_parked();
+        window
+            .update(cx, |shell, _, _| {
+                assert_eq!(shell.app_view_label(), Some("Automations"))
+            })
+            .unwrap();
+        window
+            .update(cx, |shell, w, cx| shell.close_app_view(w, cx))
+            .unwrap();
+        cx.run_until_parked();
+        // Its icons do what the sidebar's rows do.
+        let automations = cx.debug_bounds("focused-rail-automations").unwrap();
+        cx.simulate_click(automations.center(), Default::default());
+        cx.run_until_parked();
+        window
+            .update(cx, |shell, _, _| {
+                assert_eq!(shell.app_view_label(), Some("Automations"))
+            })
+            .unwrap();
+        // The window's edge is the rail's: it does not peek the sidebar.
+        cx.simulate_mouse_move(gpui::point(px(2.), px(300.)), None, Default::default());
+        cx.run_until_parked();
+        assert!(!window.update(cx, |shell, _, _| shell.peek_open()).unwrap());
+        // Opening the sidebar takes the rail's place.
+        window
+            .update(cx, |shell, window, cx| shell.toggle_sidebar(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("focused-rail-frame").is_none());
+        assert_eq!(cx.debug_bounds("sidebar-frame").unwrap().left(), px(0.));
+        // Turned off in Sidebar options, a folded sidebar hides entirely.
+        window
+            .update(cx, |shell, window, cx| {
+                shell.change_sidebar_option("sidebar-icon-rail", cx);
+                assert!(!shell.workspace.sidebar_icon_rail);
+                shell.toggle_sidebar(window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("focused-rail-frame").is_none());
+        assert_eq!(cx.debug_bounds("main-pane-frame").unwrap().left(), px(0.));
+    }
+    #[gpui::test]
+    fn a_folded_boxy_sidebar_keeps_its_icons_under_the_traffic_lights(cx: &mut TestAppContext) {
         let (window, _, _) = window(cx);
         cx.update(|cx| cx.set_reduce_motion(true));
         let cx = &mut gpui::VisualTestContext::from_window(window.into(), cx);
         cx.run_until_parked();
         window
+            .update(cx, |shell, _, cx| {
+                shell.workspace.new_layout_boxy = true;
+                shell.layout_changed(cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let rows = [
+            ("sidebar-project-button", "focused-rail-project"),
+            ("sidebar-navigation-New", "focused-rail-new"),
+            ("sidebar-navigation-Automations", "focused-rail-automations"),
+        ];
+        let open: Vec<_> = rows
+            .iter()
+            .map(|(row, _)| cx.debug_bounds(row).unwrap().center().y)
+            .collect();
+        window
             .update(cx, |shell, window, cx| shell.toggle_sidebar(window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        for ((_, button), y) in rows.iter().zip(open) {
+            let bounds = cx.debug_bounds(button).unwrap();
+            assert!(
+                (bounds.center().y - y).abs() < px(0.6),
+                "{button} holds its height"
+            );
+        }
+        let rail = cx.debug_bounds("focused-rail-frame").unwrap();
+        assert_eq!(rail.left(), px(0.));
+        assert_eq!(rail.size.width, px(focused_rail::FOCUSED_RAIL_WIDTH));
+        // Its first button clears the title bar the traffic lights sit in.
+        let project = cx.debug_bounds("focused-rail-project").unwrap();
+        assert!(project.top() >= rail.top() + px(TITLE_BAR_HEIGHT));
+        assert_eq!(
+            cx.debug_bounds("main-pane-frame").unwrap().left(),
+            px(focused_rail::FOCUSED_RAIL_WIDTH)
+        );
+        // The toggle holds still and still peeks the whole sidebar.
+        let toggle = cx.debug_bounds("toggle-sidebar").unwrap();
+        cx.simulate_mouse_move(toggle.center(), None, Default::default());
+        cx.run_until_parked();
+        assert!(window.update(cx, |shell, _, _| shell.peek_open()).unwrap());
+    }
+    #[gpui::test]
+    fn collapsed_sidebar_peeks_from_the_edge_and_the_toggle(cx: &mut TestAppContext) {
+        let (window, _, _) = window(cx);
+        cx.update(|cx| cx.set_reduce_motion(true));
+        let cx = &mut gpui::VisualTestContext::from_window(window.into(), cx);
+        cx.run_until_parked();
+        // MonoCode's folded sidebar, without Solar's icon rail.
+        window
+            .update(cx, |shell, window, cx| {
+                shell.workspace.sidebar_icon_rail = false;
+                shell.toggle_sidebar(window, cx)
+            })
             .unwrap();
         cx.run_until_parked();
         let width = window
@@ -11146,6 +11390,7 @@ mod tests {
         window
             .update(cx, |shell, window, cx| {
                 shell.workspace.new_layout_boxy = true;
+                shell.workspace.sidebar_icon_rail = false;
                 shell.layout_changed(cx);
                 shell.toggle_sidebar(window, cx);
             })
@@ -11549,7 +11794,10 @@ mod tests {
                 })
                 .unwrap();
             let (_, main, _) = frames(cx);
-            assert_eq!(main.left() == px(0.), !visible);
+            assert_eq!(
+                main.left() == px(focused_rail::FOCUSED_RAIL_WIDTH),
+                !visible
+            );
             assert_eq!(toggle(cx), open);
         }
         cx.update(|cx| cx.set_reduce_motion(false));
