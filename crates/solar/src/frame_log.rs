@@ -20,6 +20,29 @@ use std::{
 const PERIOD: Duration = Duration::from_secs(1);
 const ORIGINS: usize = 6;
 
+static LAUNCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+/// Called first thing in `main`, so `first_frame` can tell how long the
+/// launch took.
+pub(crate) fn mark_launch() {
+    LAUNCH.get_or_init(Instant::now);
+}
+
+/// With `SOLAR_FRAME_LOG`, writes `first-frame ms=N` once the window has
+/// presented its first frame: the startup time that tests/perf budgets.
+pub(crate) fn first_frame() {
+    let (Some(path), Some(launch)) = (std::env::var_os("SOLAR_FRAME_LOG"), LAUNCH.get()) else {
+        return;
+    };
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(file, "first-frame ms={}", launch.elapsed().as_millis());
+    }
+}
+
 pub(crate) fn start(cx: &mut App) {
     let Some(path) = std::env::var_os("SOLAR_FRAME_LOG") else {
         return;

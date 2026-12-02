@@ -1,0 +1,78 @@
+{
+  "_comment": [
+    "Budgets for tests/perf/measure.py medians (Linux, Xvfb, software rendering).",
+    "max: the budget itself. A median above it fails.",
+    "floor: the smallest rise that counts as a regression against main. A median more than 25 % above main's median fails, unless the rise is under this floor (noise on small values).",
+    "base: the server figures the budgets come from (Tech Lead, 12-tests/etat-des-lieux-technique).",
+    "enforce: false reports the metric without failing. The two ten_monos cases become blocking with the Team screen (set enforce to true in its branch).",
+    "CPU at rest is the main thread's: under software rendering the whole process also counts lavapipe's drawing threads (kept in perf.json as process_cpu_pct, for information)."
+  ],
+  "relative_limit": 1.25,
+  "metrics": {
+    "startup.first_frame_ms": {
+      "label": "Startup to first frame (ms)",
+      "max": 2500,
+      "floor": 150
+    },
+    "idle_mono.main_cpu_pct": {
+      "label": "At rest, Mono page open: main thread CPU (% of a core)",
+      "max": 3.0,
+      "floor": 0.5,
+      "base": 1.7
+    },
+    "idle_mono.rss_mb": {
+      "label": "At rest, Mono page open: memory (MB)",
+      "max": 300,
+      "floor": 15,
+      "base": 242
+    },
+    "reply.main_pct": {
+      "label": "Reply streaming: main thread busy (%)",
+      "max": 15,
+      "floor": 1.5,
+      "base": 10.5
+    },
+    "reply.draw_avg_ms": {
+      "label": "Reply streaming: average draw (ms)",
+      "max": 5,
+      "floor": 0.5,
+      "base": 3
+    },
+    "reply.draw_max_ms": {
+      "label": "Reply streaming: slowest draw (ms)",
+      "max": 16,
+      "floor": 2,
+      "base": 8
+    },
+    "reply.rss_mb": {
+      "label": "Reply streaming: memory (MB)",
+      "max": 330,
+      "floor": 15,
+      "base": 271
+    },
+    "ten_monos_idle.main_cpu_pct": {
+      "label": "10 Monos on screen, at rest: main thread CPU (% of a core)",
+      "max": 3.0,
+      "floor": 0.5,
+      "enforce": false
+    },
+    "ten_monos_idle.rss_mb": {
+      "label": "10 Monos on screen, at rest: memory (MB)",
+      "max": 330,
+      "floor": 15,
+      "enforce": false
+    },
+    "ten_monos_reply.main_pct": {
+      "label": "10 Monos on screen, reply streaming: main thread busy (%)",
+      "max": 15,
+      "floor": 1.5,
+      "enforce": false
+    },
+    "ten_monos_reply.draw_max_ms": {
+      "label": "10 Monos on screen, reply streaming: slowest draw (ms)",
+      "max": 16,
+      "floor": 2,
+      "enforce": false
+    }
+  }
+}

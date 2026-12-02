@@ -78,6 +78,7 @@ mod reveal;
 mod review;
 mod right_panel;
 mod runtime;
+mod scenario_fixture;
 mod search;
 mod send_morph;
 mod session_mark;
@@ -182,6 +183,7 @@ fn plist_data_mode(plist: &str) -> Option<bool> {
     }
 }
 fn main() {
+    frame_log::mark_launch();
     if let Some(code) = solar_core::remote::ssh_askpass::maybe_run() {
         std::process::exit(code);
     }
@@ -241,6 +243,7 @@ fn main() {
     let mut fixture = false;
     let mut chat_fixture = false;
     let mut visual_fixture = false;
+    let mut monos_fixture = scenario_fixture::MonosFixture::default();
     // Development stays separate; release builds use the installed app's data.
     let mut use_solar = bundle_uses_solar_data().unwrap_or(!cfg!(debug_assertions));
     let mut solar_db = solar_core::store::solar_database();
@@ -252,6 +255,17 @@ fn main() {
             "--fixture" => fixture = true,
             "--chat-fixture" => chat_fixture = true,
             "--visual-fixture" => visual_fixture = true,
+            "--monos-fixture" => {
+                monos_fixture.count = args
+                    .next()
+                    .and_then(|n| n.parse().ok())
+                    .expect("--monos-fixture needs a number")
+            }
+            "--open-mono" => monos_fixture.open_first = true,
+            "--mono-asks" => {
+                monos_fixture.first_message =
+                    Some(args.next().expect("--mono-asks needs a message"))
+            }
             "--dev-data" => use_solar = false,
             "--solar-data" => use_solar = true,
             "--solar-db" => {
@@ -265,7 +279,7 @@ fn main() {
             }
             "--help" | "-h" => {
                 println!(
-                    "solar [--cwd PATH] [--dev-data | --solar-data | --solar-db PATH]\nDevelopment builds use a separate database; release builds use the installed Solar database.\n--dev-data opens an isolated development database using Solar's existing schema.\n--solar-data opens the existing desktop solar.db directly.\n--solar-db PATH opens a specific desktop database.\n--fixture, --chat-fixture and --visual-fixture add local samples to isolated development data only.\nvisual docs prints the native visual SDK reference.\nvisual check/show --input FILE validates or publishes native session visuals.\nvisual-mcp runs the session visual tool server over standard input/output.\n--check-data validates and lists the selected store read-only, then exits."
+                    "solar [--cwd PATH] [--dev-data | --solar-data | --solar-db PATH]\nDevelopment builds use a separate database; release builds use the installed Solar database.\n--dev-data opens an isolated development database using Solar's existing schema.\n--solar-data opens the existing desktop solar.db directly.\n--solar-db PATH opens a specific desktop database.\n--fixture, --chat-fixture and --visual-fixture add local samples to isolated development data only.\n--monos-fixture N [--open-mono] [--mono-asks TEXT] adds N Monos to isolated development data (tests/visual, tests/perf).\nvisual docs prints the native visual SDK reference.\nvisual check/show --input FILE validates or publishes native session visuals.\nvisual-mcp runs the session visual tool server over standard input/output.\n--check-data validates and lists the selected store read-only, then exits."
                 );
                 return;
             }
@@ -275,7 +289,7 @@ fn main() {
             }
         }
     }
-    if use_solar && (fixture || chat_fixture || visual_fixture) {
+    if use_solar && (fixture || chat_fixture || visual_fixture || monos_fixture.requested()) {
         eprintln!("Fixtures require --dev-data; they cannot be written into your Solar database.");
         std::process::exit(2);
     }
@@ -334,6 +348,13 @@ fn main() {
         eprintln!("Cannot read workspace settings: {e}");
         None
     });
+    let saved = if monos_fixture.requested() {
+        monos_fixture
+            .seed(&db, &cwd, saved)
+            .expect("create Monos fixture")
+    } else {
+        saved
+    };
     let existing_project = if use_solar {
         saved
             .as_deref()
@@ -490,6 +511,7 @@ fn main() {
                 |window, cx| {
                     // Install the menu one frame later, after the first frame presents.
                     window.on_next_frame(|window, _| {
+                        frame_log::first_frame();
                         window.on_next_frame(|_, cx| app_menu::ready(cx));
                     });
                     // Off the launch path: it lists every conversation folder.

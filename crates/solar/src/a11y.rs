@@ -40,8 +40,12 @@ pub(crate) fn sync_reduce_motion(cx: &mut gpui::App) {
 fn system_reduce_motion() -> Option<bool> {
     #[cfg(all(target_os = "macos", not(test)))]
     return Some(macos::reduce_motion());
+    // Elsewhere there is no system setting to read yet. SOLAR_REDUCE_MOTION=1
+    // stands in for it, for screen comparisons (tests/visual) and testing.
     #[cfg(not(all(target_os = "macos", not(test))))]
-    None
+    std::env::var_os("SOLAR_REDUCE_MOTION")
+        .filter(|_| !cfg!(test))
+        .map(|value| value != "0")
 }
 
 #[cfg(all(target_os = "macos", not(test)))]

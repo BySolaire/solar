@@ -118,11 +118,77 @@ jobs:
         if: failure()
         run: node scripts/ci/annotate-failures.mjs "$RUNNER_TEMP/ci-logs"
 
+  # Screen comparison and performance budgets (tests/visual, tests/perf), on a
+  # release build under Xvfb with software Vulkan. Both are free and public:
+  # the results table is on the run's summary page, failures are annotations,
+  # and the captures, diff images and measurements are in the `screens-perf`
+  # artifact.
+  screens-perf:
+    name: Screens and performance (Linux)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+      - name: Install Linux desktop dependencies, Xvfb and capture tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y clang pkg-config libfontconfig1-dev libfreetype6-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-randr0-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libx11-xcb-dev libegl1-mesa-dev libvulkan-dev libdbus-1-dev \
+            xvfb x11-utils libxtst6 mesa-vulkan-drivers imagemagick faketime
+      - run: mkdir -p "$RUNNER_TEMP/ci-logs" "$RUNNER_TEMP/screens-perf"
+      - name: build (release)
+        id: build
+        run: cargo build --manifest-path crates/solar/Cargo.toml --locked -p solar --release 2>&1 | tee "$RUNNER_TEMP/ci-logs/build-release.log"
+      - name: Capture the key screens
+        id: capture
+        run: tests/visual/capture.sh crates/solar/target/release/solar "$RUNNER_TEMP/screens-perf/captured"
+      - name: Compare with the approved screens (tests/visual/linux)
+        if: always() && steps.capture.outcome == 'success'
+        run: python3 tests/visual/compare.py "$RUNNER_TEMP/screens-perf/captured" "$RUNNER_TEMP/screens-perf/diff"
+      - name: Restore main's last performance medians
+        if: always() && steps.build.outcome == 'success' && github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v6
+        with:
+          path: perf-main
+          key: perf-main-${{ github.sha }}
+          restore-keys: perf-main-
+      - name: Measure performance (5 runs per case)
+        id: measure
+        if: always() && steps.build.outcome == 'success'
+        run: python3 tests/perf/measure.py crates/solar/target/release/solar "$RUNNER_TEMP/screens-perf/perf.json"
+      - name: Check performance budgets (tests/perf/budgets.json)
+        if: always() && steps.measure.outcome == 'success'
+        run: python3 tests/perf/check.py "$RUNNER_TEMP/screens-perf/perf.json" perf-main/results.json
+      - name: Keep these medians as main's
+        if: always() && steps.measure.outcome == 'success' && github.ref == 'refs/heads/main'
+        run: mkdir -p perf-main && cp "$RUNNER_TEMP/screens-perf/perf.json" perf-main/results.json
+      - if: always() && steps.measure.outcome == 'success' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: perf-main
+          key: perf-main-${{ github.sha }}
+      - name: Upload captures, diffs and measurements
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-perf
+          path: ${{ runner.temp }}/screens-perf
+          if-no-files-found: ignore
+      - name: Report failures
+        if: failure()
+        run: node scripts/ci/annotate-failures.mjs "$RUNNER_TEMP/ci-logs"
+
   # The one check to require on main for this workflow.
   ok:
     name: Solar Preview OK
     if: always()
-    needs: [core, desktop, desktop-linux]
+    needs: [core, desktop, desktop-linux, screens-perf]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
