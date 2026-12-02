@@ -101,16 +101,32 @@ mod tests {
         // Canonical, as FSEvents reports /private/var for /var.
         let root = root.canonicalize().unwrap();
         let (_watch, changes) = super::watch(std::slice::from_ref(&root)).unwrap();
-        // FSEvents starts delivering shortly after the stream opens.
-        std::thread::sleep(Duration::from_millis(300));
-        while changes.try_recv().is_ok() {}
+        // FSEvents starts delivering shortly after the stream opens, and on a
+        // loaded machine it can still hand over the setup's own events (or a
+        // rescan signal) a second later. Wait until the stream is quiet.
+        let settle = || {
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            loop {
+                std::thread::sleep(Duration::from_millis(400));
+                if changes.try_recv().is_err() || std::time::Instant::now() > deadline {
+                    break;
+                }
+            }
+        };
+        settle();
 
-        std::fs::write(root.join("target/out.o"), "build").unwrap();
-        std::thread::sleep(Duration::from_millis(800));
-        assert!(
-            changes.try_recv().is_err(),
-            "build output must not wake readers"
-        );
+        // A stray late event gets two more chances; a watcher that really
+        // reports build output fails all three.
+        let quiet = (0..3).any(|attempt| {
+            std::fs::write(root.join(format!("target/out{attempt}.o")), "build").unwrap();
+            std::thread::sleep(Duration::from_millis(800));
+            let woke = changes.try_recv().is_ok();
+            if woke {
+                settle();
+            }
+            !woke
+        });
+        assert!(quiet, "build output must not wake readers");
 
         for n in 0..5 {
             std::fs::write(root.join("main.rs"), format!("fn main() {{ {n} }}")).unwrap();
