@@ -1,5 +1,14 @@
-# Security updates for npm and Cargo are already on (repository settings).
-# This only keeps the GitHub Actions used by the workflows current, once a week.
+# Dependabot, free on a public repository.
+#
+# - GitHub Actions: version updates once a week, in one pull request.
+# - Cargo and npm: security updates only (open-pull-requests-limit: 0 turns
+#   version updates off). Each directory gets its own grouped pull request, so a
+#   mobile change that needs the next Expo SDK no longer blocks the desktop
+#   fixes, as it did in pull request #4.
+# - A security update that cannot be applied (the patched version is outside
+#   what a parent crate or the Expo SDK allows) makes the whole Dependabot run
+#   fail. The ignore rules below list those cases, each with its reason and
+#   what would lift it.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,3 +18,60 @@ updates:
     groups:
       actions:
         patterns: ['*']
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      cargo-root-security:
+        applies-to: security-updates
+        patterns: ['*']
+    ignore:
+      # RUSTSEC-2024-0429 (unsound VariantStrIter, not called by Solar). The fix
+      # is glib 0.20, which is GTK 4 only; Tauri 2 on Linux needs GTK 3 (gtk-rs
+      # 0.18, no longer maintained). Lifts when Tauri moves to GTK 4.
+      - dependency-name: glib
+
+  - package-ecosystem: cargo
+    directory: /crates/solar
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      cargo-native-security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      npm-desktop-security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      npm-mobile-security:
+        applies-to: security-updates
+        patterns: ['*']
+    ignore:
+      # Expo packages move together with the Expo SDK (57 today). A major bump of
+      # one of them (expo-router 58 for decode-uri-component) breaks `npm ci`.
+      # The SDK upgrade is done as a whole with `npx expo install --fix`.
+      - dependency-name: 'expo'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'expo-*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@expo/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'react-native'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']

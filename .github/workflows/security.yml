@@ -26,17 +26,10 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit
-      # Known advisories that need a major upgrade, ignored until it lands:
-      # - RUSTSEC-2026-0459 libsqlite3-sys 0.38 (bundled SQLite): needs rusqlite with libsqlite3-sys >= 0.39.
-      # - RUSTSEC-2026-0367/0368/0369/0429/0545/0548 zip 4.6 (Tauri app only): needs zip >= 9.
       - name: Desktop app (crates/solar)
-        run: cargo audit --file crates/solar/Cargo.lock --ignore RUSTSEC-2026-0459
+        run: cargo audit --file crates/solar/Cargo.lock
       - name: Tauri app and mobile link (root)
-        run: >-
-          cargo audit --file Cargo.lock
-          --ignore RUSTSEC-2026-0459
-          --ignore RUSTSEC-2026-0367 --ignore RUSTSEC-2026-0368 --ignore RUSTSEC-2026-0369
-          --ignore RUSTSEC-2026-0429 --ignore RUSTSEC-2026-0545 --ignore RUSTSEC-2026-0548
+        run: cargo audit --file Cargo.lock
 
   npm:
     name: npm advisories (shipped code)
@@ -50,6 +43,9 @@ jobs:
           node-version: 22
       - name: Desktop web code (high and critical only)
         run: npm audit --omit=dev --audit-level=high
+      # Report only: the 3 remaining high advisories are one chain
+      # (expo-router 57 -> query-string 7 -> decode-uri-component 0.2) that
+      # needs the Expo SDK 58 upgrade, owned by the mobile team.
       - name: Mobile app (report only, owned by the mobile team)
         continue-on-error: true
         working-directory: mobile
