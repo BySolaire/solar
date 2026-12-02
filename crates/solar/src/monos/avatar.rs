@@ -23,6 +23,17 @@ pub(crate) fn avatar(name: &str, color: u32, status: &str, side: f32, calm: bool
         .into_any_element()
 }
 
+/// A Mono's avatar held still in its status's look, for long lists such as
+/// the Team screen: ten moving mascots cost more than the performance budget
+/// allows, so there only the working arc beside them moves.
+#[track_caller]
+pub(crate) fn still_avatar(name: &str, color: u32, status: &str, side: f32) -> AnyElement {
+    Avatar::new(name, soften(color), side)
+        .look(Look::of_status(status))
+        .motion(Motion::Still)
+        .into_any_element()
+}
+
 /// A mascot to choose in a Mono's look settings: still, idle and animated
 /// while the pointer is over its option. It takes the option's whole box,
 /// centred, so hovering anywhere over the option wakes it.

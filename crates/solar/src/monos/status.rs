@@ -72,8 +72,8 @@ impl Status {
             signature: String::new(),
         })
     }
-    pub(super) fn update(&mut self, monos: &[(String, String)], run: Rc<dyn Fn(&str)>) {
-        let signature = format!("{monos:?}");
+    pub(super) fn update(&mut self, team: &str, monos: &[(String, String)], run: Rc<dyn Fn(&str)>) {
+        let signature = format!("{team}{monos:?}");
         if self.signature == signature {
             return;
         }
@@ -83,6 +83,9 @@ impl Status {
         };
         let menu = NSMenu::new(mtm);
         menu.setAutoenablesItems(false);
+        // Team first, with its count (cadrage: entry points).
+        menu.addItem(&Item::new(mtm, team, "team".into(), run.clone()));
+        menu.addItem(&NSMenuItem::separatorItem(mtm));
         if monos.is_empty() {
             let title = NSMenuItem::new(mtm);
             title.setTitle(&NSString::from_str("No monos yet"));

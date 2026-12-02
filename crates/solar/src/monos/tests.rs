@@ -2883,3 +2883,98 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
     let case = visual.debug_bounds(selector).unwrap();
     assert_eq!(case.size.width, gpui::px(54.));
 }
+
+#[gpui::test]
+fn the_team_screen_lists_a_waiting_mono_first_and_return_leads_to_its_request(
+    cx: &mut TestAppContext,
+) {
+    cx.update(|cx| {
+        cx.set_reduce_motion(true);
+        crate::shell::bind_keys(cx);
+    });
+    let s = setup(cx);
+    cx.run_until_parked();
+    let chat = s.manager.read_with(cx, |m, _| m.chats[&s.id].clone());
+    chat.update(cx, |c, cx| c.wait_on_test_approval(cx));
+    cx.run_until_parked();
+    s.manager.read_with(cx, |m, cx| {
+        let entry = m.team_entry(&s.id, cx).unwrap();
+        assert_eq!(entry.state, team::TeamState::NeedsYou);
+        assert_eq!(entry.subject, "Run a command?");
+        assert!(entry.since.is_some(), "the time in the state is known");
+        assert_eq!(m.team_urgent(cx), 1);
+    });
+    let visual = &mut gpui::VisualTestContext::from_window(s.window.into(), cx);
+    visual.refresh().unwrap();
+    // The sidebar's Team entry counts it.
+    assert!(visual.debug_bounds("sidebar-navigation-Team").is_some());
+    // ⇧⌘M (Ctrl+Shift+M off macOS) opens Team on the oldest request.
+    visual.simulate_keystrokes("secondary-shift-m");
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    assert!(visual.debug_bounds("team-view").is_some());
+    let selector: &'static str = Box::leak(format!("team-row-{}", s.id).into_boxed_str());
+    assert!(visual.debug_bounds(selector).is_some());
+    // One Mono: no group headings, the row stands alone.
+    let enter = gpui::Keystroke::parse("enter").unwrap();
+    visual.simulate_event(gpui::KeyDownEvent {
+        keystroke: enter.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    visual.simulate_event(gpui::KeyUpEvent { keystroke: enter });
+    visual.run_until_parked();
+    let handle: gpui::AnyWindowHandle = s.window.into();
+    handle
+        .update(visual, |_, w, cx| {
+            assert!(
+                chat.read(cx).approval_has_focus(w, cx),
+                "Return lands on the request"
+            )
+        })
+        .unwrap();
+}
+
+#[gpui::test]
+fn a_failed_turn_is_failed_and_an_absence_summarizes_it(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let s = setup(cx);
+    cx.run_until_parked();
+    let chat = s.manager.read_with(cx, |m, _| m.chats[&s.id].clone());
+    let before = solar_core::time::now_ms();
+    chat.update(cx, |c, cx| {
+        c.turn_failure = Some("Build failed: cache index could not be read.\nmore".into());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    s.manager.read_with(cx, |m, cx| {
+        let entry = m.team_entry(&s.id, cx).unwrap();
+        assert_eq!(entry.state, team::TeamState::Failed);
+        assert_eq!(
+            entry.subject,
+            "Build failed: cache index could not be read."
+        );
+        assert_eq!(m.team_urgent(cx), 1);
+    });
+    let after = solar_core::time::now_ms();
+    s.manager
+        .update(cx, |m, cx| m.team_returned(before, after, false, cx));
+    s.manager.read_with(cx, |m, _| {
+        let away = m.team.away.as_ref().expect("a summary");
+        assert!(m.team_new());
+        assert_eq!(away.facts.len(), 1);
+        assert_eq!(away.facts[0].kind, team::FactKind::Failed);
+    });
+    // Opening Team sees the summary; it shows until marked as seen.
+    let visual = &mut gpui::VisualTestContext::from_window(s.window.into(), cx);
+    s.window
+        .update(visual, |shell, w, cx| shell.show_team(w, cx))
+        .unwrap();
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    assert!(visual.debug_bounds("team-summary").is_some());
+    s.manager.read_with(visual, |m, _| assert!(!m.team_new()));
+    s.manager.update(visual, |m, cx| m.team_mark_seen(cx));
+    visual.refresh().unwrap();
+    assert!(visual.debug_bounds("team-summary").is_none());
+}

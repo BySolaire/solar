@@ -14,6 +14,7 @@ impl Shell {
             AppView::Inbox => "Inbox",
             AppView::Notes => "Notes",
             AppView::Automations => "Automations",
+            AppView::Team => "Team",
         })
     }
 
@@ -220,6 +221,7 @@ impl Shell {
             AppView::Notes => self.notes.clone().map(IntoElement::into_any_element),
             AppView::Inbox => self.inbox.clone().map(IntoElement::into_any_element),
             AppView::Automations => self.automations.clone().map(IntoElement::into_any_element),
+            AppView::Team => self.team.clone().map(IntoElement::into_any_element),
         }
     }
 
@@ -229,6 +231,13 @@ impl Shell {
             Some(AppView::Inbox) => self.inbox.as_ref().map(|view| view.focus_handle(cx)),
             Some(AppView::Automations) => {
                 self.automations.as_ref().map(|view| view.focus_handle(cx))
+            }
+            // The Team screen puts the keyboard on its oldest request.
+            Some(AppView::Team) => {
+                if let Some(team) = self.team.clone() {
+                    team.update(cx, |team, cx| team.focus_first(window, cx));
+                }
+                return true;
             }
             None => return false,
         };
@@ -272,6 +281,34 @@ impl Shell {
             });
         }
         self.show_app_view(AppView::Notes, window, cx);
+    }
+
+    /// The Team screen (`04-maquettes/ecran-equipe/`).
+    pub(super) fn open_team(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(monos) = self.monos.clone() else {
+            return;
+        };
+        self.prepare_app_view(window, cx);
+        if self.team.is_none() {
+            let view = cx.new(|cx| crate::team_view::TeamView::new(monos.clone(), cx));
+            self.app_view_events.push(cx.subscribe_in(
+                &view,
+                window,
+                |this, _, event: &crate::team_view::Event, window, cx| match event {
+                    crate::team_view::Event::NewMono => {
+                        let project = this.workspace.project.clone();
+                        if let Some(monos) = this.monos.clone() {
+                            monos.update(cx, |m, cx| m.create(vec![project], window, cx));
+                        }
+                    }
+                },
+            ));
+            self.team = Some(view);
+        }
+        // Opening Team is seeing its summary: the entry's dot goes.
+        monos.update(cx, |monos, cx| monos.team_banner_seen(cx));
+        self.show_app_view(AppView::Team, window, cx);
+        self.notify_sidebar(cx);
     }
 
     pub(super) fn open_inbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {

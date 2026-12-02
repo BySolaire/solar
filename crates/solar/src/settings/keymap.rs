@@ -55,6 +55,7 @@ fn command(binding: &KeyBinding) -> Option<&'static str> {
         "workspace::GoToFile" => "App: Go to File",
         "workspace::OpenCommandPalette" => "App: Command Palette",
         "workspace::OpenSettings" => "App: Settings",
+        "workspace::OpenTeam" => "App: Team",
         "workspace::FocusSearch" => "App: Search",
         "workspace::FocusPrompt" => "App: Focus Prompt",
         "workspace::OpenProject" => "App: Open Project",

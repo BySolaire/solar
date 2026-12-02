@@ -473,6 +473,29 @@ impl Store {
         links.extend(saved);
         Ok(links)
     }
+    /// When each of these local sessions last changed, in Unix ms; sessions
+    /// without a recorded time are left out.
+    pub fn updated_times(
+        &self,
+        ids: &[i64],
+    ) -> Result<std::collections::HashMap<i64, u64>, String> {
+        use rusqlite::OptionalExtension;
+        let mut statement = self
+            .conn
+            .prepare("SELECT updated_at FROM native_sessions WHERE id=?1")
+            .map_err(|e| e.to_string())?;
+        let mut times = std::collections::HashMap::new();
+        for id in ids {
+            let at = statement
+                .query_row([id], |row| row.get::<_, i64>(0))
+                .optional()
+                .map_err(|e| e.to_string())?;
+            if let Some(at) = at.filter(|at| *at > 0) {
+                times.insert(*id, at as u64);
+            }
+        }
+        Ok(times)
+    }
     pub fn save_started_link(&self, child: i64, caller: i64) -> Result<(), String> {
         self.save_setting(&format!("started-by:{child}"), &caller.to_string())
     }

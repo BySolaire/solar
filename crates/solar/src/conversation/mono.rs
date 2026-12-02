@@ -301,6 +301,44 @@ impl Conversation {
             "idle"
         }
     }
+    /// What the Mono waits on, for the Team screen: its question, or the
+    /// permission it asks for.
+    pub(crate) fn mono_request_text(&self, cx: &App) -> Option<String> {
+        if let Some((card, _)) = self.questions.front() {
+            // The question itself reads better than a generic card title.
+            let card = card.read(cx);
+            let prompt = card
+                .request()
+                .items
+                .first()
+                .map(|item| item.prompt.trim())
+                .filter(|p| !p.is_empty());
+            return Some(prompt.unwrap_or(card.notification_label()).to_string());
+        }
+        if let Some(approval) = self.approvals.front() {
+            return Some(approval.title.clone());
+        }
+        self.settings
+            .usage_limit
+            .is_some()
+            .then(|| "Usage limit reached".to_string())
+    }
+    /// The first line of the Mono's last reply, for the Team screen's Done.
+    pub(crate) fn mono_last_reply(&self, cx: &App) -> Option<String> {
+        self.mono_last_line("assistant", cx)
+    }
+    /// The first line of the last request to the Mono, for what it works on.
+    pub(crate) fn mono_last_ask(&self, cx: &App) -> Option<String> {
+        self.mono_last_line("user", cx)
+    }
+    fn mono_last_line(&self, role: &str, cx: &App) -> Option<String> {
+        self.mono_rows(cx)
+            .iter()
+            .rev()
+            .find(|row| row.role == role && !row.text.trim().is_empty())
+            .and_then(|row| row.text.lines().map(str::trim).find(|l| !l.is_empty()))
+            .map(str::to_string)
+    }
     pub(crate) fn mono_model(&self) -> Option<String> {
         self.model.clone()
     }

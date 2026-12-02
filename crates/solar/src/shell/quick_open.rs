@@ -49,6 +49,7 @@ impl Shell {
                     Command::Project => window.dispatch_action(Box::new(OpenProject), cx),
                     Command::Model => window.dispatch_action(Box::new(SwitchModel), cx),
                     Command::Settings => window.dispatch_action(Box::new(OpenSettings), cx),
+                    Command::Team => window.dispatch_action(Box::new(OpenTeam), cx),
                     Command::Sidebar => window.dispatch_action(Box::new(ToggleSidebar), cx),
                     Command::Panel => window.dispatch_action(Box::new(ToggleRightPanel), cx),
                     Command::Terminal => window.dispatch_action(Box::new(ToggleTerminal), cx),

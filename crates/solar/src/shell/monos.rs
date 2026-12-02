@@ -159,3 +159,51 @@ impl Shell {
         }
     }
 }
+
+impl Shell {
+    /// A key, click or pointer move: the user is here.
+    pub(super) fn user_input(&mut self, cx: &mut Context<Self>) {
+        let now = solar_core::time::now_ms();
+        let back = self.presence.input(now);
+        self.presence_returned(back, cx);
+    }
+    /// Checks every minute for idle input and sleep (`presence`).
+    pub(super) fn start_presence_clock(&mut self, cx: &mut Context<Self>) {
+        self.presence_clock = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(
+                        crate::presence::tick_every(),
+                    ))
+                    .await;
+                if this
+                    .update(cx, |this, _| this.presence.tick(solar_core::time::now_ms()))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        }));
+    }
+    /// The user is back after an absence: the Team screen summarizes it.
+    pub(super) fn presence_returned(&mut self, back: Option<(u64, u64)>, cx: &mut Context<Self>) {
+        let Some((since, until)) = back else {
+            return;
+        };
+        let team_open = self.active_app_view == Some(app_views::AppView::Team);
+        if let Some(monos) = self.monos.clone() {
+            monos.update(cx, |monos, cx| {
+                monos.team_returned(since, until, team_open, cx)
+            });
+            self.notify_sidebar(cx);
+        }
+    }
+}
+
+impl Shell {
+    /// Team, from outside the window's own controls (the menu bar's S).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn show_team(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_team(window, cx);
+    }
+}

@@ -643,6 +643,7 @@ impl Shell {
         let search_field = self.workspace.sidebar_search_visible && self.workspace.classic_layout;
         let focused = !self.workspace.classic_layout;
         let blank_session = focused && self.active_session_is_blank(cx);
+        let (team_count, team_new) = self.team_badge(cx);
         div()
             .w_full()
             .px_2()
@@ -732,6 +733,7 @@ impl Shell {
                 [
                     ("New", "square-plus"),
                     ("Inbox", "inbox"),
+                    ("Team", "team"),
                     ("Notes", "note"),
                     ("Automations", "zap"),
                 ]
@@ -744,6 +746,7 @@ impl Shell {
                     }
                     "Automations" => self.workspace.sidebar_automations_visible,
                     "Inbox" => self.workspace.sidebar_inbox_visible,
+                    "Team" => self.team_available(),
                     _ => true,
                 })
                 .map(|(label, glyph)| {
@@ -766,7 +769,13 @@ impl Shell {
                         .id(label)
                         .debug_selector(move || format!("sidebar-navigation-{label}"))
                         .role(Role::Button)
-                        .aria_label(if unread { "Inbox, new items" } else { label })
+                        .aria_label(if unread {
+                            "Inbox, new items".to_string()
+                        } else if label == "Team" {
+                            super::focused_rail::team_label(team_count, team_new)
+                        } else {
+                            label.to_string()
+                        })
                         .aria_selected(selected)
                         .cursor_pointer()
                         .group("rail-action")
@@ -790,13 +799,32 @@ impl Shell {
                         } else {
                             0.35
                         })))
-                        .child(div().flex_1().child(label))
+                        .child(
+                            div()
+                                .flex_1()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(label)
+                                // The summary on return waits to be seen.
+                                .when(label == "Team" && team_new, |d| {
+                                    d.child(
+                                        div()
+                                            .debug_selector(|| "sidebar-team-new".into())
+                                            .size(px(5.))
+                                            .rounded_full()
+                                            .bg(content(1.)),
+                                    )
+                                }),
+                        )
                         .when_some(
                             match label {
                                 "New" => Some(format!("{MOD}T").into_any_element()),
                                 "Notes" => self
                                     .note_count
                                     .map(|count| count.to_string().into_any_element()),
+                                "Team" => (team_count > 0)
+                                    .then(|| team_count.to_string().into_any_element()),
                                 "Inbox" if unread => Some(
                                     div()
                                         .flex_shrink_0()
@@ -835,6 +863,7 @@ impl Shell {
                             "Inbox" => this.open_inbox(window, cx),
                             "Notes" => this.open_notes(window, cx),
                             "Automations" => this.open_automations(window, cx),
+                            "Team" => this.open_team(window, cx),
                             _ => (),
                         }))
                         .on_hover(cx.listener(move |this, hovered, _, cx| {

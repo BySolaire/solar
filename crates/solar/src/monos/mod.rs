@@ -21,6 +21,7 @@ mod scheduler;
 mod search;
 #[cfg(all(target_os = "macos", not(test)))]
 mod status;
+pub(crate) mod team;
 #[cfg(test)]
 mod tests;
 mod work;
@@ -158,6 +159,8 @@ pub(crate) struct Monos {
     icon_rail_focus: HashMap<String, gpui::FocusHandle>,
     /// Each Mono's status as last announced to the screen reader.
     announced: HashMap<String, &'static str>,
+    /// The Team screen's states, times and facts.
+    pub(crate) team: team::TeamLog,
     /// The Mono under the pointer in the folded sidebar, and the one whose
     /// name shows once it has rested there.
     icon_rail_hover: Option<String>,
@@ -212,7 +215,7 @@ impl Monos {
         self.parent_window = Some(window.window_handle());
         self.sync_status(cx);
     }
-    fn sync_status(&mut self, _cx: &mut Context<Self>) {
+    pub(super) fn sync_status(&mut self, _cx: &mut Context<Self>) {
         #[cfg(all(target_os = "macos", not(test)))]
         {
             if !self.prefs.mono_menu_bar_icon {
@@ -228,6 +231,17 @@ impl Monos {
                 let _ = entity.update(&mut *app.borrow_mut(), |this, cx| {
                     if id == "quit" {
                         cx.quit();
+                    } else if id == "team" {
+                        if let Some(handle) = this.parent_window {
+                            let owner = this.owner.clone();
+                            let app: &mut App = cx;
+                            app.defer(move |cx| {
+                                let _ = handle.update(cx, |_, window, cx| {
+                                    window.activate_window();
+                                    let _ = owner.update(cx, |o, cx| o.show_team(window, cx));
+                                });
+                            });
+                        }
                     } else if id == "composer" {
                         // The composer is its own panel: the workspace window
                         // stays where it is, as in the Tauri menu.
@@ -254,8 +268,14 @@ impl Monos {
                 .iter()
                 .map(|m| (m.id.clone(), m.label()))
                 .collect::<Vec<_>>();
+            let urgent = self.team_urgent(_cx);
+            let team = if urgent > 0 {
+                format!("Team · {urgent}")
+            } else {
+                "Team".to_string()
+            };
             if let Some(status) = &mut self.status {
-                status.update(&monos, run);
+                status.update(&team, &monos, run);
             }
         }
     }
@@ -395,6 +415,7 @@ impl Monos {
             rail_bounds: HashMap::new(),
             icon_rail_focus: HashMap::new(),
             announced: HashMap::new(),
+            team: Default::default(),
             icon_rail_hover: None,
             icon_rail_tip: None,
             icon_rail_anchor: AnchorSlot::default(),
@@ -410,6 +431,7 @@ impl Monos {
             app_results: HashMap::new(),
             app_pending: HashSet::new(),
         };
+        this.seed_team_times();
         if let Some(rx) = rx {
             this._bridge_task = Some(cx.spawn(async move |this, cx| {
                 while let Ok(call) = rx.recv().await {
@@ -834,6 +856,7 @@ impl Monos {
                         }
                         this.announce_status(&source, cx);
                         this.dispatch(&source, cx);
+                        this.track_team(&source, cx);
                     }));
                 let source = id.clone();
                 this.observations.push(cx.subscribe(
@@ -883,6 +906,7 @@ impl Monos {
                 this.announced
                     .insert(id.clone(), icon_rail::status_key(status));
                 this.chats.insert(id.clone(), view);
+                this.track_team(&id, cx);
                 if let Some(handle) = this.parent_window {
                     let owner = cx.weak_entity();
                     let id = id.clone();

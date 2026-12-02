@@ -261,9 +261,12 @@ impl Shell {
             self.rail_focus("focused-rail-inbox", cx),
             self.rail_focus("focused-rail-notes", cx),
             self.rail_focus("focused-rail-automations", cx),
+            self.rail_focus("focused-rail-team", cx),
         ];
+        let (team_count, team_new) = self.team_badge(cx);
         let views = [
             (AppView::Inbox, self.workspace.sidebar_inbox_visible),
+            (AppView::Team, self.team_available()),
             (
                 AppView::Notes,
                 self.workspace.preferences.notes && self.workspace.sidebar_notes_visible,
@@ -299,14 +302,21 @@ impl Shell {
                             AppView::Inbox => ("focused-rail-inbox", "inbox", &focus[0]),
                             AppView::Notes => ("focused-rail-notes", "note", &focus[1]),
                             AppView::Automations => ("focused-rail-automations", "zap", &focus[2]),
+                            AppView::Team => ("focused-rail-team", "team", &focus[3]),
                         };
                         let label = match (view, notes) {
                             (AppView::Inbox, _) if unread => "Inbox, new items".to_string(),
                             (AppView::Notes, Some(count)) => format!("Notes, {count}"),
+                            (AppView::Team, _) => team_label(team_count, team_new),
                             _ => view.label().to_string(),
                         };
+                        let tip = if view == AppView::Team {
+                            format!("Team  {}", team_shortcut())
+                        } else {
+                            view.label().to_string()
+                        };
                         rail_button(id, label, selected, focus)
-                            .map(|d| self.rail_tipped(d, id, view.label(), cx))
+                            .map(|d| self.rail_tipped(d, id, tip, cx))
                             .child(rail_icon(glyph, selected))
                             .when(unread, |d| {
                                 d.child(
@@ -318,6 +328,30 @@ impl Shell {
                                         .rounded_full()
                                         .bg(primary_or_accent()),
                                 )
+                            })
+                            .when(view == AppView::Team, |d| {
+                                d.children((team_count > 0).then(|| {
+                                    div()
+                                        .absolute()
+                                        .right(px(2.))
+                                        .top(px(2.))
+                                        .text_size(px(9.))
+                                        .line_height(px(10.))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(content(0.55))
+                                        .child(team_count.to_string())
+                                }))
+                                .when(team_new, |d| {
+                                    d.child(
+                                        div()
+                                            .absolute()
+                                            .left(px(4.))
+                                            .top(px(5.))
+                                            .size(px(5.))
+                                            .rounded_full()
+                                            .bg(content(1.)),
+                                    )
+                                })
                             })
                             .when_some(notes.filter(|_| view == AppView::Notes), |d, count| {
                                 d.child(
@@ -340,6 +374,7 @@ impl Shell {
                                         AppView::Inbox => this.open_inbox(w, cx),
                                         AppView::Notes => this.open_notes(w, cx),
                                         AppView::Automations => this.open_automations(w, cx),
+                                        AppView::Team => this.open_team(w, cx),
                                     }
                                 }
                             }))
@@ -389,5 +424,47 @@ impl Shell {
                 })),
             )
             .into_any()
+    }
+}
+
+/// The Team entry's spoken name: "Team, 3 need you", and the summary.
+pub(super) fn team_label(count: usize, new: bool) -> String {
+    let mut label = "Team".to_string();
+    if count > 0 {
+        label.push_str(&format!(
+            ", {count} {}",
+            if count == 1 { "needs you" } else { "need you" }
+        ));
+    }
+    if new {
+        label.push_str(", new summary");
+    }
+    label
+}
+
+/// ⇧⌘M on macOS, Ctrl+Shift+M elsewhere.
+pub(super) fn team_shortcut() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "⇧⌘M"
+    } else {
+        "Ctrl+Shift+M"
+    }
+}
+
+impl Shell {
+    /// Team is there when Monos are on.
+    pub(super) fn team_available(&self) -> bool {
+        self.workspace.preferences.monos && self.monos.is_some()
+    }
+    /// The Team entry's count (Monos waiting or failed) and its new dot.
+    pub(super) fn team_badge(&self, cx: &App) -> (usize, bool) {
+        self.monos
+            .as_ref()
+            .filter(|_| self.workspace.preferences.monos)
+            .map(|m| {
+                let m = m.read(cx);
+                (m.team_urgent(cx), m.team_new())
+            })
+            .unwrap_or_default()
     }
 }

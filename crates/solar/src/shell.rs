@@ -138,6 +138,7 @@ actions!(
         GoToFile,
         OpenCommandPalette,
         OpenInbox,
+        OpenTeam,
         OpenNotes,
         CheckForUpdates,
         MinimizeWindow,
@@ -213,6 +214,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(&format!("{modifier}-o"), OpenProject, context),
         KeyBinding::new(&format!("{modifier}-p"), GoToFile, context),
         KeyBinding::new(&format!("{modifier}-shift-p"), OpenCommandPalette, context),
+        // The Team screen (cadrage: ⇧⌘M, free in the default map).
+        KeyBinding::new(&format!("{modifier}-shift-m"), OpenTeam, context),
         KeyBinding::new(&format!("{modifier}-,"), OpenSettings, context),
         KeyBinding::new(&format!("{modifier}-w"), CloseTab, context),
         KeyBinding::new(&format!("{modifier}-shift-w"), CloseAllTabs, context),
@@ -653,6 +656,10 @@ pub(crate) struct Shell {
     sidebar_peek: Option<sidebar_peek::SidebarPeek>,
     /// The folded sidebar's buttons, for keyboard focus (`focused_rail`).
     rail_focus: HashMap<&'static str, FocusHandle>,
+    /// Whether the user is away, for the Team screen's summary on return.
+    presence: crate::presence::Presence,
+    presence_clock: Option<gpui::Task<()>>,
+    team: Option<Entity<crate::team_view::TeamView>>,
     /// The folded sidebar's button under the pointer, and the one whose
     /// name shows once it has rested there, with its label.
     rail_hover: Option<&'static str>,
@@ -1056,6 +1063,9 @@ impl Shell {
             settings_nav_visible: true,
             sidebar_peek: None,
             rail_focus: HashMap::new(),
+            presence: crate::presence::Presence::from_env(solar_core::time::now_ms()),
+            presence_clock: None,
+            team: None,
             rail_hover: None,
             rail_tip: None,
             rail_tip_anchor: AnchorSlot::default(),
@@ -1286,9 +1296,20 @@ impl Shell {
         ));
         let mut mono_chrome = monos.read(cx).overview_chrome();
         let mut mono_error = monos.read(cx).error.clone();
+        let mut team_badge = (0, false);
         let mut mono_session = monos.read(cx).routed_session();
         this.observations
             .push(cx.observe(&monos, move |this, monos, cx| {
+                // The Team entry's count and dot, in both bars.
+                let team = {
+                    let m = monos.read(cx);
+                    (m.team_urgent(cx), m.team_new())
+                };
+                if team != team_badge {
+                    team_badge = team;
+                    this.notify_sidebar(cx);
+                    this.invalidate_chrome(cx);
+                }
                 let session = monos.read(cx).routed_session();
                 if session != mono_session {
                     mono_session = session;
@@ -8754,11 +8775,15 @@ impl Render for Shell {
                         // from the app.
                         crate::a11y::sync_reduce_motion(cx);
                     }
+                    let now = solar_core::time::now_ms();
+                    let back = this.presence.activated(this.window_active, now);
+                    this.presence_returned(back, cx);
                     this.refresh_notification_permission();
                     cx.notify();
                 }));
             self.start_native_notifications(cx);
             self.check_github_star(false, cx);
+            self.start_presence_clock(cx);
             let shell = cx.entity().downgrade();
             window.on_window_should_close(cx, move |window, cx| {
                 shell
@@ -8877,6 +8902,10 @@ impl Render for Shell {
             .key_context("Workspace")
             .track_focus(&self.focus)
             .capture_key_up(cx.listener(|this, _, _, _| this.archive_shortcut_held = false))
+            // Any input tells presence the user is here.
+            .capture_key_down(cx.listener(|this, _, _, cx| this.user_input(cx)))
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.user_input(cx)))
+            .on_mouse_move(cx.listener(|this, _, _, cx| this.user_input(cx)))
             .on_action(cx.listener(|this, _: &ArchiveSession, window, cx| {
                 this.archive_active_session(window, cx)
             }))
@@ -8946,6 +8975,7 @@ impl Render for Shell {
                 this.open_settings(crate::settings::Section::General, window, cx)
             }))
             .on_action(cx.listener(|this, _: &OpenInbox, window, cx| this.open_inbox(window, cx)))
+            .on_action(cx.listener(|this, _: &OpenTeam, window, cx| this.open_team(window, cx)))
             .on_action(cx.listener(|this, _: &OpenNotes, window, cx| this.open_notes(window, cx)))
             .on_action(cx.listener(|this, _: &CheckForUpdates, _, cx| {
                 this.notification_state
@@ -11195,6 +11225,7 @@ mod tests {
             "focused-rail-project",
             "focused-rail-new",
             "focused-rail-inbox",
+            "focused-rail-team",
             "focused-rail-notes",
             "focused-rail-automations",
             "focused-rail-space",
@@ -11221,7 +11252,7 @@ mod tests {
                 .unwrap();
         }
         window
-            .update(cx, |_, w, cx| w.focus(&handles[4], cx))
+            .update(cx, |_, w, cx| w.focus(&handles[5], cx))
             .unwrap();
         cx.run_until_parked();
         let enter = gpui::Keystroke::parse("enter").unwrap();
@@ -12273,6 +12304,13 @@ mod tests {
         assert_eq!(root.read_with(cx, |s, _| s.sidebar_hover), Some("Inbox"));
         cx.update_window(window.into(), |_, w, cx| {
             w.simulate_mouse_move(gpui::point(px(40.), px(166.)), cx)
+        })
+        .unwrap();
+        cx.run_until_parked();
+        // Team sits between Inbox and Notes (Team screen, cadrage §4).
+        assert_eq!(root.read_with(cx, |s, _| s.sidebar_hover), Some("Team"));
+        cx.update_window(window.into(), |_, w, cx| {
+            w.simulate_mouse_move(gpui::point(px(40.), px(199.)), cx)
         })
         .unwrap();
         cx.run_until_parked();

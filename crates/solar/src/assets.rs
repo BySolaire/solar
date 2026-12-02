@@ -4,6 +4,7 @@ pub(crate) struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         let bytes:&'static [u8]=match path{
+   "team"=>include_bytes!("../assets/team.svg"),
    "waiting-for-input"=>include_bytes!("../assets/waiting-for-input-glyph.svg"),
    "pencil-edit-02"=>include_bytes!("../assets/hugeicons/pencil-edit-02.svg"),
    "login-01"=>include_bytes!("../assets/hugeicons/login-01.svg"),

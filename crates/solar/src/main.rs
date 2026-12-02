@@ -62,6 +62,7 @@ mod particle_text;
 mod phase_tile;
 mod pickers;
 mod popover;
+mod presence;
 mod project_background;
 mod project_search;
 mod project_settings;
@@ -91,6 +92,7 @@ mod syntax;
 mod tab_label;
 mod tab_motion;
 mod tab_tile;
+mod team_view;
 mod terminal;
 mod theme;
 #[cfg(target_os = "macos")]

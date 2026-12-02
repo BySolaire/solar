@@ -176,6 +176,9 @@ pub(crate) struct Conversation {
     pending_search: Option<(usize, String)>,
     loading: bool,
     pub(crate) busy: bool,
+    /// Why the last turn ended without finishing, when it did: the
+    /// provider's error. Not set for a turn the user stopped.
+    pub(crate) turn_failure: Option<String>,
     /// The UI is idle; serialize the next launch behind the worker's last save.
     stopping: bool,
     notification_cancelled: bool,
@@ -633,6 +636,7 @@ impl Conversation {
             pending_search: None,
             loading: false,
             busy: false,
+            turn_failure: None,
             stopping: false,
             notification_cancelled: false,
             draft_hint: false,
@@ -1499,6 +1503,10 @@ impl Conversation {
                             // The runtime saved the receipt's stop; settings save the
                             // view's copy next, so it must agree.
                             let stopped = stopping || this.notification_cancelled;
+                            // The Team screen's Failed: a turn that ended on an
+                            // error, not one the user stopped.
+                            this.turn_failure = (!stopped && this.status != "Ready")
+                                .then(|| this.status.to_string());
                             this.transcript.update(cx, |view, _| {
                                 if let Some(turn) = view.active_turn()
                                     && let Some(info) = view.turns.get_mut(&turn)
@@ -1544,6 +1552,7 @@ impl Conversation {
             self.composer_motion.capture(self.composer_anchor.get());
         }
         self.busy = true;
+        self.turn_failure = None;
         self.stopping = false;
         self.notification_cancelled = false;
         self.review

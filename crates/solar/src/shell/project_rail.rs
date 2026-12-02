@@ -796,6 +796,7 @@ impl Shell {
                         workspace::AppView::Inbox,
                         self.workspace.sidebar_inbox_visible,
                     ),
+                    (workspace::AppView::Team, self.team_available()),
                     (
                         workspace::AppView::Notes,
                         self.workspace.preferences.notes && self.workspace.sidebar_notes_visible,
@@ -819,6 +820,7 @@ impl Shell {
                             workspace::AppView::Inbox => "rail-inbox",
                             workspace::AppView::Notes => "rail-notes",
                             workspace::AppView::Automations => "rail-automations",
+                            workspace::AppView::Team => "rail-team",
                         },
                         view.label(),
                         glyph,
@@ -845,6 +847,7 @@ impl Shell {
                                 workspace::AppView::Inbox => this.open_inbox(w, cx),
                                 workspace::AppView::Notes => this.open_notes(w, cx),
                                 workspace::AppView::Automations => this.open_automations(w, cx),
+                                workspace::AppView::Team => this.open_team(w, cx),
                             }
                         }
                     }))
