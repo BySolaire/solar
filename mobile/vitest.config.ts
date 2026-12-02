@@ -15,6 +15,8 @@ export default defineConfig({
     },
   },
   esbuild: { jsx: "automatic" },
+  // The protocol tests live in the desktop tree (../tests/mobile).
+  server: { fs: { allow: [`${root}..`] } },
   test: {
     environment: "happy-dom",
     // Protocol round trips need both the desktop and mobile dependency trees.
@@ -24,6 +26,5 @@ export default defineConfig({
       "../tests/mobile/**/*.test.ts",
     ],
     maxWorkers: 1,
-    minWorkers: 1,
   },
 });
