@@ -175,20 +175,17 @@ impl DesktopPreferences {
 
     #[cfg(any(windows, test))]
     fn open_chromium_localstorage(path: &Path) -> Result<Self, String> {
-        Self::open_chromium_with(path, rusty_leveldb::CompressionType::CompressionSnappy).or_else(
-            |_| Self::open_chromium_with(path, rusty_leveldb::CompressionType::CompressionNone),
-        )
+        use rusty_leveldb::compressor::{CompressorId, NoneCompressor, SnappyCompressor};
+        Self::open_chromium_with(path, SnappyCompressor::ID)
+            .or_else(|_| Self::open_chromium_with(path, NoneCompressor::ID))
     }
 
     #[cfg(any(windows, test))]
-    fn open_chromium_with(
-        path: &Path,
-        compression_type: rusty_leveldb::CompressionType,
-    ) -> Result<Self, String> {
+    fn open_chromium_with(path: &Path, compressor: u8) -> Result<Self, String> {
         let options = rusty_leveldb::Options {
             create_if_missing: false,
             error_if_exists: false,
-            compression_type,
+            compressor,
             ..Default::default()
         };
         let mut db = rusty_leveldb::DB::open(path, options).map_err(|e| e.to_string())?;

@@ -61,20 +61,26 @@ describe.each(prefs)("$name preference", (pref) => {
   });
 
   it("keeps the saved value in memory when storage rejects the write", () => {
-    vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+    // Restored here: vi.restoreAllMocks does not undo a spy on happy-dom's
+    // storage object, and the next tests need the real setItem.
+    const setItem = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
       throw new Error("quota");
     });
-    const listener = vi.fn();
-    const unsubscribe = pref.subscribe(listener);
-    listener.mockImplementation(() => expect(pref.load()).toBe(true));
+    try {
+      const listener = vi.fn();
+      const unsubscribe = pref.subscribe(listener);
+      listener.mockImplementation(() => expect(pref.load()).toBe(true));
 
-    pref.save(true);
+      pref.save(true);
 
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(pref.load()).toBe(true);
-    unsubscribe();
-    pref.save(false);
-    expect(pref.load()).toBe(false);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(pref.load()).toBe(true);
+      unsubscribe();
+      pref.save(false);
+      expect(pref.load()).toBe(false);
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it("follows a change saved in another window", () => {

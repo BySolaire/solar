@@ -68,10 +68,10 @@ jobs:
         env:
           RAW: ${{ inputs.version || github.ref_name }}
         run: echo "SOLAR_NATIVE_VERSION=${RAW#solar-v}" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -106,7 +106,7 @@ jobs:
         run: |
           arch=$([ "${{ matrix.target }}" = aarch64-apple-darwin ] && echo aarch64 || echo x86_64)
           node scripts/package-native.mjs macos "crates/solar/target/${{ matrix.target }}/release/solar" solar-dist "$arch"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: solar-${{ matrix.target }}
           path: solar-dist/*.dmg
@@ -125,10 +125,10 @@ jobs:
         env:
           RAW: ${{ inputs.version || github.ref_name }}
         run: echo "VERSION=${RAW#solar-v}" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: solar-*
           merge-multiple: true
