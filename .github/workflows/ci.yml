@@ -91,14 +91,25 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run test:host
-      - run: node --test host/runtime-download.test.mjs
+      - run: mkdir -p "$RUNNER_TEMP/ci-logs"
+        shell: bash
+      # Raw logs need admin rights: each step keeps its output so that
+      # "Report failures" can turn a failure into a public annotation.
+      - run: npm run test:host 2>&1 | tee "$RUNNER_TEMP/ci-logs/test-host.log"
+        shell: bash
+      - run: node --test host/runtime-download.test.mjs 2>&1 | tee "$RUNNER_TEMP/ci-logs/runtime-download.log"
+        shell: bash
       - name: Cache pinned host runtimes
         uses: actions/cache@v6
         with:
           path: build/host-runtime-cache
           key: host-runtime-v1-${{ runner.os }}-${{ runner.arch }}-native-${{ hashFiles('host/package.mjs') }}
-      - run: npm run host:package
+      - run: npm run host:package 2>&1 | tee "$RUNNER_TEMP/ci-logs/host-package.log"
+        shell: bash
+      - name: Report failures
+        if: failure()
+        run: node scripts/ci/annotate-failures.mjs "$RUNNER_TEMP/ci-logs"
+        shell: bash
 
   # Split in two so that a failing web test no longer hides the Rust checks
   # that run after it. Each step keeps its output in $RUNNER_TEMP/ci-logs and

@@ -29,7 +29,30 @@ const runtimes = {
     "8779b1bde1d39f8d420e3b57aa657b39891af434d3de44a919044cec06785921",
 };
 const psQuote = (value) => `'${value.replaceAll("'", "''")}'`;
-const ps = (script) =>
+// On Windows a file that was just written or run can stay locked for a moment
+// (antivirus scan, indexer), so removing a folder or zipping it fails now and
+// then. Node retries rm by itself; PowerShell steps are retried here.
+const removeAll = (path) =>
+  rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
+const ps = (script, attempts = 3) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return runPowerShell(script);
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      console.warn(
+        `PowerShell step failed (attempt ${attempt} of ${attempts}), retrying: ${String(error.stderr ?? error.message).trim()}`,
+      );
+      Atomics.wait(
+        new Int32Array(new SharedArrayBuffer(4)),
+        0,
+        0,
+        1000 * attempt,
+      );
+    }
+  }
+};
+const runPowerShell = (script) =>
   execFileSync(
     "powershell.exe",
     [
@@ -73,20 +96,20 @@ for (const target of targets) {
     checksum: runtimes[target],
   });
   const folder = join(output, target);
-  await rm(folder, { recursive: true, force: true });
+  await removeAll(folder);
   await mkdir(folder, { recursive: true });
   if (windows) {
     if (process.platform === "win32") {
       const unpacked = join(folder, "runtime");
       ps(
-        `Expand-Archive -LiteralPath ${psQuote(archive)} -DestinationPath ${psQuote(unpacked)}`,
+        `Expand-Archive -Force -LiteralPath ${psQuote(archive)} -DestinationPath ${psQuote(unpacked)}`,
       );
       await copyFile(
         join(unpacked, stem, "node.exe"),
         join(folder, "node.exe"),
       );
       await copyFile(join(unpacked, stem, "LICENSE"), join(folder, "LICENSE"));
-      await rm(unpacked, { recursive: true, force: true });
+      await removeAll(unpacked);
     } else {
       execFileSync("unzip", [
         "-q",
@@ -142,11 +165,11 @@ for (const target of targets) {
       throw new Error("Packaged host failed its executable smoke test");
   }
   const filename = `solar-host-${target}.${extension}`;
-  await rm(join(output, filename), { force: true });
+  await removeAll(join(output, filename));
   if (windows) {
     if (process.platform === "win32")
       ps(
-        `Compress-Archive -Path ${psQuote(join(folder, "*"))} -DestinationPath ${psQuote(join(output, filename))}`,
+        `Compress-Archive -Force -Path ${psQuote(join(folder, "*"))} -DestinationPath ${psQuote(join(output, filename))}`,
       );
     else
       execFileSync("zip", ["-q", "-r", join(output, filename), "."], {
