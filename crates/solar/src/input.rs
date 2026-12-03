@@ -255,10 +255,12 @@ impl Input {
         self.secret = secret;
     }
     pub fn new(cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        crate::typing::register_field(&focus, cx);
         Self {
             context_menu: None,
             code: None,
-            focus: cx.focus_handle(),
+            focus,
             height: MIN_HEIGHT,
             single_line: false,
             read_only: false,

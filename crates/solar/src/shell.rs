@@ -9036,6 +9036,11 @@ impl Render for Shell {
             }))
             .on_action(cx.listener(|this, _: &OpenInbox, window, cx| this.open_inbox(window, cx)))
             .on_action(cx.listener(|this, _: &OpenTeam, window, cx| this.open_team(window, cx)))
+            // ⇧⌘E from the terminal, a note or another session: to the
+            // request that waits without the keyboard (QA D1).
+            .on_action(cx.listener(|_, _: &AnswerRequest, window, cx| {
+                crate::typing::answer_newest(window, cx);
+            }))
             .on_action(cx.listener(|this, _: &OpenNotes, window, cx| this.open_notes(window, cx)))
             .on_action(cx.listener(|this, _: &CheckForUpdates, _, cx| {
                 this.notification_state

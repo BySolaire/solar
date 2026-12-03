@@ -17,8 +17,12 @@ impl Conversation {
             .id(id)
             .key_context("Session")
             // ⇧⌘E: to the request that did not take the keyboard (QA N1).
+            // Nothing asks here: the shell sends it to the newest request
+            // elsewhere in the window (QA D1).
             .on_action(cx.listener(|this, _: &crate::shell::AnswerRequest, window, cx| {
-                this.focus_pending_request(window, cx);
+                if !this.focus_pending_request(window, cx) {
+                    cx.propagate();
+                }
             }))
             .relative()
             .child(self.completion.read(cx).container_probe())

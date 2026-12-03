@@ -308,11 +308,14 @@ impl Terminal {
                 }
             }
         });
+        // The terminal takes typing too (QA D1).
+        let focus = cx.focus_handle();
+        crate::typing::register_field(&focus, cx);
         Self {
             context_menu: None,
             term,
             sender,
-            focus: cx.focus_handle(),
+            focus,
             title: default_title(&cwd),
             cwd,
             foreground: None,

@@ -99,6 +99,7 @@ mod theme;
 #[cfg(target_os = "macos")]
 mod traffic_lights;
 mod transcript;
+mod typing;
 mod usage_footer;
 mod visuals;
 #[cfg(test)]
@@ -453,6 +454,7 @@ fn main() {
             memory_log::start(cx);
             frame_log::start(cx);
             gpu_trim::start(cx);
+            typing::init(cx);
             #[cfg(target_os = "macos")]
             hang_watchdog::start(database.with_file_name("gpui-hangs"), cx);
             input::bind(cx);

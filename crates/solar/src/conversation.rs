@@ -1453,6 +1453,7 @@ impl Conversation {
                                 },
                             );
                             this.questions.push_back((card, vec![events, keep_open]));
+                            crate::typing::waits(cx.weak_entity(), cx);
                             this.status = "Waiting for your answer".into();
                         }
                         if !finished && !this.approvals.is_empty() {

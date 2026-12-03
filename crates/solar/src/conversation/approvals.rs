@@ -37,11 +37,7 @@ impl State {
 
 /// How long after a keystroke the user counts as typing.
 const TYPING: std::time::Duration = std::time::Duration::from_secs(2);
-/// The keys as VoiceOver says them.
-#[cfg(target_os = "macos")]
-const ANSWER_KEYS: &str = "Command-Shift-E";
-#[cfg(not(target_os = "macos"))]
-const ANSWER_KEYS: &str = "Control-Shift-E";
+use crate::typing::{ANSWER_KEYS, ANSWER_KEYSHORTCUTS, ANSWER_LABEL};
 #[cfg(target_os = "macos")]
 const ALLOW_KEYS: &str = "Command-Return";
 #[cfg(not(target_os = "macos"))]
@@ -93,14 +89,16 @@ impl Conversation {
             return div().into_any_element();
         };
         if arrived {
-            if self.typing(window, cx) {
-                // Typing: the keyboard stays in the composer, so no
-                // keystroke is lost and no Esc denies unread (QA N1). It is
-                // said, with the way to it.
+            if self.typing(window, cx) || crate::typing::busy(window, cx) {
+                // Typing, here or anywhere in the window (another session,
+                // the terminal, a note, a search): the keyboard stays where
+                // it is, so no keystroke is lost and no Esc denies unread
+                // (QA N1, D1). It is said, with the way to it.
                 crate::a11y::announce(&format!(
                     "{} Press {ANSWER_KEYS} to answer.",
                     approval.title
                 ));
+                crate::typing::waits(cx.weak_entity(), cx);
             } else {
                 // The request takes the keyboard: Tab between its answers,
                 // Esc denies, Cmd-Return (Ctrl-Return) allows once.
@@ -152,6 +150,7 @@ impl Conversation {
             .track_focus(&focus)
             .role(Role::Group)
             .aria_label(approval.title.clone())
+            .aria_keyshortcuts(ANSWER_KEYSHORTCUTS)
             .aria_description(format!(
                 "Esc denies. {ALLOW_KEYS} allows once. {ANSWER_KEYS} comes here."
             ))
@@ -185,6 +184,18 @@ impl Conversation {
                             .text_color(content(0.75))
                             .child(approval.title.clone()),
                     )
+                    // The way to it, shown while the keyboard is elsewhere
+                    // (QA D2): VoiceOver already says it.
+                    .when(!had_focus, |d| {
+                        d.child(
+                            div()
+                                .debug_selector(|| "approval-keys".into())
+                                .flex_shrink_0()
+                                .text_size(px(11.))
+                                .text_color(content(0.5))
+                                .child(ANSWER_LABEL),
+                        )
+                    })
                     .child(actions),
             )
             .when(!approval.detail.is_empty(), |card| {
@@ -363,6 +374,134 @@ mod tests {
                     view.input.focus_handle(cx).is_focused(w),
                     "back to the composer"
                 );
+            })
+            .unwrap();
+    }
+
+    /// Two sessions side by side in one window.
+    struct Pair {
+        left: Entity<Conversation>,
+        right: Entity<Conversation>,
+    }
+    impl Render for Pair {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .flex()
+                .child(div().flex_1().h_full().child(self.left.clone()))
+                .child(div().flex_1().h_full().child(self.right.clone()))
+        }
+    }
+
+    #[gpui::test]
+    fn a_request_never_takes_the_keyboard_from_typing_elsewhere_in_the_window(
+        cx: &mut TestAppContext,
+    ) {
+        // QA D1: typing in the session beside it (or the terminal, a note, a
+        // search) keeps the keyboard; so does a key pressed less than 2 s ago.
+        let store = Arc::new(Mutex::new(Store::open(Path::new(":memory:")).unwrap()));
+        let window = cx.update(|cx| {
+            input::bind(cx);
+            crate::typing::init(cx);
+            cx.set_global(crate::settings::Preferences {
+                composer_mascot: false,
+                follow_up: "queue".into(),
+                ..Default::default()
+            });
+            cx.open_window(Default::default(), |_, cx| {
+                let mut side = || {
+                    let summary = store.lock().unwrap().create("codex", "/tmp").unwrap();
+                    cx.new(|cx| {
+                        let mut view = Conversation::new(summary, store.clone(), cx);
+                        view.loaded = true;
+                        view.summary.has_messages = true;
+                        view.busy = true;
+                        view.follow_ups.state.paused = true;
+                        view
+                    })
+                };
+                let (left, right) = (side(), side());
+                cx.new(|_| Pair { left, right })
+            })
+            .unwrap()
+        });
+        let (left, right) = window
+            .update(cx, |pair, _, _| (pair.left.clone(), pair.right.clone()))
+            .unwrap();
+        let visual = &mut VisualTestContext::from_window(window.into(), cx);
+        visual.refresh().unwrap();
+        window
+            .update(visual, |_, w, cx| {
+                w.focus(&left.read(cx).input.focus_handle(cx), cx)
+            })
+            .unwrap();
+        visual.simulate_input("Fix the");
+        visual.run_until_parked();
+        crate::a11y::take_spoken();
+        let (send, receive) = std::sync::mpsc::channel();
+        right.update(visual, |view, cx| {
+            view.controls = Some(send);
+            view.approvals.push_back(request("r1", true));
+            cx.notify();
+        });
+        visual.refresh().unwrap();
+        visual.run_until_parked();
+        window
+            .update(visual, |_, w, cx| {
+                assert!(
+                    left.read(cx).input.focus_handle(cx).is_focused(w),
+                    "the session beside keeps the keyboard"
+                );
+                assert!(!right.read(cx).approval_has_focus(w, cx));
+            })
+            .unwrap();
+        assert_eq!(
+            crate::a11y::take_spoken(),
+            [format!("Run a command? Press {ANSWER_KEYS} to answer.")]
+        );
+        assert!(
+            visual.debug_bounds("approval-keys").is_some(),
+            "the card shows its keys while the keyboard is elsewhere"
+        );
+        visual.simulate_input(" bug");
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert!(receive.try_recv().is_err(), "Esc beside it denies nothing");
+        left.update(visual, |view, cx| {
+            assert!(view.input.read(cx).content.contains("Fix the bug"));
+        });
+        // ⇧⌘E from the other session goes to the request; there Esc denies.
+        window
+            .update(visual, |_, w, cx| {
+                assert!(crate::typing::answer_newest(w, cx));
+            })
+            .unwrap();
+        visual.run_until_parked();
+        window
+            .update(visual, |_, w, cx| {
+                assert!(right.read(cx).approval_has_focus(w, cx));
+            })
+            .unwrap();
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert!(matches!(
+            receive.try_recv().unwrap().decision,
+            Decision::Deny
+        ));
+        // No field has the keyboard, but a key was just pressed: the next
+        // request waits too.
+        window.update(visual, |_, w, cx| w.blur(cx)).unwrap();
+        visual.simulate_keystrokes("x");
+        left.update(visual, |view, cx| {
+            view.approvals.push_back(request("r2", true));
+            cx.notify();
+        });
+        visual.refresh().unwrap();
+        visual.run_until_parked();
+        window
+            .update(visual, |_, w, cx| {
+                assert!(!left.read(cx).approval_has_focus(w, cx), "a key was just pressed");
+                assert!(w.focused(cx).is_none());
             })
             .unwrap();
     }

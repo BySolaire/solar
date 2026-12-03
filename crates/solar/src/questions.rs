@@ -631,8 +631,22 @@ impl Render for QuestionCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.focused {
             self.focused = true;
-            let focus = self.focus.clone();
-            window.defer(cx, move |window, cx| window.focus(&focus, cx));
+            if crate::typing::busy(window, cx) {
+                // Typing somewhere in the window: the keyboard stays there,
+                // the question is said with the way to it (QA D1).
+                let prompt = self
+                    .request
+                    .items
+                    .first()
+                    .map_or(self.request.title.as_str(), |item| item.prompt.as_str());
+                crate::a11y::announce(&format!(
+                    "{prompt} Press {} to answer.",
+                    crate::typing::ANSWER_KEYS
+                ));
+            } else {
+                let focus = self.focus.clone();
+                window.defer(cx, move |window, cx| window.focus(&focus, cx));
+            }
         }
         let reduced = cx.reduce_motion();
         let outgoing = self
