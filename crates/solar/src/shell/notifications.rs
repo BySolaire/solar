@@ -433,10 +433,7 @@ impl Shell {
                     .as_ref()
                     .is_some_and(|monos| monos.read(cx).is_mono_session(id))
                 {
-                    crate::a11y::announce(&format!(
-                        "{} is waiting for your input",
-                        spoken_title(&summary)
-                    ));
+                    crate::a11y::announce_waiting(spoken_title(&summary), false, cx);
                 }
                 let body = if input.kind == approvals::InputKind::Approval {
                     format!("Approve: {}", input.label)

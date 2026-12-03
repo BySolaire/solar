@@ -44,11 +44,22 @@ impl Monos {
     pub(crate) fn icon_rail(
         &mut self,
         project: &str,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         if !self.prefs.monos {
             return None;
         }
+        // As for the navigation's buttons: after a key, the focused Mono is
+        // named at once; after the pointer moves, the one it rests on.
+        let tip = if window.last_input_was_keyboard() {
+            self.icon_rail_focus
+                .iter()
+                .find(|(_, focus)| focus.is_focused(window))
+                .map(|(id, _)| id.clone())
+        } else {
+            self.icon_rail_tip.clone()
+        };
         let roster: Vec<_> = self
             .roster
             .monos
@@ -104,7 +115,7 @@ impl Monos {
                         .role(Role::Button)
                         .aria_label(format!("{name}, {}", spoken_status(state)))
                         .aria_selected(active)
-                        .when(self.icon_rail_tip.as_deref() == Some(id.as_str()), |d| {
+                        .when(tip.as_deref() == Some(id.as_str()), |d| {
                             d.child(self.icon_rail_anchor.probe())
                         })
                         .on_hover({
@@ -141,7 +152,7 @@ impl Monos {
                             }),
                         )
                 }))
-                .children(self.icon_rail_tip.as_ref().and_then(|id| {
+                .children(tip.as_ref().and_then(|id| {
                     let waiting = self
                         .chats
                         .get(id)
@@ -210,7 +221,8 @@ impl Monos {
             return;
         };
         let text = match status {
-            "needs-you" => format!("{name} is waiting for your input"),
+            // Several Monos waiting together are heard once.
+            "needs-you" => return crate::a11y::announce_waiting(name, true, cx),
             "working" if previous == "idle" => format!("{name} is working"),
             "idle" if previous == "working" => format!("{name} finished"),
             _ => return,

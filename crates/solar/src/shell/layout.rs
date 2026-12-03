@@ -267,8 +267,8 @@ impl Shell {
         // sidebar's still left edge while it slides.
         let rail_width = self.focused_rail_width();
         let over_sidebar = sidebar_width > 0.;
-        let mut rail =
-            (rail_width > 0.).then(|| self.focused_rail(rail_width, false, over_sidebar, cx));
+        let mut rail = (rail_width > 0.)
+            .then(|| self.focused_rail(rail_width, false, over_sidebar, window, cx));
         let left_width = sidebar_width + if over_sidebar { rail_width } else { 0. };
         vec![
             div()
@@ -398,7 +398,8 @@ impl Shell {
         // sidebar's still left edge while it slides.
         let rail_width = self.focused_rail_width();
         let over_sidebar = sidebar_width > 0.;
-        let rail = (rail_width > 0.).then(|| self.focused_rail(rail_width, true, over_sidebar, cx));
+        let rail = (rail_width > 0.)
+            .then(|| self.focused_rail(rail_width, true, over_sidebar, window, cx));
         let (lone_rail, rail_over) = if over_sidebar {
             (None, rail)
         } else {

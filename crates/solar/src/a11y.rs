@@ -14,6 +14,62 @@ pub(crate) fn announce(text: &str) {
     let _ = text;
 }
 
+/// How long announcements that someone waits for an answer gather before
+/// one is said: several Monos that start waiting together are heard once.
+pub(crate) const WAITING_WINDOW: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The names of who began waiting in the current `WAITING_WINDOW`, each
+/// marked whether it is a Mono, and the pending announcement.
+#[derive(Default)]
+struct Waiting {
+    names: Vec<(String, bool)>,
+    said: Option<gpui::Task<()>>,
+}
+impl gpui::Global for Waiting {}
+
+/// Says that `name` waits for the user's input, grouped with any other that
+/// starts waiting within `WAITING_WINDOW`: "MonoCat is waiting for your
+/// input" alone, "3 Monos are waiting for your input" together. `mono`: a
+/// Mono rather than a session.
+pub(crate) fn announce_waiting(name: String, mono: bool, cx: &mut gpui::App) {
+    let waiting = cx.default_global::<Waiting>();
+    if !waiting.names.iter().any(|(n, _)| *n == name) {
+        waiting.names.push((name, mono));
+    }
+    if waiting.said.is_some() {
+        return;
+    }
+    let said = cx.spawn(async move |cx| {
+        cx.background_executor().timer(WAITING_WINDOW).await;
+        cx.update(|cx| {
+            let waiting = cx.default_global::<Waiting>();
+            waiting.said = None;
+            if let Some(text) = waiting_text(&std::mem::take(&mut waiting.names)) {
+                announce(&text);
+            }
+        });
+    });
+    cx.default_global::<Waiting>().said = Some(said);
+}
+
+/// One sentence for everyone waiting (see `announce_waiting`).
+fn waiting_text(names: &[(String, bool)]) -> Option<String> {
+    match names {
+        [] => None,
+        [(name, _)] => Some(format!("{name} is waiting for your input")),
+        _ => {
+            let who = if names.iter().all(|(_, mono)| *mono) {
+                "Monos"
+            } else if names.iter().all(|(_, mono)| !*mono) {
+                "sessions"
+            } else {
+                "agents"
+            };
+            Some(format!("{} {who} are waiting for your input", names.len()))
+        }
+    }
+}
+
 #[cfg(test)]
 thread_local! {
     static SPOKEN: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -82,5 +138,60 @@ mod macos {
 
     pub(super) fn reduce_motion() -> bool {
         NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gpui::test]
+    fn monos_that_start_waiting_together_are_heard_once(cx: &mut gpui::TestAppContext) {
+        take_spoken();
+        cx.update(|cx| {
+            for name in ["MonoCat", "MonoDino", "MonoFrog"] {
+                announce_waiting(name.into(), true, cx);
+            }
+        });
+        cx.run_until_parked();
+        assert!(take_spoken().is_empty(), "not before the window closes");
+        cx.executor().advance_clock(WAITING_WINDOW);
+        cx.run_until_parked();
+        assert_eq!(take_spoken(), ["3 Monos are waiting for your input"]);
+        // Alone, a Mono is named; a later one is a new announcement.
+        cx.update(|cx| announce_waiting("MonoCat".into(), true, cx));
+        cx.executor().advance_clock(WAITING_WINDOW);
+        cx.run_until_parked();
+        cx.update(|cx| announce_waiting("Fix the build".into(), false, cx));
+        cx.executor().advance_clock(WAITING_WINDOW);
+        cx.run_until_parked();
+        assert_eq!(
+            take_spoken(),
+            [
+                "MonoCat is waiting for your input",
+                "Fix the build is waiting for your input"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_grouped_sentence_names_who_waits() {
+        let n = |names: &[(&str, bool)]| {
+            waiting_text(
+                &names
+                    .iter()
+                    .map(|(name, mono)| (name.to_string(), *mono))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(n(&[]), None);
+        assert_eq!(
+            n(&[("A", false), ("B", false)]).unwrap(),
+            "2 sessions are waiting for your input"
+        );
+        assert_eq!(
+            n(&[("A", true), ("B", false)]).unwrap(),
+            "2 agents are waiting for your input"
+        );
     }
 }

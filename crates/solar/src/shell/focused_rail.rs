@@ -71,7 +71,8 @@ impl Shell {
             .clone()
     }
 
-    /// Names `button` right of the rail once the pointer rests on it.
+    /// Names `button` right of the rail once the pointer rests on it, or at
+    /// once when the keyboard brings focus to it.
     fn rail_tipped(
         &self,
         button: Stateful<Div>,
@@ -80,11 +81,12 @@ impl Shell {
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         let label = label.into();
+        let shown = self.rail_shown == Some(id);
+        if shown && self.rail_tip.as_ref().is_none_or(|(tip, _)| *tip != id) {
+            self.rail_key_label.set(Some(label.clone()));
+        }
         button
-            .when(
-                self.rail_tip.as_ref().is_some_and(|(tip, _)| *tip == id),
-                |d| d.child(self.rail_tip_anchor.probe()),
-            )
+            .when(shown, |d| d.child(self.rail_tip_anchor.probe()))
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 this.hover_rail(id, label.clone(), *hovered, cx)
             }))
@@ -147,8 +149,21 @@ impl Shell {
         width: f32,
         boxy: bool,
         over_sidebar: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // After a key, the focused button is named (Tab onto it shows its
+        // tip at once); after the pointer moves, the one it rests on.
+        let keyboard = window.last_input_was_keyboard();
+        self.rail_shown = if keyboard {
+            self.rail_focus
+                .iter()
+                .find(|(_, focus)| focus.is_focused(window))
+                .map(|(id, _)| *id)
+        } else {
+            self.rail_tip.as_ref().map(|(id, _)| *id)
+        };
+        self.rail_key_label.set(None);
         div()
             .id("focused-rail-frame")
             .debug_selector(|| "focused-rail-frame".into())
@@ -186,12 +201,22 @@ impl Shell {
                     })
                     .child(self.focused_rail_header(cx))
                     .child(self.focused_rail_navigation(cx))
-                    .children(self.focused_rail_monos(cx))
+                    .children(self.focused_rail_monos(window, cx))
                     .child(div().flex_1().min_h(px(8.)))
                     .child(self.focused_rail_footer(cx))
-                    .children(self.rail_tip.clone().map(|(_, label)| {
-                        rail_tip("focused-rail-tip", &self.rail_tip_anchor, label)
-                    })),
+                    .children(
+                        self.rail_key_label
+                            .take()
+                            .or_else(|| {
+                                self.rail_tip
+                                    .clone()
+                                    .filter(|(id, _)| self.rail_shown == Some(*id))
+                                    .map(|(_, label)| label)
+                            })
+                            .map(|label| {
+                                rail_tip("focused-rail-tip", &self.rail_tip_anchor, label)
+                            }),
+                    ),
             )
             .into_any_element()
     }
@@ -390,11 +415,15 @@ impl Shell {
     }
 
     /// The project's Monos, on their open rows.
-    fn focused_rail_monos(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn focused_rail_monos(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let project = self.workspace.project.clone();
         self.monos
             .clone()
-            .and_then(|m| m.update(cx, |m, cx| m.icon_rail(&project, cx)))
+            .and_then(|m| m.update(cx, |m, cx| m.icon_rail(&project, window, cx)))
     }
 
     /// The current project's avatar, where the sidebar's project bar

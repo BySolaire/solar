@@ -2852,6 +2852,10 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
     crate::a11y::take_spoken();
     chat.update(cx, |c, cx| c.wait_on_test_approval(cx));
     cx.run_until_parked();
+    // Said once the moment for grouping has passed (`announce_waiting`).
+    assert!(crate::a11y::take_spoken().is_empty());
+    cx.executor().advance_clock(crate::a11y::WAITING_WINDOW);
+    cx.run_until_parked();
     assert_eq!(
         crate::a11y::take_spoken(),
         [format!("{name} is waiting for your input")],
@@ -2882,6 +2886,26 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
     let selector: &'static str = Box::leak(format!("focused-rail-mono-{}", s.id).into_boxed_str());
     let case = visual.debug_bounds(selector).unwrap();
     assert_eq!(case.size.width, gpui::px(54.));
+    // Reached by keyboard (a key after focus), its case is named at once,
+    // still "Waiting for your input"; focus leaving it hides the tip.
+    let focus = s
+        .manager
+        .read_with(visual, |m, _| m.icon_rail_focus[&s.id].clone());
+    handle
+        .update(visual, |_, w, cx| w.focus(&focus, cx))
+        .unwrap();
+    visual.simulate_keystrokes("shift");
+    visual.run_until_parked();
+    let tip = visual
+        .debug_bounds("focused-rail-mono-tip")
+        .expect("named on keyboard focus");
+    assert!(
+        (tip.center().y - case.center().y).abs() < gpui::px(0.6),
+        "{tip:?}"
+    );
+    handle.update(visual, |_, w, cx| w.blur(cx)).unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("focused-rail-mono-tip").is_none());
 }
 
 #[gpui::test]

@@ -664,6 +664,11 @@ pub(crate) struct Shell {
     /// name shows once it has rested there, with its label.
     rail_hover: Option<&'static str>,
     rail_tip: Option<(&'static str, SharedString)>,
+    /// The button whose name shows this frame: the one keyboard focus is on
+    /// after a key, else the pointer's (`rail_tip`). The last input wins.
+    rail_shown: Option<&'static str>,
+    /// The keyboard-focused button's name, as its button gives it.
+    rail_key_label: std::cell::Cell<Option<SharedString>>,
     rail_tip_anchor: AnchorSlot,
     peek_animating: bool,
     peek_close: Option<gpui::Task<()>>,
@@ -1068,6 +1073,8 @@ impl Shell {
             team: None,
             rail_hover: None,
             rail_tip: None,
+            rail_shown: None,
+            rail_key_label: std::cell::Cell::new(None),
             rail_tip_anchor: AnchorSlot::default(),
             peek_animating: false,
             peek_close: None,
@@ -11250,7 +11257,52 @@ mod tests {
                     assert!(next.is_focused(w), "tab reaches {id}")
                 })
                 .unwrap();
+            // Arriving by keyboard names the button at once, where the
+            // pointer's tip would show (Phase 3, lot B).
+            let button = cx.debug_bounds(id).unwrap();
+            let tip = cx
+                .debug_bounds("focused-rail-tip")
+                .unwrap_or_else(|| panic!("tab onto {id} names it"));
+            assert!(
+                (tip.left() - (rail.right() + px(6.))).abs() < px(0.6),
+                "{id}: {tip:?}"
+            );
+            // Centred on it, unless the window's edge holds it in.
+            assert!(
+                (tip.center().y - button.center().y).abs() < px(0.6)
+                    || (id == "focused-rail-space"
+                        && tip.top() < button.center().y
+                        && button.center().y < tip.bottom()),
+                "{id}: {tip:?}"
+            );
         }
+        // The pointer moving takes over: the keyboard's tip goes, and
+        // only one tip ever shows.
+        cx.simulate_mouse_move(gpui::point(px(400.), px(400.)), None, Default::default());
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("focused-rail-tip").is_none(),
+            "the pointer wins"
+        );
+        cx.simulate_mouse_move(inbox.center(), None, Default::default());
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(450));
+        cx.run_until_parked();
+        let tip = cx.debug_bounds("focused-rail-tip").unwrap();
+        assert!(
+            (tip.center().y - inbox.center().y).abs() < px(0.6),
+            "{tip:?}"
+        );
+        cx.simulate_keystrokes("shift-tab");
+        cx.run_until_parked();
+        let back = cx.debug_bounds("focused-rail-automations").unwrap();
+        let tip = cx.debug_bounds("focused-rail-tip").unwrap();
+        assert!(
+            (tip.center().y - back.center().y).abs() < px(0.6),
+            "then the keyboard again: {tip:?}"
+        );
+        cx.simulate_mouse_move(gpui::point(px(400.), px(400.)), None, Default::default());
+        cx.run_until_parked();
         window
             .update(cx, |_, w, cx| w.focus(&handles[5], cx))
             .unwrap();
