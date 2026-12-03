@@ -56,6 +56,9 @@ pub(crate) struct TeamEntry {
     pub(crate) subject: String,
     /// Files changed and not yet kept or undone (Ready to review).
     pub(crate) files: usize,
+    /// The Mono's other sessions at work, besides the one shown: its
+    /// habits running in the background (cadrage: « +1 working »).
+    pub(crate) others: usize,
     /// When the Mono entered `state`, in ms since the epoch, when known.
     pub(crate) since: Option<u64>,
 }
@@ -254,11 +257,33 @@ impl Monos {
             }
             None => (TeamState::Idle, "No active session".to_string(), 0),
         };
+        let mut others = self
+            .running
+            .values()
+            .filter(|run| run.mono == id && run.view.read(cx).responding())
+            .count();
+        // A Mono at rest whose habit works shows that work, not "+1".
+        let (state, subject) = match state {
+            TeamState::Idle if others > 0 => {
+                others -= 1;
+                let run = self
+                    .running
+                    .values()
+                    .find(|run| run.mono == id && run.view.read(cx).responding());
+                (
+                    TeamState::Working,
+                    run.map(|r| r.view.read(cx).display_title())
+                        .unwrap_or(subject),
+                )
+            }
+            _ => (state, subject),
+        };
         Some(TeamEntry {
             id: id.to_string(),
             state,
             subject,
             files,
+            others,
             since: self.team.since(id),
         })
     }
