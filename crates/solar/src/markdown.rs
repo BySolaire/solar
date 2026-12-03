@@ -984,7 +984,7 @@ pub(crate) fn code_lines_selected(
                     (
                         span.range.clone(),
                         HighlightStyle {
-                            color: Some(rgb(span.color).into()),
+                            color: Some(crate::syntax::code_ink(span.color)),
                             ..Default::default()
                         },
                     )

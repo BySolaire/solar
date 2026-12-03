@@ -1540,4 +1540,22 @@ mod light_contrast_tests {
             assert_eq!(legible(rgb(colour)), rgb(colour).into(), "dark keeps it");
         }
     }
+
+    #[test]
+    fn code_in_diffs_and_fences_reads_in_light() {
+        let colours = crate::syntax::theme_foregrounds();
+        assert!(colours.len() > 10 && colours.contains(&0xd4d4d4));
+        light("solar");
+        // Code sits on a card, the window, or a fence (ink at 6%, lighter
+        // than the selected row, the darkest surface here).
+        for colour in &colours {
+            let shown = crate::syntax::code_ink(*colour);
+            for surface in surfaces() {
+                let ratio = contrast_over(shown, surface);
+                assert!(ratio >= 4.5, "{colour:06x}: {ratio}");
+            }
+        }
+        configure(&Default::default(), false);
+        assert_eq!(crate::syntax::code_ink(0xd4d4d4), rgb(0xd4d4d4).into());
+    }
 }

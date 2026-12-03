@@ -70,6 +70,23 @@ fn theme() -> &'static Theme {
         theme
     })
 }
+/// Every foreground the code theme can paint, for the light-contrast test.
+#[cfg(test)]
+pub(crate) fn theme_foregrounds() -> Vec<u32> {
+    let theme = theme();
+    theme
+        .scopes
+        .iter()
+        .filter_map(|item| item.style.foreground)
+        .chain(theme.settings.foreground)
+        .map(|c| (u32::from(c.r) << 16) | (u32::from(c.g) << 8) | u32::from(c.b))
+        .collect()
+}
+/// A code span's colour as shown: the code theme is a dark one, so light
+/// appearances darken each colour, keeping its hue (QA M12).
+pub(crate) fn code_ink(color: u32) -> gpui::Hsla {
+    crate::theme::legible(gpui::rgb(color))
+}
 fn syntaxes() -> &'static SyntaxSet {
     static SYNTAX: OnceLock<SyntaxSet> = OnceLock::new();
     SYNTAX.get_or_init(SyntaxSet::load_defaults_newlines)
