@@ -360,7 +360,11 @@ impl gpui::Render for GitPicker {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .text_color(content(if disabled || self.busy { 0.35 } else { 0.9 }))
+                    .text_color(if disabled || self.busy {
+                        disabled_text(0.35)
+                    } else {
+                        content(0.9)
+                    })
                     .when(ix == self.active, |d| d.bg(content(0.08)))
                     .child(icon(path, 14.).text_color(content(0.5)))
                     .child(

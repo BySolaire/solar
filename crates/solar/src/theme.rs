@@ -710,8 +710,8 @@ pub(crate) fn composer_border(focused: bool) -> Hsla {
             white(0.12)
         };
     }
-    // Light: the focused field wears the keyboard's outline, over 3:1 (QA
-    // audit M12: 20% was 1.6:1).
+    // Light: the focused field wears the keyboard's outline, #7E7E7E at
+    // 3.79:1 (QA audit M12: 20% was 1.6:1).
     if focused && is_light() {
         return focus_ring();
     }
@@ -916,11 +916,35 @@ pub(crate) fn provider_icon(provider: &str, side: f32) -> Div {
         .justify_center()
         .child(mark)
 }
-/// The keyboard's outline: neutral ink at 55%, over 3:1 on every surface in
-/// both appearances (QA audit M2, M5, M12).
+/// The keyboard's outline: neutral ink at 55% in dark appearances; in light
+/// ones the lightest neutral that still reads at 3:1, so it never draws a
+/// near-black line (QA audit M2, M5, M12; Direction créative, 2026-12-03).
 pub(crate) fn focus_ring() -> Hsla {
-    content(0.55)
+    if is_light() {
+        rgb(LIGHT_FOCUS_GREY).into()
+    } else {
+        content(0.55)
+    }
 }
+/// #7E7E7E: the lightest neutral at 3:1 on every light surface a ring
+/// meets: 3.02:1 on a selected row (#DEDEDE), 3.79:1 on the #F7F7F7 window
+/// and field, 4.06:1 on white. A control outline needs 3:1, not text's 4.5;
+/// #858585 would fall to 2.74:1 on a selected row.
+const LIGHT_FOCUS_GREY: u32 = 0x7E7E7E;
+
+/// The label of a control that can't be used. WCAG asks no contrast of
+/// it; it must read as clearly off next to live text. Dark appearances keep
+/// the caller's `dark_alpha`; light ones paint #8A8A8A (3.22:1 on #F7F7F7),
+/// well apart from secondary text, which starts at 4.87:1 (Direction
+/// créative, 2026-12-03).
+pub(crate) fn disabled_text(dark_alpha: f32) -> Hsla {
+    if is_light() {
+        rgb(LIGHT_DISABLED_TEXT).into()
+    } else {
+        content(dark_alpha)
+    }
+}
+const LIGHT_DISABLED_TEXT: u32 = 0x8A8A8A;
 /// Contrast ratio (WCAG) of `fg`, blended over the opaque `bg`, against `bg`.
 #[cfg(test)]
 pub(crate) fn contrast_over(fg: Hsla, bg: Hsla) -> f32 {
@@ -1000,13 +1024,21 @@ fn chrome_button(
         .justify_center()
         .size(px(24.))
         .rounded_md()
-        .text_color(content(if enabled { 0.5 } else { 0.25 }))
+        .text_color(if enabled {
+            content(0.5)
+        } else {
+            disabled_text(0.25)
+        })
         .when(enabled, |d| {
             d.hover(|s| s.bg(content(hover_alpha)).text_color(content(1.)))
         })
         .child(
             icon(path, 14.)
-                .text_color(content(if enabled { 0.5 } else { 0.25 }))
+                .text_color(if enabled {
+                    content(0.5)
+                } else {
+                    disabled_text(0.25)
+                })
                 .when(enabled, |i| {
                     i.group_hover("chrome-button", |s| s.text_color(content(1.)))
                 }),
@@ -1492,9 +1524,38 @@ mod light_contrast_tests {
             // Fills and hairlines are not text: left as they were.
             assert_eq!(content(0.1).a, 0.1);
         }
-        configure(&Default::default(), false);
-        // Dark appearances are untouched.
-        assert_eq!(content(0.5).a, 0.5);
+        // Dark appearances are untouched: plain ink, or Solar glass's own
+        // lift where the platform blurs the desktop (macOS, Windows).
+        for opacity in [35, 100] {
+            configure(
+                &crate::settings::Preferences {
+                    sidebar_opacity: opacity,
+                    ..Default::default()
+                },
+                false,
+            );
+            let glass = TOKENS.with(|t| t.borrow().as_ref().is_some_and(|t| t.glass_ink));
+            for step in 6..=20 {
+                let alpha = step as f32 * 0.05;
+                let want = if glass { glass_ink_alpha(alpha) } else { alpha };
+                assert_eq!(content(alpha).a, want, "dark {alpha}, glass {glass}");
+            }
+            assert_eq!(focus_ring(), content(0.55));
+            assert_eq!(disabled_text(0.3), content(0.3));
+        }
+    }
+
+    #[test]
+    fn disabled_text_stands_apart_from_secondary_text_in_light() {
+        light("solar");
+        let mut window = shell_fill();
+        window.a = 1.;
+        let disabled = contrast_over(disabled_text(0.3), window);
+        assert!((3.0..3.5).contains(&disabled), "{disabled}");
+        let gray = disabled_text(0.3).to_rgb();
+        assert!(gray.r == gray.g && gray.g == gray.b, "neutral grey");
+        // The faintest secondary text is clearly darker.
+        assert!(contrast_over(content(0.3), window) - disabled > 1.5);
     }
 
     #[test]
@@ -1506,10 +1567,14 @@ mod light_contrast_tests {
             assert!(contrast_over(muted(), surface) >= 4.5);
         }
         let field = composer_fill();
-        assert!(
-            contrast_over(composer_border(true), field) >= 3.,
-            "focused field"
-        );
+        let focused = contrast_over(composer_border(true), field);
+        // A control outline: 3:1, and no heavier than it needs (DC: 8:1
+        // drew a near-black line).
+        assert!((3.0..4.0).contains(&focused), "focused field {focused}");
+        assert_eq!(composer_border(true), focus_ring(), "one focus grey");
+        for surface in surfaces() {
+            assert!(contrast_over(focus_ring(), surface) >= 3.);
+        }
         let ring = focus_ring().to_rgb();
         assert!(ring.r == ring.g && ring.g == ring.b, "neutral grey");
         configure(&Default::default(), false);
