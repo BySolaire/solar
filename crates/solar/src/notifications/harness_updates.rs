@@ -257,7 +257,7 @@ impl Render for HarnessUpdates {
                 line = line.child(
                     div()
                         .text_size(px(11.))
-                        .text_color(gpui::rgb(0x34d399))
+                        .text_color(crate::theme::legible(gpui::rgb(0x34d399)))
                         .child(format!("✓ Updated to {version}")),
                 );
             } else {
@@ -325,7 +325,7 @@ impl Render for HarnessUpdates {
                     div()
                         .mt(px(6.))
                         .text_size(px(11.))
-                        .text_color(gpui::rgb(0xfca5a5))
+                        .text_color(crate::theme::legible(gpui::rgb(0xfca5a5)))
                         .child(error.clone()),
                 );
             }

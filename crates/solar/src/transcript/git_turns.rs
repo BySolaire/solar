@@ -98,12 +98,12 @@ fn counts(additions: u64, deletions: u64) -> Div {
         .font_features(tabular())
         .child(
             div()
-                .text_color(rgb(DIFF_ADD))
+                .text_color(crate::theme::legible(rgb(DIFF_ADD)))
                 .child(format!("+{}", format_integer(additions as i64))),
         )
         .child(
             div()
-                .text_color(rgb(DIFF_DEL))
+                .text_color(crate::theme::legible(rgb(DIFF_DEL)))
                 .child(format!("-{}", format_integer(deletions as i64))),
         )
 }
@@ -251,7 +251,7 @@ impl TranscriptView {
                     .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
                     .child(if copied {
                         icon("check", 11.)
-                            .text_color(rgb(DIFF_ADD))
+                            .text_color(crate::theme::legible(rgb(DIFF_ADD)))
                             .into_any_element()
                     } else {
                         div().child(commit.hash.clone()).into_any_element()
@@ -310,7 +310,9 @@ impl TranscriptView {
                     .flex()
                     .items_center()
                     .gap(px(4.))
-                    .when(push_failed, |d| d.text_color(rgb(0xf87171)))
+                    .when(push_failed, |d| {
+                        d.text_color(crate::theme::legible(rgb(0xf87171)))
+                    })
                     .child(
                         icon(if push_failed { "close" } else { "cloud-upload" }, 12.).text_color(
                             if push_failed {

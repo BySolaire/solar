@@ -570,7 +570,7 @@ impl SettingsView {
                     .px_4()
                     .py_2()
                     .text_size(px(11.))
-                    .text_color(gpui::rgb(0xf87171))
+                    .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                     .child(error.clone())
                     .into_any_element(),
             );

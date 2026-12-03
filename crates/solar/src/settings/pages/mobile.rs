@@ -361,7 +361,7 @@ impl SettingsView {
                 div()
                     .mt_5()
                     .text_size(px(13.))
-                    .text_color(rgb(EMERALD))
+                    .text_color(crate::theme::legible(rgb(EMERALD)))
                     .child(notice.clone())
                     .into_any_element(),
             );
@@ -1070,7 +1070,7 @@ fn pairing_icon_action(
         .child(if copied {
             // The tick grows in as the copy lands, like the Inbox's Copy link.
             icon(path, 14.)
-                .text_color(rgb(EMERALD))
+                .text_color(crate::theme::legible(rgb(EMERALD)))
                 .with_animation(
                     "mobile-copied-tick",
                     Animation::new(Duration::from_millis(260))

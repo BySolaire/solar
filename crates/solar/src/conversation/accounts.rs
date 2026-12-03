@@ -503,7 +503,7 @@ impl Conversation {
             .items_center()
             .gap(px(8.))
             .whitespace_nowrap()
-            .child(icon("gauge", 14.).text_color(gpui::rgb(AMBER_400)))
+            .child(icon("gauge", 14.).text_color(crate::theme::legible(gpui::rgb(AMBER_400))))
             .child(
                 div()
                     .text_size(px(12.))

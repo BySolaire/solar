@@ -554,7 +554,7 @@ impl Shell {
                 .px_2()
                 .py_2()
                 .text_size(px(12.))
-                .text_color(rgb(MUTED))
+                .text_color(crate::theme::muted())
                 .child(if self.query.is_empty() {
                     "No sessions yet"
                 } else {

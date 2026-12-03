@@ -228,7 +228,7 @@ fn message(text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 fn error(text: impl Into<SharedString>) -> Div {
-    message(text).text_color(rgb(0xf87171))
+    message(text).text_color(crate::theme::legible(rgb(0xf87171)))
 }
 fn provider_mark(provider: &str) -> gpui::Svg {
     let (path, color) = match provider {
@@ -1093,13 +1093,14 @@ impl Inbox {
                                                     })
                                                     .unwrap_or(0);
                                                 d.when(failed > 0, |d| {
-                                                    d.child(
-                                                        icon("circle-x", 13.)
-                                                            .text_color(rgb(0xf87171)),
-                                                    )
+                                                    d.child(icon("circle-x", 13.).text_color(
+                                                        crate::theme::legible(rgb(0xf87171)),
+                                                    ))
                                                     .child(
                                                         div()
-                                                            .text_color(rgb(0xf87171))
+                                                            .text_color(crate::theme::legible(rgb(
+                                                                0xf87171,
+                                                            )))
                                                             .child(failed.to_string()),
                                                     )
                                                 })
@@ -1372,8 +1373,11 @@ impl Inbox {
                     )))
             })
             .when(comment.resolved, |d| {
-                d.child("·")
-                    .child(div().text_color(rgb(0x4ade80)).child("Resolved"))
+                d.child("·").child(
+                    div()
+                        .text_color(crate::theme::legible(rgb(0x4ade80)))
+                        .child("Resolved"),
+                )
             })
             .when(!comment.created_at.is_empty(), |d| {
                 d.child("·").child(
@@ -2572,7 +2576,7 @@ impl Inbox {
                             .when(connected && provider != "github", |d| {
                                 d.child(
                                     action("inbox-disconnect", "Disconnect")
-                                        .text_color(rgb(0xf87171))
+                                        .text_color(crate::theme::legible(rgb(0xf87171)))
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.connect(true, cx)),
                                         ),
@@ -2832,7 +2836,7 @@ impl Inbox {
                     div()
                         .mt(px(8.))
                         .text_size(px(11.))
-                        .text_color(rgb(0xf87171))
+                        .text_color(crate::theme::legible(rgb(0xf87171)))
                         .child(text),
                 )
             })

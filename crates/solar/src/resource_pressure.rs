@@ -269,7 +269,7 @@ impl ResourceMonitor {
                 .role(Role::Alert)
                 .mt_3()
                 .text_size(px(12.))
-                .text_color(rgb(RED))
+                .text_color(crate::theme::legible(rgb(RED)))
                 .child(text)
         };
         div()
@@ -332,9 +332,9 @@ impl ResourceMonitor {
                             .py(px(10.))
                             .child(
                                 div().mt(px(2.)).child(if active {
-                                    icon("circle-alert", 16.).text_color(rgb(AMBER))
+                                    icon("circle-alert", 16.).text_color(crate::theme::legible(rgb(AMBER)))
                                 } else {
-                                    icon("check", 16.).text_color(rgb(EMERALD))
+                                    icon("check", 16.).text_color(crate::theme::legible(rgb(EMERALD)))
                                 }),
                             )
                             .child(
@@ -519,7 +519,10 @@ impl ResourceMonitor {
                                         d.opacity(0.4)
                                     } else {
                                         d.cursor_pointer()
-                                            .hover(|s| s.bg(red(0.1)).text_color(rgb(RED)))
+                                            .hover(|s| {
+                                                s.bg(red(0.1))
+                                                    .text_color(crate::theme::legible(rgb(RED)))
+                                            })
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.stop_session(id, cx)
                                             }))
@@ -662,7 +665,9 @@ impl ResourceMonitor {
                             d.opacity(0.4)
                         } else {
                             d.cursor_pointer()
-                                .hover(|s| s.bg(red(0.1)).text_color(rgb(RED)))
+                                .hover(|s| {
+                                    s.bg(red(0.1)).text_color(crate::theme::legible(rgb(RED)))
+                                })
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if agent {
                                         this.stop_session(session, cx);
@@ -717,7 +722,7 @@ impl Render for ResourceMonitor {
                         }
                     })
                     .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
-                    .child(icon("circle-alert", 14.).text_color(rgb(AMBER)))
+                    .child(icon("circle-alert", 14.).text_color(crate::theme::legible(rgb(AMBER))))
                     .child("High usage")
                     .on_click(cx.listener(|this, _, window, cx| this.open(window, cx)))
                     .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {

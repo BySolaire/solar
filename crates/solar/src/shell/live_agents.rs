@@ -271,11 +271,11 @@ impl Shell {
             || (self.workspace.active == Some(id) && !self.mono_active(cx));
         let status: AnyElement = if agent.needs_approval {
             icon("alert-circle", 12.)
-                .text_color(rgb(AMBER))
+                .text_color(crate::theme::legible(rgb(AMBER)))
                 .into_any_element()
         } else if agent.done {
             icon("check", 12.)
-                .text_color(rgb(EMERALD))
+                .text_color(crate::theme::legible(rgb(EMERALD)))
                 .into_any_element()
         } else {
             let provider = agent.provider.clone();

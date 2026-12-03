@@ -888,7 +888,7 @@ impl SettingsView {
                     .role(Role::Status)
                     .mt_4()
                     .text_size(px(13.))
-                    .text_color(rgb(0x10b981))
+                    .text_color(crate::theme::legible(rgb(0x10b981)))
                     .child(self.connections.notice.clone())
                     .into_any_element(),
             );

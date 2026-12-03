@@ -434,7 +434,11 @@ impl TranscriptView {
                 ),
             )
             .when(failed, |d| {
-                d.child(icon("close", 14.).text_color(rgb(0xff6467)).flex_shrink_0())
+                d.child(
+                    icon("close", 14.)
+                        .text_color(crate::theme::legible(rgb(0xff6467)))
+                        .flex_shrink_0(),
+                )
             })
             .when(has_detail, |d| {
                 let toggle_key = error_key.clone();
@@ -539,7 +543,7 @@ impl TranscriptView {
                         .font_family(crate::fonts::mono())
                         .text_size(px(12.))
                         .line_height(px(20.))
-                        .text_color(rgb(0xf87171))
+                        .text_color(crate::theme::legible(rgb(0xf87171)))
                         .child(error_detail),
                 )
             })

@@ -64,6 +64,9 @@ struct Tokens {
     /// Solar on see-through glass: secondary ink is lifted so small labels
     /// keep their contrast over a bright desktop.
     glass_ink: bool,
+    /// In light appearances, the faintest secondary ink alpha that still
+    /// reads at 4.5:1 on a selected row (QA audit M12); 0 in dark ones.
+    light_ink_floor: f32,
     syntax: [u32; 11],
     diff: [u32; 4],
     diff_strong: bool,
@@ -144,6 +147,11 @@ pub(crate) fn configure_project(
         .filter(|c| !(solar_palette && SOLAR_RESERVED.contains(c)));
     let tokens = Tokens {
         light,
+        light_ink_floor: if light {
+            light_ink_floor(palette.content)
+        } else {
+            0.
+        },
         ink: rgb(palette.content).into(),
         accent: rgb(custom.unwrap_or(palette.accent)).into(),
         user_accent: custom.map(|c| rgb(c).into()),
@@ -266,11 +274,11 @@ pub(crate) fn accent_color() -> Hsla {
     })
 }
 pub(crate) fn content(alpha: f32) -> Hsla {
-    let (mut color, glass_ink, solar): (Hsla, bool, bool) = TOKENS.with(|t| {
+    let (mut color, glass_ink, solar, floor): (Hsla, bool, bool, f32) = TOKENS.with(|t| {
         t.borrow()
             .as_ref()
-            .map(|t| (t.ink, t.glass_ink, t.solar))
-            .unwrap_or_else(|| (rgb(TEXT).into(), false, false))
+            .map(|t| (t.ink, t.glass_ink, t.solar, t.light_ink_floor))
+            .unwrap_or_else(|| (rgb(TEXT).into(), false, false, 0.))
     });
     // Solar never uses blue-grey (client decision, 2026-11-24): its icy
     // #EAF2FF is for full-strength text only. Every faded ink (secondary
@@ -281,10 +289,101 @@ pub(crate) fn content(alpha: f32) -> Hsla {
     }
     color.a = if glass_ink {
         glass_ink_alpha(alpha)
+    } else if floor > 0. {
+        light_ink_alpha(alpha, floor)
     } else {
         alpha
     };
     color
+}
+
+/// The light surface secondary text must read on: a selected row, ink at
+/// 10% over the window's #F7F7F7. White and the window read better still.
+const LIGHT_TEXT_SURFACE: f32 = 0.88;
+/// WCAG AA for text, with a little margin for rounding.
+const TEXT_CONTRAST: f32 = 4.6;
+
+/// sRGB channel (0–1) to linear light.
+fn linear(c: f32) -> f32 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+/// Linear light back to an sRGB channel.
+fn gamma(l: f32) -> f32 {
+    if l <= 0.0031308 {
+        l * 12.92
+    } else {
+        1.055 * l.powf(1. / 2.4) - 0.055
+    }
+}
+fn luminance(c: gpui::Rgba) -> f32 {
+    0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+}
+
+/// The least alpha at which `ink` over `LIGHT_TEXT_SURFACE` reaches
+/// `TEXT_CONTRAST` (grey approximation of the ink).
+fn light_ink_floor(ink: u32) -> f32 {
+    let ink: gpui::Rgba = rgb(ink);
+    let ink = gamma(luminance(ink));
+    let surface = LIGHT_TEXT_SURFACE;
+    let target = gamma((linear(surface) + 0.05) / TEXT_CONTRAST - 0.05);
+    ((surface - target) / (surface - ink).max(0.01)).clamp(0., 1.)
+}
+
+/// Secondary ink (30–85% of the ink: section labels, hints, times, counts,
+/// Deny) is lifted in light appearances so the faintest reads at 4.5:1 and
+/// the levels keep their order (QA audit M12: 30% read at 2.1:1, 50% at
+/// 3.95:1). Fills and hairlines (under 30%) and full ink are left as they
+/// are.
+fn light_ink_alpha(alpha: f32, floor: f32) -> f32 {
+    const LOW: f32 = 0.3;
+    const HIGH: f32 = 0.85;
+    if !(LOW..HIGH).contains(&alpha) {
+        alpha
+    } else if floor >= HIGH {
+        alpha.max(floor)
+    } else {
+        floor + (alpha - LOW) * (HIGH - floor) / (HIGH - LOW)
+    }
+}
+
+/// A fixed colour (status, diff, error) used as text or an icon. In light
+/// appearances it darkens, keeping its hue, until it reads at 4.5:1 on a
+/// light row (QA audit M12); dark appearances keep it.
+pub(crate) fn legible(color: impl Into<Hsla>) -> Hsla {
+    let color: Hsla = color.into();
+    if !is_light() {
+        return color;
+    }
+    let surface = linear(LIGHT_TEXT_SURFACE);
+    let ratio = |c: Hsla| (surface + 0.05) / (luminance(c.to_rgb()) + 0.05);
+    if ratio(color) >= TEXT_CONTRAST {
+        return color;
+    }
+    let (mut low, mut high) = (0., color.l);
+    for _ in 0..24 {
+        let mid = (low + high) / 2.;
+        if ratio(Hsla { l: mid, ..color }) >= TEXT_CONTRAST {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    Hsla { l: low, ..color }
+}
+
+/// The muted grey for secondary labels: #969696 in dark appearances, the
+/// lifted secondary ink in light ones (QA audit M12: #969696 on white was
+/// 2.96:1).
+pub(crate) fn muted() -> Hsla {
+    if is_light() {
+        content(0.5)
+    } else {
+        rgb(MUTED).into()
+    }
 }
 
 /// Solar never lets the desktop show through more than a quarter: at the
@@ -610,6 +709,11 @@ pub(crate) fn composer_border(focused: bool) -> Hsla {
         } else {
             white(0.12)
         };
+    }
+    // Light: the focused field wears the keyboard's outline, over 3:1 (QA
+    // audit M12: 20% was 1.6:1).
+    if focused && is_light() {
+        return focus_ring();
     }
     content(if focused { 0.2 } else { 0.1 })
 }
@@ -1040,7 +1144,8 @@ mod composer_tests {
         assert_eq!(composer_fill(), gpui::hsla(0.5, 0.2, 0.97, 1.));
         assert_eq!(composer_blur(), 0.);
         assert_eq!(composer_border(false), content(0.1));
-        assert_eq!(composer_border(true), content(0.2));
+        // Focused, the light field wears the keyboard's outline (QA M12).
+        assert_eq!(composer_border(true), focus_ring());
     }
 
     #[test]
@@ -1336,5 +1441,103 @@ mod solar_blue_tests {
         // A palette preview of Solar shows the neutral accent.
         let (_, _, dark, light) = crate::settings::PALETTES[0];
         assert_eq!((dark.accent, light.accent), (0x9f9f9f, 0x595959));
+    }
+}
+
+/// QA audit M12: the light appearance reaches WCAG AA.
+#[cfg(test)]
+mod light_contrast_tests {
+    use super::*;
+
+    fn light(workspace_theme: &str) {
+        configure(
+            &crate::settings::Preferences {
+                theme: "light".into(),
+                workspace_theme: workspace_theme.into(),
+                ..Default::default()
+            },
+            true,
+        );
+    }
+    /// The surfaces text sits on: white cards and menus, the #F7F7F7
+    /// window, and a selected row (ink at 10% over the window).
+    fn surfaces() -> [Hsla; 3] {
+        let mut window = shell_fill();
+        window.a = 1.;
+        let row = content(0.1);
+        let selected = gpui::Rgba {
+            r: window.to_rgb().r * (1. - row.a) + row.to_rgb().r * row.a,
+            g: window.to_rgb().g * (1. - row.a) + row.to_rgb().g * row.a,
+            b: window.to_rgb().b * (1. - row.a) + row.to_rgb().b * row.a,
+            a: 1.,
+        };
+        [white(1.), window, selected.into()]
+    }
+
+    #[test]
+    fn secondary_text_reads_at_4_5_to_1_in_light_and_keeps_its_levels() {
+        for palette in ["solar", "default", "harbor"] {
+            light(palette);
+            let mut previous = 0.;
+            for step in 6..=20 {
+                let alpha = step as f32 * 0.05;
+                let ink = content(alpha);
+                assert!(ink.a >= previous, "{palette}: levels keep their order");
+                previous = ink.a;
+                for surface in surfaces() {
+                    let ratio = contrast_over(ink, surface);
+                    assert!(ratio >= 4.5, "{palette} {alpha}: {ratio} on {surface:?}");
+                }
+            }
+            // Fills and hairlines are not text: left as they were.
+            assert_eq!(content(0.1).a, 0.1);
+        }
+        configure(&Default::default(), false);
+        // Dark appearances are untouched.
+        assert_eq!(content(0.5).a, 0.5);
+    }
+
+    #[test]
+    fn deny_muted_and_the_focused_field_pass_in_light() {
+        light("solar");
+        for surface in surfaces() {
+            // Deny's label is ink at 50% (QA n8: 3.95:1 before).
+            assert!(contrast_over(content(0.5), surface) >= 4.5);
+            assert!(contrast_over(muted(), surface) >= 4.5);
+        }
+        let field = composer_fill();
+        assert!(
+            contrast_over(composer_border(true), field) >= 3.,
+            "focused field"
+        );
+        let ring = focus_ring().to_rgb();
+        assert!(ring.r == ring.g && ring.g == ring.b, "neutral grey");
+        configure(&Default::default(), false);
+        assert_eq!(muted(), rgb(MUTED).into());
+    }
+
+    #[test]
+    fn fixed_status_colours_are_darkened_for_light_only() {
+        let colours = [
+            0xf87171, 0xfbbf24, 0xffb900, 0x2dd4bf, 0x34d399, 0x6ee7b7, 0xfda4af, 0xff6467,
+            0xfca5a5, 0x4ade80, 0x10b981, 0xfcd34d, 0xf59e0b,
+        ];
+        light("solar");
+        for colour in colours {
+            let shown = legible(rgb(colour));
+            let original: Hsla = rgb(colour).into();
+            assert!(
+                (shown.h - original.h).abs() < 1e-3,
+                "{colour:06x} keeps its hue"
+            );
+            for surface in surfaces() {
+                let ratio = contrast_over(shown, surface);
+                assert!(ratio >= 4.5, "{colour:06x}: {ratio}");
+            }
+        }
+        configure(&Default::default(), false);
+        for colour in colours {
+            assert_eq!(legible(rgb(colour)), rgb(colour).into(), "dark keeps it");
+        }
     }
 }

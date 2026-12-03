@@ -1284,7 +1284,11 @@ impl Explorer {
                 .pb_1()
                 .text_size(px(12.))
                 .line_height(px(16.))
-                .text_color(rgb(if error { RED_400 } else { AMBER_400 }))
+                .text_color(crate::theme::legible(rgb(if error {
+                    RED_400
+                } else {
+                    AMBER_400
+                })))
                 .child(
                     div()
                         .flex()

@@ -833,12 +833,12 @@ impl Monos {
             .font_features(tabular())
             .child(
                 div()
-                    .text_color(rgb(DIFF_ADD))
+                    .text_color(crate::theme::legible(rgb(DIFF_ADD)))
                     .child(format!("+{}", format_integer(today_stats.additions as i64))),
             )
             .child(
                 div()
-                    .text_color(rgb(DIFF_DEL))
+                    .text_color(crate::theme::legible(rgb(DIFF_DEL)))
                     .child(format!("−{}", format_integer(today_stats.deletions as i64))),
             );
         let today_tiles = section("Today")

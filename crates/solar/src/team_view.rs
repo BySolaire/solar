@@ -211,7 +211,7 @@ fn state_mark(state: TeamState) -> AnyElement {
         }
         TeamState::NeedsYou => avatar::waiting_marker().into_any_element(),
         TeamState::Failed => icon("alert-circle", 13.)
-            .text_color(rgb(FAILED))
+            .text_color(crate::theme::legible(rgb(FAILED)))
             .into_any_element(),
         TeamState::Review => icon("file-diff", 13.)
             .text_color(content(0.55))

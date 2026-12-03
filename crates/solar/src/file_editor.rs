@@ -1236,7 +1236,7 @@ impl gpui::Render for FileEditor {
                             .px_3()
                             .py_2()
                             .text_size(px(12.))
-                            .text_color(rgb(0xfbbf24))
+                            .text_color(crate::theme::legible(rgb(0xfbbf24)))
                             .child(error),
                     )
                 },
