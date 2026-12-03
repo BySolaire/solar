@@ -945,9 +945,12 @@ impl ModelList {
     }
 }
 impl Render for ModelList {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // While its search has focus, the arrow keys' row is reported as
+        // focused, so VoiceOver reads it (QA audit M3).
+        let speaking = self.search.focus_handle(cx).is_focused(window);
         if self.quick {
-            return self.render_quick(cx);
+            return self.render_quick(speaking, cx);
         }
         let entries = self.entries(cx);
         let kind = match self.tab {
@@ -971,6 +974,7 @@ impl Render for ModelList {
             .enumerate()
             .map(|(ix, entry)| {
                 let highlighted = self.highlighted == ix && entry.enabled;
+                let spoken = speaking && highlighted;
                 let current = entry.kind == self.provider && entry.id == self.current;
                 let starred = self.favorite(entry.kind, entry.id.as_deref(), cx);
                 let (star_kind, star_id) = (entry.kind, entry.id.clone());
@@ -1001,6 +1005,7 @@ impl Render for ModelList {
                             .role(Role::ListBoxOption)
                             .aria_label(entry.name.clone())
                             .aria_selected(current)
+                            .when(spoken, |d| d.aria_active_descendant())
                             .when(!entry.enabled, |d| {
                                 d.aria_description(if self.missing.contains(&entry.kind) {
                                     if self.remote_project.is_some() { "This provider is not installed on the connected machine. Install it there, then retry model discovery" } else { "This provider is not installed. Install it, then retry model discovery" }
@@ -1201,7 +1206,7 @@ impl Render for ModelList {
     }
 }
 impl ModelList {
-    fn render_quick(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_quick(&mut self, speaking: bool, cx: &mut Context<Self>) -> AnyElement {
         let entries = self.entries(cx);
         let kind = match self.tab {
             ModelTab::Harness(kind) => Some(kind),
@@ -1226,6 +1231,7 @@ impl ModelList {
             .enumerate()
             .map(|(ix, entry)| {
                 let highlighted = self.highlighted == ix;
+                let spoken = speaking && highlighted;
                 let current = entry.kind == self.provider && entry.id == self.current;
                 let starred = self.favorite(entry.kind, entry.id.as_deref(), cx);
                 let (star_kind, star_id) = (entry.kind, entry.id.clone());
@@ -1251,6 +1257,7 @@ impl ModelList {
                             .role(Role::ListBoxOption)
                             .aria_label(entry.name.clone())
                             .aria_selected(current)
+                            .when(spoken, |d| d.aria_active_descendant())
                             .flex_1()
                             .min_w_0()
                             .h_full()
@@ -1592,6 +1599,7 @@ impl Render for ProjectPicker {
                     .role(Role::ListBoxOption)
                     .aria_label(format!("{}, Mono", mono.name))
                     .aria_selected(current)
+                    .when(focused && active, |d| d.aria_active_descendant())
                     .cursor_pointer()
                     .flex_shrink_0()
                     .h(px(36.))
@@ -1663,6 +1671,7 @@ impl Render for ProjectPicker {
                 .aria_label(self.label(&path))
                 .aria_description(path.clone())
                 .aria_selected(current)
+                .when(focused && active, |d| d.aria_active_descendant())
                 .cursor_pointer()
                 .flex_shrink_0()
                 .h(px(36.))

@@ -279,8 +279,10 @@ impl GitPicker {
     }
 }
 impl gpui::Render for GitPicker {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let choices = self.choices(cx);
+        // The arrow keys' row is read while the search has focus (QA M3).
+        let speaking = self.search.focus_handle(cx).is_focused(window);
         let empty = choices.is_empty();
         let rows: Vec<AnyElement> = choices
             .into_iter()
@@ -347,6 +349,9 @@ impl gpui::Render for GitPicker {
                     .role(Role::ListBoxOption)
                     .aria_label(label.clone())
                     .aria_selected(selected)
+                    .when(speaking && ix == self.active, |d| {
+                        d.aria_active_descendant()
+                    })
                     .flex_shrink_0()
                     .min_h(px(32.))
                     .px(px(8.))

@@ -280,13 +280,28 @@ impl QuestionCard {
     }
 
     /// Question `ix` as a page; the outgoing page keeps painting without listeners.
-    fn page(&self, ix: usize, live: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// The option VoiceOver hears (QA audit M3): the highlighted one, while
+    /// the card itself has focus (not its typed-answer field).
+    fn spoken_option(&self, window: &Window) -> Option<usize> {
+        self.focus
+            .is_focused(window)
+            .then_some(self.highlighted)
+            .flatten()
+    }
+    fn page(
+        &self,
+        ix: usize,
+        live: bool,
+        spoken: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let item = &self.request.items[ix];
         let multiple = item.multiple;
         let options = item.options.iter().enumerate().map(|(oi, option)| {
             let label = option.label.clone();
             let selected = self.selected[ix].contains(&label);
             let highlighted = live && self.highlighted == Some(oi);
+            let spoken = live && spoken == Some(oi);
             div()
                 .when(oi > 0, |d| {
                     d.child(div().mx(px(12.)).h(px(1.)).bg(content(0.06)))
@@ -303,6 +318,9 @@ impl QuestionCard {
                         .aria_label(label.clone())
                         // Read "checked", not "selected" (QA audit M5).
                         .aria_toggled(option_toggled(selected))
+                        // Focus stays on the card; VoiceOver hears the option
+                        // the arrow keys reach (QA audit M3).
+                        .when(spoken, |d| d.aria_active_descendant())
                         .group("question-option")
                         .flex()
                         .items_start()
@@ -626,7 +644,10 @@ impl Render for QuestionCard {
         } else {
             -SLIDE_DISTANCE
         };
-        let page = div().relative().child(self.page(self.step, true, cx));
+        let spoken = self.spoken_option(window);
+        let page = div()
+            .relative()
+            .child(self.page(self.step, true, spoken, cx));
         // The first page arrives with the card's own fade.
         let page = if self.turns == 0 {
             page.into_any_element()
@@ -644,7 +665,7 @@ impl Render for QuestionCard {
                 .top_0()
                 .left_0()
                 .right_0()
-                .child(self.page(from, false, cx))
+                .child(self.page(from, false, None, cx))
                 .with_animation(
                     ("question-page-out", self.turns),
                     Animation::new(SLIDE.mul_f32(0.7)).with_easing(ease_out),
@@ -969,6 +990,22 @@ mod tests {
             .update(visual, |card, _, _| assert_eq!(card.highlighted, Some(0)))
             .unwrap();
         assert_eq!(visual.debug_bounds("question-option-0-0").unwrap(), before);
+        // QA audit M3: VoiceOver hears that option while the card has focus,
+        // and none once the typed-answer field has it.
+        window
+            .update(visual, |card, w, _| {
+                assert_eq!(card.spoken_option(w), Some(0))
+            })
+            .unwrap();
+        window
+            .update(visual, |card, w, cx| {
+                w.focus(&card.fields[0].focus_handle(cx), cx);
+            })
+            .unwrap();
+        visual.run_until_parked();
+        window
+            .update(visual, |card, w, _| assert_eq!(card.spoken_option(w), None))
+            .unwrap();
         // As tall as before the outline: 9 pt of padding then, 8 + 1 now.
         assert_eq!(before.size.height, gpui::px(41.));
     }
