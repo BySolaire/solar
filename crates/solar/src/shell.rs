@@ -139,6 +139,7 @@ actions!(
         OpenCommandPalette,
         OpenInbox,
         OpenTeam,
+        AnswerRequest,
         OpenNotes,
         CheckForUpdates,
         MinimizeWindow,
@@ -216,6 +217,9 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(&format!("{modifier}-shift-p"), OpenCommandPalette, context),
         // The Team screen (cadrage: ⇧⌘M, free in the default map).
         KeyBinding::new(&format!("{modifier}-shift-m"), OpenTeam, context),
+        // A permission request that arrived while the user typed (QA N1):
+        // ⇧⌘E, free in the default map (⇧⌘A archives).
+        KeyBinding::new(&format!("{modifier}-shift-e"), AnswerRequest, context),
         KeyBinding::new(&format!("{modifier}-,"), OpenSettings, context),
         KeyBinding::new(&format!("{modifier}-w"), CloseTab, context),
         KeyBinding::new(&format!("{modifier}-shift-w"), CloseAllTabs, context),

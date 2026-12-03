@@ -149,6 +149,10 @@ pub(crate) struct Conversation {
     _draft_observation: Subscription,
     _input_focus: Option<[Subscription; 2]>,
     draft_has_value: bool,
+    /// When the composer's text last changed: a permission request that
+    /// arrives while the user types does not take the keyboard (QA N1).
+    pub(super) typed_at: Option<std::time::Instant>,
+    _typing: Subscription,
     folder_selected: bool,
     follow_ups: follow_up::FollowUps,
     background: background_tasks::BackgroundTasks,
@@ -529,6 +533,9 @@ impl Conversation {
         });
         input.update(cx, |input, _| input.set_alternate_submit(true));
         let submission = cx.subscribe(&input, |this, _, _: &input::Submitted, cx| this.send(cx));
+        let typing = cx.subscribe(&input, |this, _, _: &input::Changed, _| {
+            this.typed_at = Some(std::time::Instant::now());
+        });
         let alternate_submission = cx
             .subscribe(&input, |this, _, _: &input::AlternateSubmitted, cx| {
                 this.send_follow_up(true, cx)
@@ -613,6 +620,8 @@ impl Conversation {
             _draft_observation: draft_observation,
             _input_focus: None,
             draft_has_value: false,
+            typed_at: None,
+            _typing: typing,
             folder_selected: false,
             follow_ups: Default::default(),
             background: Default::default(),
