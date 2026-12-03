@@ -1222,18 +1222,22 @@ impl Shell {
                                     })
                                     .when(stats.additions > 0, |d| {
                                         d.child(
-                                            div().text_color(rgb(DIFF_ADD)).child(format!(
-                                                "+{}",
-                                                format_integer(stats.additions)
-                                            )),
+                                            div()
+                                                .text_color(crate::theme::legible(rgb(DIFF_ADD)))
+                                                .child(format!(
+                                                    "+{}",
+                                                    format_integer(stats.additions)
+                                                )),
                                         )
                                     })
                                     .when(stats.deletions > 0, |d| {
                                         d.child(
-                                            div().text_color(rgb(DIFF_DEL)).child(format!(
-                                                "-{}",
-                                                format_integer(stats.deletions)
-                                            )),
+                                            div()
+                                                .text_color(crate::theme::legible(rgb(DIFF_DEL)))
+                                                .child(format!(
+                                                    "-{}",
+                                                    format_integer(stats.deletions)
+                                                )),
                                         )
                                     }),
                             )

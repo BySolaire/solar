@@ -594,7 +594,7 @@ impl SettingsView {
                 if tree.dirty != Some(false) {
                     consequences = consequences.child(
                         div()
-                            .text_color(gpui::rgb(0xfbbf24))
+                            .text_color(crate::theme::legible(gpui::rgb(0xfbbf24)))
                             .child("All uncommitted and untracked changes here are discarded."),
                     );
                 }
@@ -646,7 +646,7 @@ impl SettingsView {
                     .id("management-error")
                     .role(Role::Alert)
                     .text_size(px(11.))
-                    .text_color(gpui::rgb(0xf87171))
+                    .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                     .child(error)
                     .into_any_element(),
             );

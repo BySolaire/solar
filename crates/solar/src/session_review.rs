@@ -207,12 +207,12 @@ fn counts(additions: i64, deletions: i64, gap: f32) -> gpui::Div {
         .font_features(tabular())
         .child(
             div()
-                .text_color(rgb(DIFF_ADD))
+                .text_color(crate::theme::legible(rgb(DIFF_ADD)))
                 .child(format!("+{}", format_integer(additions))),
         )
         .child(
             div()
-                .text_color(rgb(DIFF_DEL))
+                .text_color(crate::theme::legible(rgb(DIFF_DEL)))
                 .child(format!("-{}", format_integer(deletions))),
         )
 }

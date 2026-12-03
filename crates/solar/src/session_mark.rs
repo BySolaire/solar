@@ -145,13 +145,13 @@ impl Render for SessionMark {
                 .id("session-done")
                 .role(Role::Image)
                 .aria_label("Done")
-                .child(icon("check-circle-2", 14.).text_color(rgb(0x2dd4bf)))
+                .child(icon("check-circle-2", 14.).text_color(crate::theme::legible(rgb(0x2dd4bf))))
                 .into_any_element(),
             State::Attention => div()
                 .id("session-attention")
                 .role(Role::Image)
                 .aria_label("Needs approval")
-                .child(icon("alert-circle", 14.).text_color(rgb(0xfbbf24)))
+                .child(icon("alert-circle", 14.).text_color(crate::theme::legible(rgb(0xfbbf24))))
                 .into_any_element(),
         };
         div()

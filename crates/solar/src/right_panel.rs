@@ -213,12 +213,12 @@ pub(crate) fn diff_stat(
         .font_features(tabular())
         .child(
             div()
-                .text_color(gpui::rgb(DIFF_ADD))
+                .text_color(crate::theme::legible(gpui::rgb(DIFF_ADD)))
                 .child(format!("+{added}")),
         )
         .child(
             div()
-                .text_color(gpui::rgb(DIFF_DEL))
+                .text_color(crate::theme::legible(gpui::rgb(DIFF_DEL)))
                 .child(format!("-{deleted}")),
         )
 }

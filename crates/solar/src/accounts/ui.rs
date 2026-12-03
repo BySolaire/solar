@@ -119,7 +119,7 @@ impl Accounts {
                         .mt_2()
                         .text_size(px(10.))
                         .line_height(px(16.))
-                        .text_color(gpui::rgb(0xf87171))
+                        .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                         .child(error.clone())
                 }))
                 .into_any_element();
@@ -470,7 +470,7 @@ impl Accounts {
                     .px_4()
                     .py_2()
                     .text_size(px(11.))
-                    .text_color(gpui::rgb(0xf87171))
+                    .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                     .child(error.clone())
                     .into_any_element(),
             );
@@ -919,7 +919,7 @@ fn meter(w: &usage::Window, now: i64, show_remaining: bool) -> Div {
                         .map(|d| {
                             if full {
                                 d.font_weight(FontWeight::MEDIUM)
-                                    .text_color(gpui::rgb(0xf87171))
+                                    .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                             } else {
                                 d.text_color(content(0.6))
                             }
@@ -1093,7 +1093,7 @@ impl Render for Accounts {
                             .role(Role::Alert)
                             .mt_2()
                             .text_size(px(10.))
-                            .text_color(gpui::rgb(0xf87171))
+                            .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                             .child(error)
                     })),
             )

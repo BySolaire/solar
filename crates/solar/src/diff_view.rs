@@ -1237,7 +1237,8 @@ impl DiffView {
                 let file_ix = row.file;
                 let file_id = file.id.clone();
                 let slot = self.action_slots.entry(ix).or_default().clone();
-                let gutter_ink = ink.unwrap_or(content(0.4));
+                // Numbers and the + / − read in light appearances too (QA M12).
+                let gutter_ink = ink.map(legible).unwrap_or(content(0.4));
                 let numbers = |n: Option<u32>, hide: bool| {
                     div()
                         .w(px(number_width))
@@ -1542,14 +1543,14 @@ pub(crate) fn diff_counts(additions: u32, deletions: u32) -> AnyElement {
         .when(additions > 0, |d| {
             d.child(
                 div()
-                    .text_color(rgb(DIFF_ADD))
+                    .text_color(crate::theme::legible(rgb(DIFF_ADD)))
                     .child(format!("+{}", format_integer(additions as i64))),
             )
         })
         .when(deletions > 0, |d| {
             d.child(
                 div()
-                    .text_color(rgb(DIFF_DEL))
+                    .text_color(crate::theme::legible(rgb(DIFF_DEL)))
                     .child(format!("−{}", format_integer(deletions as i64))),
             )
         })

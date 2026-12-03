@@ -413,7 +413,7 @@ impl Conversation {
                     d.child(
                         div()
                             .text_size(px(11.))
-                            .text_color(tint(AMBER_400, 0.9))
+                            .text_color(crate::theme::legible(tint(AMBER_400, 0.9)))
                             .child(error),
                     )
                 })
@@ -530,7 +530,10 @@ impl Conversation {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(icon("share", 16.).text_color(tint(FUCHSIA_300, 0.8)))
+                    .child(
+                        icon("share", 16.)
+                            .text_color(crate::theme::legible(tint(FUCHSIA_300, 0.8))),
+                    )
                     .child(
                         self.orchestration_plan
                             .as_ref()
@@ -595,7 +598,11 @@ impl Conversation {
         }
         if let Some(error) = &self.orchestration_error {
             card = card
-                .child(div().text_color(tint(AMBER_400, 0.9)).child(error.clone()))
+                .child(
+                    div()
+                        .text_color(crate::theme::legible(tint(AMBER_400, 0.9)))
+                        .child(error.clone()),
+                )
                 .child(
                     tool_pill("dismiss-plan-error", "Dismiss")
                         .child("Dismiss")

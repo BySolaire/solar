@@ -3050,7 +3050,7 @@ impl Conversation {
                                                     if self.settings.access
                                                         == AccessMode::FullAccess
                                                     {
-                                                        tint(AMBER_400, 0.9)
+                                                        legible(tint(AMBER_400, 0.9))
                                                     } else {
                                                         content(1.)
                                                     },
@@ -4899,5 +4899,5 @@ mod menu_tests {
 pub(crate) fn fast_bolt() -> gpui::Div {
     div()
         .flex_shrink_0()
-        .child(icon("zap", 12.).text_color(gpui::rgb(0xfbbf24)))
+        .child(icon("zap", 12.).text_color(legible(gpui::rgb(0xfbbf24))))
 }

@@ -1300,7 +1300,7 @@ impl QuickComposer {
                                 div()
                                     .max_w(px(288.))
                                     .truncate()
-                                    .text_color(gpui::rgb(0xf87171))
+                                    .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                                     .child(error),
                             )
                         } else {

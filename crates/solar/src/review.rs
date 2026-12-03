@@ -1816,7 +1816,11 @@ impl Render for ReviewPane {
                         .p_6()
                         .flex_col()
                         .text_center()
-                        .child(icon("circle-alert", 20.).mb_3().text_color(rgb(RED_400)))
+                        .child(
+                            icon("circle-alert", 20.)
+                                .mb_3()
+                                .text_color(crate::theme::legible(rgb(RED_400))),
+                        )
                         .child(div().text_size(px(13.)).text_color(content(1.)).child(
                             match source.tab {
                                 ReviewTab::File { .. } => "Couldn’t open file",

@@ -1223,7 +1223,8 @@ impl Menu {
         spoken: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let red: Hsla = rgb(RED_300).into();
+        // Danger rows stay red, darkened in light appearances (QA M12).
+        let red: Hsla = legible(rgb(RED_300));
         let rich = matches!(style, MenuStyle::Composer | MenuStyle::Access);
         // The plus menu dims a disabled row whole; the others grey its ink.
         let dim = action.disabled && (rich || style == MenuStyle::Git);

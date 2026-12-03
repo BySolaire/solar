@@ -77,7 +77,7 @@ pub(crate) fn secondary_button(
             })
         } else if danger {
             d.cursor_pointer()
-                .text_color(rgb(RED))
+                .text_color(crate::theme::legible(rgb(RED)))
                 .hover(|s| s.border_color(red(0.4)).bg(red(0.1)))
         } else {
             d.cursor_pointer()

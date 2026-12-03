@@ -1143,7 +1143,7 @@ impl gpui::Render for Notes {
                         .items_center()
                         .gap_2()
                         .text_size(px(12.))
-                        .text_color(gpui::rgb(0xf87171))
+                        .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                         .child(div().flex_1().child(error))
                         .child(
                             div()
