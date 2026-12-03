@@ -3953,8 +3953,11 @@ impl Render for Conversation {
 
 // The composer's `h-6.5` toolbar pills share `bg-selection` and its hover.
 fn tool_pill(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
+    // A Tab stop like the rest of the path (QA audit M4): Enter or Space
+    // opens its menu. Its outline takes a point of the side padding, so the
+    // toolbar keeps its layout.
+    keyboard_control(div().id(id))
+        .debug_selector(move || id.into())
         .role(Role::Button)
         .aria_label(label)
         .group(id)
@@ -3962,7 +3965,7 @@ fn tool_pill(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div>
         .relative()
         .flex_shrink_0()
         .h(px(26.))
-        .px(px(6.))
+        .px(px(5.))
         .rounded_md()
         .flex()
         .items_center()
@@ -4017,9 +4020,10 @@ fn send_button(
     let light = crate::theme::is_light();
     let solid: fn(f32) -> gpui::Hsla = if light { black } else { white };
     let ink: fn(f32) -> gpui::Hsla = if light { white } else { black };
-    div()
-        .id(id)
-        .debug_selector(|| id.into())
+    // A Tab stop (QA audit M4); its centred glyph absorbs the outline.
+    keyboard_control(div().id(id))
+        .tab_stop(enabled)
+        .debug_selector(move || id.into())
         .role(Role::Button)
         .aria_label(label)
         .cursor_pointer()

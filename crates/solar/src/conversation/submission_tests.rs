@@ -313,3 +313,66 @@ fn stopping_before_the_worker_runs_keeps_the_optimistic_message(cx: &mut TestApp
             .unwrap();
     }
 }
+
+/// QA audit M4: from the field, Tab reaches the + menu, the model, Access
+/// and then Send, in the toolbar's order; Enter acts on each.
+#[gpui::test]
+fn tab_reaches_the_composer_toolbar_and_send(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        crate::popover::bind(cx);
+        cx.set_reduce_motion(true);
+    });
+    let mut reached = Vec::new();
+    for stops in 1..=8 {
+        let window = conversation(cx);
+        let visual = &mut gpui::VisualTestContext::from_window(window.into(), cx);
+        window
+            .update(visual, |view, w, cx| {
+                view.input
+                    .update(cx, |input, cx| input.set_text("Ship it".into(), cx));
+                w.focus(&view.input.focus_handle(cx), cx);
+            })
+            .unwrap();
+        visual.run_until_parked();
+        for _ in 0..stops {
+            window.update(visual, |_, w, cx| w.focus_next(cx)).unwrap();
+        }
+        visual.run_until_parked();
+        let enter = gpui::Keystroke::parse("enter").unwrap();
+        visual.simulate_event(gpui::KeyDownEvent {
+            keystroke: enter.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        visual.simulate_event(gpui::KeyUpEvent { keystroke: enter });
+        visual.run_until_parked();
+        let what = window
+            .update(visual, |view, _, _| {
+                if view.summary.has_messages {
+                    "send"
+                } else {
+                    match view.menu.as_ref().map(|menu| menu.kind) {
+                        Some(ComposerMenu::Add) => "add",
+                        Some(ComposerMenu::Model) => "model",
+                        Some(ComposerMenu::Access) => "access",
+                        Some(_) => "other",
+                        None => "none",
+                    }
+                }
+            })
+            .unwrap();
+        reached.push(what);
+        if what == "send" {
+            break;
+        }
+    }
+    let at = |name: &str| {
+        reached
+            .iter()
+            .position(|what| *what == name)
+            .unwrap_or_else(|| panic!("{name} not reached: {reached:?}"))
+    };
+    assert_eq!(at("add"), 0, "{reached:?}");
+    assert!(at("model") < at("access"), "{reached:?}");
+    assert!(at("access") < at("send"), "{reached:?}");
+}
