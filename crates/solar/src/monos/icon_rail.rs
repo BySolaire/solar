@@ -219,11 +219,22 @@ impl Monos {
         let Some(name) = self.roster.get(id).map(|mono| mono.label()) else {
             return;
         };
+        if previous == "needs-you" {
+            crate::a11y::stop_waiting(&name, cx);
+        }
         let text = match status {
             // Several Monos waiting together are heard once.
             "needs-you" => return crate::a11y::announce_waiting(name, true, cx),
             "working" if previous == "idle" => format!("{name} is working"),
-            "idle" if previous == "working" => format!("{name} finished"),
+            "idle" if previous == "working" => {
+                let files = chat
+                    .read(cx)
+                    .review
+                    .read(cx)
+                    .totals()
+                    .map_or(0, |(files, _, _)| files);
+                crate::a11y::finished_text(&name, files)
+            }
             _ => return,
         };
         crate::a11y::announce(&text);
