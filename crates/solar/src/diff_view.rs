@@ -701,13 +701,12 @@ impl DiffView {
         cx: &mut Context<Self>,
     ) {
         let stroke = &event.keystroke;
-        if stroke.modifiers.modified() && !(stroke.key == "tab" && stroke.modifiers.shift) {
+        if stroke.modifiers.modified() {
             return;
         }
         let on_diff = self.focus.is_focused(window);
         let on_comment = self.comment_focus.is_focused(window);
         let on_stage = self.stage_focus.is_focused(window);
-        let shift = stroke.modifiers.shift;
         match stroke.key.as_str() {
             "down" | "up" if on_diff => {
                 self.step_line(if stroke.key == "down" { 1 } else { -1 }, cx)
@@ -716,18 +715,31 @@ impl DiffView {
                 self.cursor = None;
                 cx.notify();
             }
-            "tab" if on_diff && !shift && self.cursor.is_some() => {
-                window.focus(&self.comment_focus, cx)
-            }
-            "tab" if on_comment && !shift && self.cursor_stage().is_some() => {
-                window.focus(&self.stage_focus, cx)
-            }
-            "tab" if on_comment && shift => window.focus(&self.focus, cx),
-            "tab" if on_stage && shift => window.focus(&self.comment_focus, cx),
             "escape" if on_comment || on_stage => window.focus(&self.focus, cx),
             _ => return,
         }
         cx.stop_propagation();
+    }
+    /// Tab within the keyboard's line: the diff, then its Comment, then its
+    /// Stage hunk (Shift-Tab back). Whether it moved focus; if not, the
+    /// window's own Tab order goes on.
+    fn tab_within(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let on_diff = self.focus.is_focused(window);
+        let on_comment = self.comment_focus.is_focused(window);
+        let on_stage = self.stage_focus.is_focused(window);
+        let target = if !back && on_diff && self.cursor.is_some() {
+            self.comment_focus.clone()
+        } else if !back && on_comment && self.cursor_stage().is_some() {
+            self.stage_focus.clone()
+        } else if back && on_comment {
+            self.focus.clone()
+        } else if back && on_stage {
+            self.comment_focus.clone()
+        } else {
+            return false;
+        };
+        window.focus(&target, cx);
+        true
     }
     /// The hunk the keyboard's line can stage, if any.
     fn cursor_stage(&self) -> Option<usize> {
@@ -1737,6 +1749,26 @@ impl Render for DiffView {
             .flex_col()
             .overflow_hidden()
             .on_key_down(cx.listener(Self::line_key))
+            // The window binds Tab to its focus order, which runs before key
+            // listeners: take it first while it moves within the line.
+            .capture_action(
+                cx.listener(|this, _: &crate::shell::FocusNext, window, cx| {
+                    if this.tab_within(false, window, cx) {
+                        cx.stop_propagation();
+                    } else {
+                        cx.propagate();
+                    }
+                }),
+            )
+            .capture_action(
+                cx.listener(|this, _: &crate::shell::FocusPrevious, window, cx| {
+                    if this.tab_within(true, window, cx) {
+                        cx.stop_propagation();
+                    } else {
+                        cx.propagate();
+                    }
+                }),
+            )
             .on_action(cx.listener(|this, _: &PreviousHunk, _, cx| this.navigate(-1, cx)))
             .on_action(cx.listener(|this, _: &NextHunk, _, cx| this.navigate(1, cx)))
             .on_mouse_down(
@@ -2100,6 +2132,11 @@ mod tests {
         cx.update(|cx| {
             input::bind(cx);
             cx.set_reduce_motion(true);
+            // As in the app, the window binds Tab to its focus order.
+            cx.bind_keys([
+                gpui::KeyBinding::new("tab", crate::shell::FocusNext, None),
+                gpui::KeyBinding::new("shift-tab", crate::shell::FocusPrevious, None),
+            ]);
         });
         let window = cx.update(|cx| {
             cx.open_window(Default::default(), |_, cx| cx.new(DiffView::new))
