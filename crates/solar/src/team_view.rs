@@ -12,9 +12,9 @@ use crate::{
 };
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, Role,
-    SharedString, Subscription, Task, Window, div, prelude::*, px, rgb,
+    SharedString, Subscription, Task, Window, canvas, div, prelude::*, px, rgb,
 };
-use std::collections::HashMap;
+use std::{cell::Cell, collections::HashMap, rc::Rc};
 
 /// The list's rows (cadrage: at most 44 pt, so ten Monos and the summary fit
 /// in 1512 × 982 pt).
@@ -25,6 +25,28 @@ const AVATAR: f32 = 28.;
 const SUMMARY_SHOWN: usize = 5;
 /// The failure red, with its icon: never colour alone.
 const FAILED: u32 = 0xf87171;
+/// Under this list width the rows take the minimum window's columns
+/// (maquette `.narrow`: tighter name and state, no file count).
+const NARROW: f32 = 720.;
+
+/// The full subject of a row, shown when its text is cut (cadrage: « Le
+/// texte complet apparaît dans l'info-bulle »).
+struct SubjectTip(SharedString);
+impl Render for SubjectTip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .max_w(px(420.))
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(6.))
+            .bg(pane_fill())
+            .border_1()
+            .border_color(content(0.15))
+            .text_size(px(12.))
+            .text_color(content(1.))
+            .child(self.0.clone())
+    }
+}
 
 pub(crate) enum Event {
     /// "New mono" from the empty state.
@@ -42,6 +64,9 @@ pub(crate) struct TeamView {
     /// content follows the Monos then.
     layout: Vec<(String, TeamState)>,
     list_hovered: bool,
+    /// The list's width at the last paint: under `NARROW`, rows take the
+    /// minimum window's columns so the subject keeps its place (DC D8).
+    width: Rc<Cell<f32>>,
     /// Summary lists unfolded past their first five facts.
     unfolded: Vec<FactKind>,
     _monos: Subscription,
@@ -68,6 +93,7 @@ impl TeamView {
             rows: HashMap::new(),
             layout: Vec::new(),
             list_hovered: false,
+            width: Rc::new(Cell::new(f32::MAX)),
             unfolded: Vec::new(),
             _monos: observe,
             _clock: clock,
@@ -183,6 +209,9 @@ pub(crate) fn spoken_row(name: &str, entry: &TeamEntry, time: &str) -> String {
     if entry.files > 0 {
         parts.push(files_label(entry.files));
     }
+    if entry.others > 0 {
+        parts.push(format!("{} more working", entry.others));
+    }
     if !time.is_empty() {
         parts.push(time.to_string());
     }
@@ -236,6 +265,7 @@ impl Render for TeamView {
                 )
             });
         let away = self.monos.read(cx).team.away.clone();
+        let narrow = self.width.get() < NARROW;
         let header = div()
             .flex()
             .items_baseline()
@@ -314,22 +344,36 @@ impl Render for TeamView {
                 );
             }
             for entry in group {
-                list = list.child(self.row(entry, single, now, cx));
+                list = list.child(self.row(entry, single, narrow, now, cx));
             }
         }
         let body = if count == 0 {
+            // Centred in the area, under the Team icon (maquette, DC D8).
             div()
                 .flex_1()
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(empty_state(
-                    "team-empty",
-                    "No Monos yet.",
-                    "Monos work on your projects in parallel. Each one shows up here.",
-                    empty_button("team-new-mono", "New mono")
-                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Event::NewMono))),
-                ))
+                .pb(px(48.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(icon("team", 24.).text_color(content(0.55)))
+                        .child(
+                            empty_state(
+                                "team-empty",
+                                "No Monos yet.",
+                                "Monos work on your projects in parallel.\nEach one shows up here.",
+                                empty_button("team-new-mono", "New mono")
+                                    .on_click(cx.listener(|_, _, _, cx| cx.emit(Event::NewMono))),
+                            )
+                            .items_center()
+                            .text_center(),
+                        ),
+                )
                 .into_any_element()
         } else {
             div().children(banner).child(list).into_any_element()
@@ -347,14 +391,36 @@ impl Render for TeamView {
             .justify_center()
             .child(
                 div()
+                    .relative()
                     .w_full()
                     .max_w(px(880.))
+                    .when(count == 0, |d| d.min_h_full())
                     .px(px(28.))
                     .py(px(22.))
                     .flex()
                     .flex_col()
                     .child(header)
-                    .child(body),
+                    .child(body)
+                    .child({
+                        // The list's width, for the next frame's columns.
+                        let width = self.width.clone();
+                        let view = cx.entity_id();
+                        canvas(
+                            move |bounds, _, cx| {
+                                let w = f32::from(bounds.size.width);
+                                if (w < NARROW) != (width.get() < NARROW) {
+                                    cx.notify(view);
+                                }
+                                width.set(w);
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .top_0()
+                        .left(px(28.))
+                        .right(px(28.))
+                        .h(px(1.))
+                    }),
             )
     }
 }
@@ -364,6 +430,7 @@ impl TeamView {
         &mut self,
         entry: &TeamEntry,
         single: bool,
+        narrow: bool,
         now: u64,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -406,7 +473,7 @@ impl TeamView {
             .rounded(px(8.))
             .flex()
             .items_center()
-            .gap(px(12.))
+            .gap(px(if narrow { 6. } else { 12. }))
             .cursor_pointer()
             .border_1()
             .border_color(gpui::transparent_black())
@@ -429,7 +496,7 @@ impl TeamView {
             )
             .child(
                 div()
-                    .w(px(150.))
+                    .w(px(if narrow { 112. } else { 150. }))
                     .flex_shrink_0()
                     .min_w_0()
                     .flex()
@@ -454,30 +521,52 @@ impl TeamView {
             )
             .child(
                 div()
-                    .w(px(170.))
+                    .w(px(if narrow { 136. } else { 170. }))
                     .flex_shrink_0()
+                    .min_w_0()
                     .flex()
                     .items_center()
                     .gap(px(6.))
                     .text_size(px(12.))
                     .text_color(match state {
-                        TeamState::Failed => rgb(FAILED).into(),
+                        TeamState::Failed => crate::theme::legible(rgb(FAILED)),
                         TeamState::NeedsYou => content(1.),
                         _ => content(0.6),
                     })
                     .when(state != TeamState::NeedsYou, |d| d.child(state_mark(state)))
-                    .child(state.label()),
+                    .child(div().min_w_0().truncate().child(state.label())),
             )
-            .child(
+            .child({
+                // One line cut by « … », never gone: the minimum window
+                // keeps it (DC D8); the full text shows on hover.
+                let subject: SharedString = entry.subject.clone().into();
                 div()
+                    .id(SharedString::from(format!("team-subject-{id}")))
+                    .debug_selector({
+                        let id = id.clone();
+                        move || format!("team-subject-{id}")
+                    })
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(48.))
                     .truncate()
                     .text_size(px(13.))
                     .text_color(content(0.85))
-                    .child(entry.subject.clone()),
-            )
-            .when(entry.files > 0, |d| {
+                    .child(subject.clone())
+                    .when(!subject.is_empty(), |d| {
+                        d.tooltip(move |_, cx| cx.new(|_| SubjectTip(subject.clone())).into())
+                    })
+            })
+            .when(entry.others > 0 && !narrow, |d| {
+                // The Mono's other sessions at work (cadrage, priority 4).
+                d.child(
+                    div()
+                        .flex_shrink_0()
+                        .text_size(px(11.))
+                        .text_color(content(0.55))
+                        .child(format!("+{} working", entry.others)),
+                )
+            })
+            .when(entry.files > 0 && !narrow, |d| {
                 d.child(
                     div()
                         .flex_shrink_0()
@@ -512,7 +601,7 @@ impl TeamView {
             })
             .child(
                 div()
-                    .w(px(64.))
+                    .w(px(if narrow { 52. } else { 64. }))
                     .flex_shrink_0()
                     .text_right()
                     .font_family(crate::fonts::mono())
@@ -581,7 +670,7 @@ impl TeamView {
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(if kind == FactKind::Failed {
-                                    rgb(FAILED).into()
+                                    crate::theme::legible(rgb(FAILED))
                                 } else {
                                     content(0.85)
                                 })
@@ -725,6 +814,7 @@ mod tests {
             state: TeamState::NeedsYou,
             subject: "Which folder should I audit first?".into(),
             files: 0,
+            others: 0,
             since: None,
         };
         assert_eq!(
@@ -739,6 +829,16 @@ mod tests {
         assert_eq!(
             spoken_row("MonoCat", &review, ""),
             "MonoCat, ready to review, Which folder should I audit first?, 3 files changed"
+        );
+        let busy = TeamEntry {
+            state: TeamState::Working,
+            files: 0,
+            others: 1,
+            ..review
+        };
+        assert_eq!(
+            spoken_row("MonoCat", &busy, "4 min"),
+            "MonoCat, working, Which folder should I audit first?, 1 more working, 4 min"
         );
     }
 }

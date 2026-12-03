@@ -2941,6 +2941,14 @@ fn the_team_screen_lists_a_waiting_mono_first_and_return_leads_to_its_request(
     assert!(s.manager.read_with(visual, |m, _| m.team_shown));
     let selector: &'static str = Box::leak(format!("team-row-{}", s.id).into_boxed_str());
     assert!(visual.debug_bounds(selector).is_some());
+    // The minimum window keeps the question, cut, on the row (DC D8).
+    visual.simulate_resize(gpui::size(px(820.), px(520.)));
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    visual.refresh().unwrap();
+    let subject: &'static str = Box::leak(format!("team-subject-{}", s.id).into_boxed_str());
+    let subject = visual.debug_bounds(subject).unwrap();
+    assert!(subject.size.width >= px(48.), "{subject:?}");
     // One Mono: no group headings, the row stands alone.
     let enter = gpui::Keystroke::parse("enter").unwrap();
     visual.simulate_event(gpui::KeyDownEvent {
