@@ -1094,7 +1094,11 @@ impl SettingsView {
                                 .items_center()
                                 .justify_center()
                                 .text_size(px(12.))
-                                .text_color(content(if disabled { 0.2 } else { 0.7 }))
+                                .text_color(if disabled {
+                                    disabled_text(0.2)
+                                } else {
+                                    content(0.7)
+                                })
                                 .when(focused, |d| d.border_1().border_color(focus_or_accent()))
                                 .when(selected, |d| {
                                     d.bg(content(0.1)).border_1().border_color(content(0.2))

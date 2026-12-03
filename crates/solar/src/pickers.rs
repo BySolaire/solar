@@ -988,7 +988,7 @@ impl Render for ModelList {
                     .flex()
                     .items_center()
                     .text_size(px(13.))
-                    .text_color(content(if entry.enabled { 1. } else { 0.3 }))
+                    .text_color(if entry.enabled { content(1.) } else { disabled_text(0.3) })
                     .when(highlighted, |d| d.bg(content(0.1)))
                     .when(!highlighted && entry.enabled, |d| {
                         d.hover(|s| s.bg(content(0.05)))

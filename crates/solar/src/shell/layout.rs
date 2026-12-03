@@ -128,7 +128,11 @@ fn panel_button(enabled: bool, dot: bool) -> gpui::Stateful<gpui::Div> {
                 .size(px(14.))
                 .child(
                     icon("sidebar-right", 14.)
-                        .text_color(content(if enabled { 0.5 } else { 0.25 }))
+                        .text_color(if enabled {
+                            content(0.5)
+                        } else {
+                            disabled_text(0.25)
+                        })
                         .when(enabled, |i| {
                             i.group_hover(id, |s| s.text_color(content(1.)))
                         }),

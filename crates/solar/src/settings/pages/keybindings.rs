@@ -480,7 +480,11 @@ impl SettingsView {
                             .min_w_0()
                             .flex_1()
                             .truncate()
-                            .text_color(content(if disabled { 0.45 } else { 1. }))
+                            .text_color(if disabled {
+                                disabled_text(0.45)
+                            } else {
+                                content(1.)
+                            })
                             .child(command),
                     )
                     .child(
@@ -511,13 +515,11 @@ impl SettingsView {
                                     .px(px(6.))
                                     .font_family(crate::fonts::mono())
                                     .text_size(px(11.))
-                                    .text_color(content(if disabled {
-                                        0.35
-                                    } else if row.fixed {
-                                        0.6
+                                    .text_color(if disabled {
+                                        disabled_text(0.35)
                                     } else {
-                                        0.8
-                                    }))
+                                        content(if row.fixed { 0.6 } else { 0.8 })
+                                    })
                                     .child(label)
                                     .when(!row.fixed, |d| {
                                         d.cursor_pointer().hover(|s| s.bg(content(0.1))).on_click(
