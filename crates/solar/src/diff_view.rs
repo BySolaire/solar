@@ -1260,8 +1260,11 @@ impl DiffView {
                     .id(("diff-line", ix))
                     .role(Role::Label)
                     .aria_label(SharedString::from(spoken))
-                    // Read as the arrow keys reach it.
-                    .when(keyed, |d| d.aria_active_descendant())
+                    // Read as the arrow keys reach it, while the diff has
+                    // focus: GPUI takes one such row per frame (QA M3).
+                    .when(keyed && self.focus.is_focused(window), |d| {
+                        d.aria_active_descendant()
+                    })
                     .relative()
                     .h(px(LINE))
                     .w_full()

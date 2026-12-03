@@ -1197,6 +1197,22 @@ impl Menu {
         }
         cx.notify();
     }
+    /// The row VoiceOver hears as the arrow keys move (QA audit M3): the
+    /// highlighted one, or the open submenu's, and only while focus is in
+    /// this menu. GPUI takes one such row per frame (it panics on two in
+    /// debug builds). `true` with the index: a submenu row.
+    fn spoken_row(&self, window: &Window, cx: &App) -> Option<(usize, bool)> {
+        if !self.focus.contains_focused(window, cx) {
+            return None;
+        }
+        // An open submenu speaks for itself; a flyout (a picker or another
+        // menu) reports its own row.
+        if self.submenu.is_some() {
+            return self.sub_active.map(|sub| (sub, true));
+        }
+        self.active.map(|ix| (ix, false))
+    }
+    #[allow(clippy::too_many_arguments)]
     fn row(
         &self,
         ix: usize,
@@ -1204,6 +1220,7 @@ impl Menu {
         style: MenuStyle,
         highlighted: bool,
         in_submenu: bool,
+        spoken: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let red: Hsla = rgb(RED_300).into();
@@ -1282,6 +1299,8 @@ impl Menu {
             })
             .when(has_submenu, |d| d.aria_expanded(open))
             .aria_selected(highlighted)
+            // Focus stays on the menu; this reports the row as focused.
+            .when(spoken, |d| d.aria_active_descendant())
             .cursor_pointer()
             .relative()
             .flex_shrink_0()
@@ -1528,8 +1547,9 @@ impl Menu {
     }
 }
 impl Render for Menu {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let style = self.style;
+        let spoken = self.spoken_row(window, cx);
         let rows: Vec<AnyElement> = self
             .items
             .iter()
@@ -1559,9 +1579,15 @@ impl Render for Menu {
                     .child(text.clone())
                     .into_any(),
                 MenuItem::Separator => separator(ix, style),
-                MenuItem::Action(action) => {
-                    self.row(ix, action, style, self.active == Some(ix), false, cx)
-                }
+                MenuItem::Action(action) => self.row(
+                    ix,
+                    action,
+                    style,
+                    self.active == Some(ix),
+                    false,
+                    spoken == Some((ix, false)),
+                    cx,
+                ),
             })
             .collect();
         let submenu = self.submenu.and_then(|ix| {
@@ -1595,6 +1621,7 @@ impl Render for Menu {
                         MenuStyle::Explorer,
                         self.sub_active == Some(sub),
                         true,
+                        spoken == Some((sub, true)),
                         cx,
                     )
                 })
@@ -1967,6 +1994,61 @@ mod tests {
                 .size_full()
                 .child(menu_popover(&self.menu, Anchor::Point(self.anchor), cx))
         }
+    }
+
+    /// QA audit M3: as the arrow keys move, the highlighted row (or the
+    /// open submenu's) is the one reported to VoiceOver, and only while
+    /// focus is in the menu.
+    #[gpui::test]
+    fn the_arrow_keys_row_is_the_one_voiceover_hears(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            bind(cx);
+            cx.set_reduce_motion(true);
+        });
+        let window = cx.update(|cx| {
+            cx.open_window(Default::default(), |window, cx| {
+                cx.new(|cx| MenuHost {
+                    menu: cx.new(|cx| {
+                        Menu::new(
+                            "Access",
+                            vec![
+                                MenuAction::new("ask", "Ask first").into(),
+                                MenuAction::new("auto", "Auto").into(),
+                                MenuAction::new("more", "More")
+                                    .submenu(vec![
+                                        MenuAction::new("one", "One"),
+                                        MenuAction::new("two", "Two"),
+                                    ])
+                                    .into(),
+                            ],
+                            window,
+                            cx,
+                        )
+                    }),
+                    anchor: point(px(100.), px(100.)),
+                })
+            })
+            .unwrap()
+        });
+        let visual = &mut gpui::VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        let spoken = |visual: &mut gpui::VisualTestContext| {
+            window
+                .update(visual, |host, w, cx| host.menu.read(cx).spoken_row(w, cx))
+                .unwrap()
+        };
+        assert_eq!(spoken(visual), Some((0, false)));
+        visual.simulate_keystrokes("down");
+        visual.run_until_parked();
+        assert_eq!(spoken(visual), Some((1, false)));
+        visual.simulate_keystrokes("down right");
+        visual.run_until_parked();
+        assert_eq!(spoken(visual), Some((0, true)), "the submenu's row");
+        visual.simulate_keystrokes("down");
+        visual.run_until_parked();
+        assert_eq!(spoken(visual), Some((1, true)));
+        window.update(visual, |_, w, cx| w.blur(cx)).unwrap();
+        assert_eq!(spoken(visual), None, "no focus, no claim");
     }
 
     #[gpui::test]
