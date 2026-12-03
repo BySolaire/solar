@@ -374,8 +374,9 @@ pub(crate) fn button(
             )
         });
     // A Tab stop while it can act (QA audit M4): Enter or Space sends or
-    // stops. The keyboard's outline rings the face a point outside it; the
-    // negative margin keeps the toolbar's layout.
+    // stops. The keyboard's outline rings the face with a point of the
+    // composer between them, so it never blends into the face's own light
+    // edge; the negative margin keeps the toolbar's layout.
     div()
         .id(id)
         .role(Role::Button)
@@ -385,10 +386,11 @@ pub(crate) fn button(
         .flex_shrink_0()
         .focusable()
         .tab_stop(enabled)
-        .m(px(-1.))
+        .m(px(-2.))
+        .p(px(1.))
         .border_1()
         .border_color(gpui::transparent_black())
-        .rounded(px(RADIUS + 1.))
+        .rounded(px(RADIUS + 2.))
         .focus_visible(|s| s.border_color(focus_ring()))
         .child(face_box)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
