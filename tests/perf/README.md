@@ -2,8 +2,8 @@
 
 `measure.py` runs a release build of Solar under Xvfb, five times per case on
 fresh data, and keeps the median. `check.py` compares the medians with
-`budgets.json` and with main's last medians. Both run in the **Screens and
-performance (Linux)** job of *Solar Preview*.
+`budgets.json` and with main's medians, measured in the same job. Both run in
+the **Screens and performance (Linux)** job of *Solar Preview*.
 
 | Case | What it measures |
 |---|---|
@@ -22,9 +22,16 @@ A metric fails when:
    metric's `floor` (so 0.4 % → 0.6 % CPU is not a regression, but 1.7 % →
    2.3 % is).
 
-Main's medians come from the last run of this job on main, kept in the
-GitHub Actions cache (`perf-main-…`). Until main has run it once, only the
-budgets apply, and the summary says so.
+Main's medians are measured **in the same job, on the same machine**: the job
+also builds the main the branch starts from (`git merge-base origin/main
+HEAD`), and `measure.py --baseline` runs the two builds in turn for each case
+(main then the branch, then the branch then main…). GitHub gives each job a
+different machine, and they differ by more than 25 %: a median kept from an
+earlier job on main once flagged a branch as 47–72 % slower when the two
+builds were identical.
+
+On main itself, and on a branch that starts before these cases existed, only
+the budgets apply, and a notice says so.
 
 A metric with `"enforce": false` is reported (a *watch* line in the table
 and a warning annotation) but does not fail the job.
@@ -39,12 +46,13 @@ only work moves: its rows' avatars and the sidebar's resting ones hold still
 
 ## Reading a failure
 
-- The notice *Performance medians* (public, no sign-in needed) lists every
-  median of the run.
+- The notices *Performance medians* and *Performance medians of main (same
+  machine)* (public, no sign-in needed) list every median of both builds.
 - The run's summary page (signed-in users) has the table *Performance budgets*: this run's
   median, main's, the budget, and why a metric failed.
 - Each failure is an annotation on `tests/perf/budgets.json`.
-- Every run of every case is in `perf.json`, in the `screens-perf` artifact.
+- Every run of every case is in `perf.json` (the branch) and `perf-main.json`
+  (main), in the `screens-perf` artifact.
 
 ## Limits
 
@@ -60,6 +68,7 @@ only work moves: its rows' avatars and the sidebar's resting ones hold still
 Run locally:
 
 ```sh
-python3 tests/perf/measure.py crates/solar/target/release/solar /tmp/perf.json
-python3 tests/perf/check.py /tmp/perf.json
+python3 tests/perf/measure.py crates/solar/target/release/solar /tmp/perf.json \
+  --baseline /path/to/main/solar /tmp/perf-main.json   # optional
+python3 tests/perf/check.py /tmp/perf.json /tmp/perf-main.json
 ```

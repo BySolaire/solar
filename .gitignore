@@ -58,3 +58,6 @@ Desktop.ini
 
 # Local document preview mockup
 /work/mono-document-preview.html
+
+# Python bytecode from the CI test scripts
+__pycache__/

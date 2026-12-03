@@ -2,7 +2,7 @@
   "_comment": [
     "Budgets for tests/perf/measure.py medians (Linux, Xvfb, software rendering).",
     "max: the budget itself. A median above it fails.",
-    "floor: the smallest rise that counts as a regression against main. A median more than 25 % above main's median fails, unless the rise is under this floor (noise on small values).",
+    "floor: the smallest rise that counts as a regression against main. A median more than 25 % above main's median (measured in the same job, on the same machine) fails, unless the rise is under this floor (noise on small values).",
     "base: the server figures the budgets come from (Tech Lead, 12-tests/etat-des-lieux-technique).",
     "enforce: false reports the metric without failing. The two ten_monos cases are measured on the Team screen (PERF_TEN_MONOS_KEYS in .github/workflows/native.yml) and block.",
     "CPU at rest is the main thread's: under software rendering the whole process also counts lavapipe's drawing threads (kept in perf.json as process_cpu_pct, for information)."

@@ -4,7 +4,8 @@
     tests/perf/check.py results.json [main-results.json]
 
 A metric fails when its median is over its budget (`max`), or when it is more
-than 25 % above main's median and the rise is at least its `floor`. Prints a
+than 25 % above main's median and the rise is at least its `floor`. Main's
+medians come from the same job (measure.py --baseline), on the same machine. Prints a
 table, writes it to $GITHUB_STEP_SUMMARY when set, and turns each failure into
 a public annotation. Exits 1 when anything fails.
 """
@@ -43,14 +44,15 @@ def main():
             verdict = "watch (not enforced yet): " + "; ".join(reasons)
             watched.append(f"{budget['label']}: {value:.2f}, " + "; ".join(reasons))
         rows.append((budget["label"], f"{value:.2f}",
-                     f"{before:.2f}" if before is not None else "no main run yet",
+                     f"{before:.2f}" if before is not None else "not measured",
                      f"≤ {budget['max']:g}", verdict))
 
-    table = ["| Metric | This run (median) | main (median) | Budget | Result |",
+    table = ["| Metric | This build (median) | main, same machine (median) | Budget | Result |",
              "|---|---|---|---|---|"]
     table += [f"| {' | '.join(row)} |" for row in rows]
-    note = ("Fails over the budget, or more than 25 % above main's median when the rise "
-            "is at least the metric's floor (tests/perf/budgets.json).")
+    note = ("Fails over the budget, or more than 25 % above main's median, measured in the "
+            "same job on the same machine, when the rise is at least the metric's floor "
+            "(tests/perf/budgets.json).")
     text = "\n".join(["## Performance budgets (Linux, Xvfb)", "", *table, "", note, ""])
     print(text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -65,9 +67,12 @@ def main():
         # Job summaries are only shown to signed-in users; annotations are public.
         medians = ", ".join(f"{key} {results[key]:.2f}" for key in budgets["metrics"] if key in results)
         print(f"::notice title=Performance medians::{medians}")
-        if not baseline:
+        if baseline:
+            before = ", ".join(f"{key} {baseline[key]:.2f}" for key in budgets["metrics"] if key in baseline)
+            print(f"::notice title=Performance medians of main (same machine)::{before}")
+        else:
             print("::notice file=tests/perf/budgets.json,title=Performance budget::"
-                  "No main medians yet: only the budgets were checked.")
+                  "main was not measured in this job (a run on main itself): only the budgets were checked.")
     sys.exit(1 if failures else 0)
 
 

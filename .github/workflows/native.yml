@@ -133,6 +133,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # main's history, to build the main this branch starts from.
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.0
@@ -142,6 +144,30 @@ jobs:
           sudo apt-get install --no-install-recommends -y clang pkg-config libfontconfig1-dev libfreetype6-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-randr0-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libx11-xcb-dev libegl1-mesa-dev libvulkan-dev libdbus-1-dev \
             xvfb x11-utils libxtst6 mesa-vulkan-drivers imagemagick faketime
       - run: mkdir -p "$RUNNER_TEMP/ci-logs" "$RUNNER_TEMP/screens-perf"
+      # Speed is compared with main on this same machine, in this job: GitHub's
+      # machines differ too much from one job to the next to compare across them.
+      - name: Find the main this branch starts from
+        id: base
+        if: github.ref != 'refs/heads/main'
+        run: |
+          base=$(git merge-base origin/main HEAD)
+          if [ "$base" = "$(git rev-parse HEAD)" ]; then
+            echo "::notice title=Performance budget::This commit is main's: only the budgets are checked."
+          elif ! git cat-file -e "$base:tests/perf/measure.py" 2>/dev/null; then
+            echo "::notice title=Performance budget::main at ${base:0:7} predates the performance cases: only the budgets are checked."
+          else
+            echo "sha=$base" >> "$GITHUB_OUTPUT"
+            echo "main at ${base:0:7}"
+          fi
+      - name: build main (release, for the speed comparison)
+        id: build-main
+        if: steps.base.outputs.sha != ''
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/main-src" "${{ steps.base.outputs.sha }}"
+          # Same target folder: the dependencies main shares with this branch build once.
+          cargo build --manifest-path "$RUNNER_TEMP/main-src/crates/solar/Cargo.toml" --locked -p solar --release \
+            --target-dir crates/solar/target 2>&1 | tee "$RUNNER_TEMP/ci-logs/build-release-main.log"
+          cp crates/solar/target/release/solar "$RUNNER_TEMP/solar-main"
       - name: build (release)
         id: build
         run: cargo build --manifest-path crates/solar/Cargo.toml --locked -p solar --release 2>&1 | tee "$RUNNER_TEMP/ci-logs/build-release.log"
@@ -151,31 +177,21 @@ jobs:
       - name: Compare with the approved screens (tests/visual/linux)
         if: always() && steps.capture.outcome == 'success'
         run: python3 tests/visual/compare.py "$RUNNER_TEMP/screens-perf/captured" "$RUNNER_TEMP/screens-perf/diff"
-      - name: Restore main's last performance medians
-        if: always() && steps.build.outcome == 'success' && github.ref != 'refs/heads/main'
-        uses: actions/cache/restore@v6
-        with:
-          path: perf-main
-          key: perf-main-${{ github.sha }}
-          restore-keys: perf-main-
-      - name: Measure performance (5 runs per case)
+      - name: Measure performance (5 runs per case, main and this branch in turn)
         id: measure
         if: always() && steps.build.outcome == 'success'
         # The 10 Monos cases are measured on the Team screen (⇧⌘M, Ctrl+Shift+M on Linux).
         env:
           PERF_TEN_MONOS_KEYS: ctrl+shift+m
-        run: python3 tests/perf/measure.py crates/solar/target/release/solar "$RUNNER_TEMP/screens-perf/perf.json"
+        run: |
+          baseline=()
+          if [ -x "$RUNNER_TEMP/solar-main" ]; then
+            baseline=(--baseline "$RUNNER_TEMP/solar-main" "$RUNNER_TEMP/screens-perf/perf-main.json")
+          fi
+          python3 tests/perf/measure.py crates/solar/target/release/solar "$RUNNER_TEMP/screens-perf/perf.json" "${baseline[@]}"
       - name: Check performance budgets (tests/perf/budgets.json)
         if: always() && steps.measure.outcome == 'success'
-        run: python3 tests/perf/check.py "$RUNNER_TEMP/screens-perf/perf.json" perf-main/results.json
-      - name: Keep these medians as main's
-        if: always() && steps.measure.outcome == 'success' && github.ref == 'refs/heads/main'
-        run: mkdir -p perf-main && cp "$RUNNER_TEMP/screens-perf/perf.json" perf-main/results.json
-      - if: always() && steps.measure.outcome == 'success' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v6
-        with:
-          path: perf-main
-          key: perf-main-${{ github.sha }}
+        run: python3 tests/perf/check.py "$RUNNER_TEMP/screens-perf/perf.json" "$RUNNER_TEMP/screens-perf/perf-main.json"
       - name: Upload captures, diffs and measurements
         if: always()
         uses: actions/upload-artifact@v7

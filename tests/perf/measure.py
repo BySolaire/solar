@@ -2,10 +2,15 @@
 """Measures Solar's performance budgets on Linux, under Xvfb, the same way every run.
 
     tests/perf/measure.py path/to/solar results.json [--runs 5] [--only reply,...]
+        [--baseline path/to/main/solar main-results.json]
 
 Each case runs RUNS times on fresh data; results.json keeps every run and the
-median, which tests/perf/check.py compares with tests/perf/budgets.json and
-with main's last medians.
+median, which tests/perf/check.py compares with tests/perf/budgets.json.
+
+With --baseline, main's build is measured in the same session, on the same
+machine: for each case the two builds take turns (main then this build, then
+this build then main...), so a slower or busier machine weighs on both alike.
+check.py then compares this build's medians with main's.
 
 Cases (see tests/perf/README.md):
   startup          launch to first presented frame (empty data)
@@ -226,28 +231,38 @@ def main():
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--only", default=",".join(CASES))
     parser.add_argument("--display", default=os.environ.get("PERF_DISPLAY", ":96"))
+    parser.add_argument("--baseline", nargs=2, metavar=("MAIN_BINARY", "MAIN_OUTPUT"))
     options = parser.parse_args()
-    binary = str(Path(options.binary).resolve())
+    builds = {"this build": (str(Path(options.binary).resolve()), Path(options.output))}
+    if options.baseline:
+        builds["main"] = (str(Path(options.baseline[0]).resolve()), Path(options.baseline[1]))
+    names = list(builds)
 
     xvfb = subprocess.Popen(["Xvfb", options.display, "-screen", "0", "1512x982x24", "-nolisten", "tcp"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
-    results = {"runs": {}, "median": {}}
+    results = {name: {"runs": {}, "median": {}} for name in names}
     try:
         for case in options.only.split(","):
-            runs = []
+            runs = {name: [] for name in names}
             for n in range(options.runs):
-                values = run_case(case, binary, options.display)
-                print(f"{case} run {n + 1}: " + ", ".join(f"{k}={v:.2f}" for k, v in values.items()),
-                      flush=True)
-                runs.append(values)
-            results["runs"][case] = runs
-            for key in runs[0]:
-                results["median"][f"{case}.{key}"] = statistics.median(r[key] for r in runs)
+                # Alternate who goes first, so drift during the job is shared.
+                for name in names if n % 2 else reversed(names):
+                    values = run_case(case, builds[name][0], options.display)
+                    label = f" ({name})" if len(names) > 1 else ""
+                    print(f"{case} run {n + 1}{label}: "
+                          + ", ".join(f"{k}={v:.2f}" for k, v in values.items()), flush=True)
+                    runs[name].append(values)
+            for name in names:
+                results[name]["runs"][case] = runs[name]
+                for key in runs[name][0]:
+                    results[name]["median"][f"{case}.{key}"] = statistics.median(
+                        r[key] for r in runs[name])
     finally:
         xvfb.terminate()
-    Path(options.output).write_text(json.dumps(results, indent=2) + "\n")
-    print(json.dumps(results["median"], indent=2))
+    for name in names:
+        builds[name][1].write_text(json.dumps(results[name], indent=2) + "\n")
+        print(f"{name}: " + json.dumps(results[name]["median"], indent=2))
 
 
 if __name__ == "__main__":
