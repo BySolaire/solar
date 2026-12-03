@@ -157,11 +157,10 @@ impl Monos {
                         .chats
                         .get(id)
                         .is_some_and(|chat| chat.read(cx).mono_status() == "needs-you");
-                    let name = if waiting {
-                        "Waiting for your input".to_string()
-                    } else {
-                        self.roster.get(id)?.label()
-                    };
+                    // The name stays: two waiting Monos must not read the
+                    // same (QA n2, DC D3).
+                    let label = self.roster.get(id)?.label();
+                    let name = if waiting { waiting_tip(&label) } else { label };
                     Some(rail_tip(
                         "focused-rail-mono-tip",
                         &self.icon_rail_anchor,
@@ -271,4 +270,10 @@ impl Monos {
             });
         }
     }
+}
+
+/// A waiting Mono's tip in the folded sidebar: "MonoGhost — Waiting for your
+/// input".
+pub(crate) fn waiting_tip(name: &str) -> String {
+    format!("{name} — Waiting for your input")
 }

@@ -42,10 +42,11 @@ fn header_button(
         .size(px(28.))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
-fn status_label(state: &str) -> &'static str {
+pub(super) fn status_label(state: &str) -> &'static str {
     match state {
         "working" => "Working",
-        "needs-you" => "Needs you",
+        // The state's words everywhere else in Solar (QA n3, N2).
+        "needs-you" => "Waiting for your input",
         _ => "Idle",
     }
 }
@@ -146,26 +147,45 @@ impl Floating {
                             ),
                     )
                     .child(
-                        div()
-                            .id(SharedString::from(format!("floating-mono-button-{id}")))
-                            .role(Role::Button)
-                            .aria_label(mono.label())
-                            .size(px(32.))
-                            .rounded_lg()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .cursor_pointer()
-                            .when(!selected, |d| d.opacity(0.4).hover(|s| s.opacity(1.)))
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .child(avatar::avatar(&mono.mascot, mono.color, "idle", 28., false))
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                        keyboard_control(
+                            div().id(SharedString::from(format!("floating-mono-button-{id}"))),
+                        )
+                        .debug_selector({
+                            let id = id.clone();
+                            move || format!("floating-mono-button-{id}")
+                        })
+                        .role(Role::Button)
+                        .aria_label(if state == "needs-you" {
+                            format!("{}, waiting for your input", mono.label())
+                        } else {
+                            mono.label()
+                        })
+                        .size(px(32.))
+                        .rounded_lg()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .when(!selected, |d| d.opacity(0.4).hover(|s| s.opacity(1.)))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(avatar::avatar(&mono.mascot, mono.color, "idle", 28., false))
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
                                 if this.selected != id {
                                     this.select(id.clone(), window, cx);
                                 }
-                            })),
+                            },
+                        )),
                     )
-                    .child(
+                    .child(if state == "needs-you" {
+                        // The waiting mark of the sidebars, never colour
+                        // alone (QA N2).
+                        div()
+                            .absolute()
+                            .top(px(-2.))
+                            .right(px(4.))
+                            .child(avatar::waiting_marker())
+                    } else {
                         div()
                             .absolute()
                             .top(px(2.))
@@ -174,8 +194,8 @@ impl Floating {
                             .rounded_full()
                             .border_1()
                             .border_color(shell_fill())
-                            .bg(status_fill(&state, mono.color)),
-                    )
+                            .bg(status_fill(&state, mono.color))
+                    })
             }))
             .child(
                 div()
@@ -257,14 +277,21 @@ impl Floating {
                             .text_size(px(11.))
                             .line_height(px(14.))
                             .text_color(content(0.45))
-                            .child(
+                            .child(if state == "needs-you" {
+                                avatar::waiting_marker().into_any_element()
+                            } else {
                                 div()
                                     .size(px(8.))
                                     .flex_shrink_0()
                                     .rounded_full()
-                                    .bg(status_fill(state, mono.color)),
-                            )
-                            .child(status_label(state)),
+                                    .bg(status_fill(state, mono.color))
+                                    .into_any_element()
+                            })
+                            .child(
+                                div()
+                                    .when(state == "needs-you", |d| d.text_color(content(1.)))
+                                    .child(status_label(state)),
+                            ),
                     ),
             )
             .when(busy, |d| {
