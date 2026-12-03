@@ -870,6 +870,8 @@ impl SettingsView {
                 div()
                     .id("remote-connection-error")
                     .role(Role::Alert)
+                    // Read by VoiceOver: plain text is not (QA B5).
+                    .aria_label(self.connections.error.clone())
                     .mt_4()
                     .rounded_lg()
                     .bg(red(0.05))
@@ -886,6 +888,8 @@ impl SettingsView {
                 div()
                     .id("remote-connection-notice")
                     .role(Role::Status)
+                    // Read by VoiceOver: plain text is not (QA B5).
+                    .aria_label(self.connections.notice.clone())
                     .mt_4()
                     .text_size(px(13.))
                     .text_color(crate::theme::legible(rgb(0x10b981)))

@@ -676,6 +676,8 @@ impl SettingsView {
                                 .py_5()
                                 .id("skill-read-error")
                                 .role(Role::Alert)
+                                // Read by VoiceOver: plain text is not (QA B5).
+                                .aria_label(error.clone())
                                 .text_size(px(12.))
                                 .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                                 .child(error.clone())

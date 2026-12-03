@@ -1295,6 +1295,7 @@ impl Btw {
                 div()
                     .id("btw-error")
                     .role(Role::Alert)
+                    .aria_label(format!("Couldn’t finish. {message}"))
                     .flex()
                     .items_start()
                     .justify_between()

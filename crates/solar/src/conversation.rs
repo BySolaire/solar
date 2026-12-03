@@ -3433,6 +3433,10 @@ impl Conversation {
                             div()
                                 .id("empty-session-title")
                                 .role(Role::Heading)
+                                .aria_label(format!(
+                                    "What should we work on in {}?",
+                                    self.project_appearance.label(&self.summary.cwd)
+                                ))
                                 .flex_shrink_0()
                                 .mb_4()
                                 .px(px(10.))

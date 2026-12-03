@@ -645,6 +645,8 @@ impl SettingsView {
                 div()
                     .id("management-error")
                     .role(Role::Alert)
+                    // Read by VoiceOver: plain text is not (QA B5).
+                    .aria_label(error.clone())
                     .text_size(px(11.))
                     .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
                     .child(error)

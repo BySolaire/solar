@@ -267,6 +267,8 @@ impl ResourceMonitor {
             div()
                 .id(id)
                 .role(Role::Alert)
+                // Read by VoiceOver: plain text is not (QA B5).
+                .aria_label(text)
                 .mt_3()
                 .text_size(px(12.))
                 .text_color(crate::theme::legible(rgb(RED)))
@@ -376,6 +378,8 @@ impl ResourceMonitor {
                             div()
                                 .id("resource-loading-status")
                                 .role(Role::Status)
+                                // Read by VoiceOver: plain text is not (QA B5).
+                                .aria_label("Checking running work…")
                                 .py_8()
                                 .flex()
                                 .items_center()

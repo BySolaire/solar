@@ -188,6 +188,7 @@ impl TranscriptView {
                     div()
                         .id("transcript-link-error")
                         .role(Role::Alert)
+                        .aria_label(error.clone())
                         .absolute()
                         .bottom(px(16.))
                         .right(px(16.))

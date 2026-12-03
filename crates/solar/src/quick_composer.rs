@@ -1293,6 +1293,8 @@ impl QuickComposer {
                                 div()
                                     .id("quick-attaching")
                                     .role(Role::Status)
+                                    // Read by VoiceOver: plain text is not (QA B5).
+                                    .aria_label("Adding attachment…")
                                     .child("Adding attachment…"),
                             )
                         } else if let Some(error) = self.error.clone() {
@@ -2045,6 +2047,8 @@ impl Render for QuickComposer {
                             div()
                                 .id("quick-attachment-warning")
                                 .role(Role::Alert)
+                                // Read by VoiceOver: plain text is not (QA B5).
+                                .aria_label("Choose a provider that supports attachments, or remove the attached files.")
                                 .px(px(20.))
                                 .pb_2()
                                 .text_size(px(12.))

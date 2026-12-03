@@ -419,6 +419,8 @@ impl Render for RemoteProjectPicker {
                 div()
                     .id("remote-project-error")
                     .role(Role::Alert)
+                    // Read by VoiceOver: plain text is not (QA B5).
+                    .aria_label(self.error.clone())
                     .text_size(px(12.))
                     .line_height(px(17.))
                     .text_color(crate::theme::legible(rgb(0xf87171)))

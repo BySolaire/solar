@@ -2032,6 +2032,8 @@ impl TranscriptView {
                                             message.id
                                         )))
                                         .role(Role::Alert)
+                                        // Read by VoiceOver: plain text is not (QA B5).
+                                        .aria_label(format!("Not sent · {error}"))
                                         .child(format!("Not sent · {error}")),
                                 )
                                 .child(
@@ -2373,6 +2375,8 @@ impl TranscriptView {
                 div()
                     .id(("note-save-error", turn))
                     .role(Role::Alert)
+                    // Read by VoiceOver: plain text is not (QA B5).
+                    .aria_label(format!("Could not save note. {error}"))
                     .text_size(px(11.))
                     .child(format!("Could not save note. {error}")),
             );

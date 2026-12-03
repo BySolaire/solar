@@ -275,6 +275,7 @@ impl Render for View {
                                 div()
                                     .id("reminder-accessible-2")
                                     .role(Role::Status)
+                                    .aria_label(format!("Due reminders: {}", self.reminders.len()))
                                     .text_size(px(11.))
                                     .text_color(content(0.5))
                                     .child(if self.reminders.is_empty() {
@@ -289,6 +290,8 @@ impl Render for View {
                             div()
                                 .id("reminder-accessible-3")
                                 .role(Role::Alert)
+                                // Read by VoiceOver: plain text is not (QA B5).
+                                .aria_label("Couldn’t load reminders.")
                                 .px_3()
                                 .py_2()
                                 .text_size(px(12.))

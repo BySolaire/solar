@@ -874,7 +874,8 @@ impl Render for UsageFooter {
                 div()
                     .id("usage-provider-chip")
                     .role(Role::Button)
-                    .aria_label(format!("{} usage details", self.kind.label()))
+                    // What the chip shows, read too (QA B5).
+                    .aria_label(format!("{} usage: {}", self.kind.label(), label.clone()))
                     .aria_description(description)
                     .track_focus(&self.trigger)
                     .key_context("UsageChip")

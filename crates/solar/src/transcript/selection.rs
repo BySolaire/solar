@@ -631,6 +631,8 @@ impl TranscriptView {
                         div()
                             .id("selection-note-error")
                             .role(Role::Alert)
+                            // Read by VoiceOver: plain text is not (QA B5).
+                            .aria_label(format!("Could not save note: {error}"))
                             .max_w(px(280.))
                             .px_2p5()
                             .py_1()

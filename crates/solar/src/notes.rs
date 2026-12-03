@@ -1136,6 +1136,8 @@ impl gpui::Render for Notes {
                     div()
                         .id("note-error")
                         .role(Role::Alert)
+                        // Read by VoiceOver: plain text is not (QA B5).
+                        .aria_label(error.clone())
                         .flex_shrink_0()
                         .px_4()
                         .py_2()

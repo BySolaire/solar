@@ -570,6 +570,8 @@ impl SettingsView {
                     div()
                         .id("project-notification-accessible-1")
                         .role(Role::Status)
+                        // Read by VoiceOver: plain text is not (QA B5).
+                        .aria_label(status.clone())
                         .text_size(px(11.))
                         .text_color(content(0.5))
                         .child(status),
@@ -950,6 +952,8 @@ impl SettingsView {
                                 div()
                                     .id("project-notification-accessible-5")
                                     .role(Role::Alert)
+                                    // Read by VoiceOver: plain text is not (QA B5).
+                                    .aria_label(custom.error.clone().unwrap_or_default())
                                     .mt_3()
                                     .text_size(px(12.))
                                     .text_color(crate::theme::legible(gpui::rgb(0xff6467)))

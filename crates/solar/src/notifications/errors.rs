@@ -12,6 +12,8 @@ pub(crate) fn card(id: &'static str, message: String, dismiss: impl IntoElement)
         .id(id)
         .debug_selector(move || id.into())
         .role(Role::Alert)
+        // Read by VoiceOver: plain text is not (QA B5).
+        .aria_label(format!("Error: {message}"))
         .border_color(border)
         .bg(tint)
         .child(

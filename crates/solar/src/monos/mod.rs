@@ -168,6 +168,8 @@ pub(crate) struct Monos {
     /// name shows once it has rested there.
     icon_rail_hover: Option<String>,
     icon_rail_tip: Option<String>,
+    /// The Mono whose keyboard tip Esc closed, until focus moves on.
+    icon_rail_tip_dismissed: Option<String>,
     icon_rail_anchor: AnchorSlot,
     skip_click: bool,
     floating: Vec<gpui::AnyWindowHandle>,
@@ -422,6 +424,7 @@ impl Monos {
             team_shown: false,
             icon_rail_hover: None,
             icon_rail_tip: None,
+            icon_rail_tip_dismissed: None,
             icon_rail_anchor: AnchorSlot::default(),
             skip_click: false,
             floating: Vec::new(),

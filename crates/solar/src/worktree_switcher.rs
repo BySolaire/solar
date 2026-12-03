@@ -513,6 +513,8 @@ impl Render for WorktreeSwitcher {
                         div()
                             .id("worktree-switcher-error")
                             .role(Role::Alert)
+                            // Read by VoiceOver: plain text is not (QA B5).
+                            .aria_label(error.clone())
                             .px_2()
                             .py_2()
                             .text_size(px(11.))

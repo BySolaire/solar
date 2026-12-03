@@ -184,6 +184,8 @@ impl Accounts {
                 div()
                     .id("footer-provider-signin-error")
                     .role(Role::Alert)
+                    // Read by VoiceOver: plain text is not (QA B5).
+                    .aria_label(error.clone())
                     .mt(px(10.))
                     .max_w(px(240.))
                     .text_size(px(10.))

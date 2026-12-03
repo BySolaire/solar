@@ -467,6 +467,8 @@ impl Accounts {
                 div()
                     .id("account-settings-error")
                     .role(Role::Alert)
+                    // Read by VoiceOver: plain text is not (QA B5).
+                    .aria_label(error.clone())
                     .px_4()
                     .py_2()
                     .text_size(px(11.))
@@ -1091,6 +1093,8 @@ impl Render for Accounts {
                         div()
                             .id("provider-signin-error")
                             .role(Role::Alert)
+                            // Read by VoiceOver: plain text is not (QA B5).
+                            .aria_label(error.clone())
                             .mt_2()
                             .text_size(px(10.))
                             .text_color(crate::theme::legible(gpui::rgb(0xf87171)))
