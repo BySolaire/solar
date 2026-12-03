@@ -3174,3 +3174,35 @@ fn the_floating_panel_follows_the_interface_zoom(cx: &mut TestAppContext) {
         "the saved scale, clamped to 50–200%"
     );
 }
+
+#[gpui::test]
+fn the_floating_panel_shows_a_waiting_mono_with_its_mark_and_words(cx: &mut TestAppContext) {
+    // QA N2 (DC D2): never colour alone; the folded sidebar's tip keeps the
+    // Mono's name (QA n2, DC D3).
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let s = setup(cx);
+    cx.run_until_parked();
+    let chat = s.manager.read_with(cx, |m, _| m.chats[&s.id].clone());
+    chat.update(cx, |c, cx| c.wait_on_test_approval(cx));
+    cx.run_until_parked();
+    cx.update(|cx| {
+        s.manager
+            .update(cx, |m, cx| m.open_floating(s.id.clone(), cx))
+    });
+    cx.run_until_parked();
+    let panel = cx.update(|cx| s.manager.read(cx).floating[0]);
+    let visual = &mut gpui::VisualTestContext::from_window(panel, cx);
+    visual.refresh().unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("waiting-marker").is_some());
+    assert_eq!(
+        super::floating::status_label("needs-you"),
+        "Waiting for your input"
+    );
+    let button: &'static str = Box::leak(format!("floating-mono-button-{}", s.id).into_boxed_str());
+    assert!(visual.debug_bounds(button).is_some());
+    assert_eq!(
+        super::icon_rail::waiting_tip("MonoGhost"),
+        "MonoGhost — Waiting for your input"
+    );
+}
