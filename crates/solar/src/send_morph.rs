@@ -346,14 +346,8 @@ pub(crate) fn button(
                 .into_any_element(),
         ],
     };
-    div()
-        .id(id)
+    let face_box = div()
         .debug_selector(|| id.into())
-        .role(Role::Button)
-        .aria_label(face.label)
-        .group(id)
-        .cursor_pointer()
-        .flex_shrink_0()
         .relative()
         .w(px(frame.width))
         .h(px(HEIGHT))
@@ -378,7 +372,25 @@ pub(crate) fn button(
                     .rounded(px(RADIUS))
                     .group_hover(id, |s| s.bg(white(0.08))),
             )
-        })
+        });
+    // A Tab stop while it can act (QA audit M4): Enter or Space sends or
+    // stops. The keyboard's outline rings the face a point outside it; the
+    // negative margin keeps the toolbar's layout.
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(face.label)
+        .group(id)
+        .cursor_pointer()
+        .flex_shrink_0()
+        .focusable()
+        .tab_stop(enabled)
+        .m(px(-1.))
+        .border_1()
+        .border_color(gpui::transparent_black())
+        .rounded(px(RADIUS + 1.))
+        .focus_visible(|s| s.border_color(focus_ring()))
+        .child(face_box)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
 
