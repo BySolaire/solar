@@ -107,6 +107,18 @@ impl Motion {
         }
     }
 
+    /// Holds every slide at `elapsed`, whatever the wall clock says, so a
+    /// slow test machine cannot move a frame on between two renders.
+    #[cfg(test)]
+    pub(super) fn freeze_elapsed(&self, elapsed: std::time::Duration) {
+        if let Some(card) = self.card.borrow().as_ref() {
+            card.freeze_elapsed(elapsed);
+        }
+        for row in self.rows.borrow().values() {
+            row.freeze_elapsed(elapsed);
+        }
+    }
+
     #[cfg(test)]
     pub(super) fn elapsed(&self, elapsed: std::time::Duration) {
         if let Some(card) = self.card.borrow().as_ref() {

@@ -341,13 +341,24 @@ mod tests {
                 })
                 .unwrap();
             visual.refresh().unwrap();
+            // The slide's clock is frozen: a loaded runner (macOS CI) once
+            // let a real frame pass between these renders.
+            window
+                .update(visual, |view, _, cx| {
+                    view.approval_ui.motion.freeze_elapsed(Duration::ZERO);
+                    cx.notify();
+                })
+                .unwrap();
+            visual.refresh().unwrap();
             let start = visual.debug_bounds("approval-shelf").unwrap();
             assert!((start.top() - input.top()).abs() < px(1.));
             assert_eq!(visual.debug_bounds("composer-box").unwrap(), input);
 
             window
                 .update(visual, |view, _, cx| {
-                    view.approval_ui.motion.elapsed(Duration::from_millis(40));
+                    view.approval_ui
+                        .motion
+                        .freeze_elapsed(Duration::from_millis(40));
                     cx.notify();
                 })
                 .unwrap();
