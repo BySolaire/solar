@@ -58,3 +58,7 @@ Desktop.ini
 
 # Local document preview mockup
 /work/mono-document-preview.html
+
+# Python
+__pycache__/
+*.pyc
