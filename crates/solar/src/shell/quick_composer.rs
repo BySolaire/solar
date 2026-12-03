@@ -64,9 +64,11 @@ impl Shell {
             return;
         }
         let display = cx.primary_display();
+        // Zoomed like the main window (QA audit M10).
+        let zoom = crate::theme::interface_zoom(cx);
         let size = gpui::size(
-            px(crate::quick_composer::WIDTH),
-            px(crate::quick_composer::INITIAL_HEIGHT),
+            px(crate::quick_composer::WIDTH * zoom),
+            px(crate::quick_composer::INITIAL_HEIGHT * zoom),
         );
         // Centered, a little down from the top of the work area, like Spotlight.
         let bounds = match &display {
@@ -97,6 +99,7 @@ impl Shell {
             move |window, cx| {
                 #[cfg(all(target_os = "macos", not(test)))]
                 crate::traffic_lights::floating_panel(window, false);
+                window.set_content_zoom(zoom, cx);
                 let view = cx.new(|cx| {
                     crate::quick_composer::QuickComposer::new(projects, appearance, choice, cx)
                 });

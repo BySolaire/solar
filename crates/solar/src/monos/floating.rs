@@ -308,6 +308,7 @@ impl Floating {
 }
 impl gpui::Render for Floating {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::theme::follow_interface_zoom(window, cx);
         let shell = self.owner.read(cx).owner.clone();
         // Defer until this root releases its render lease; the shell snapshots
         // all floating selections together with its own visible panes.
@@ -540,25 +541,28 @@ impl Monos {
         }
         let owner = cx.entity();
         let display = cx.primary_display();
+        // Zoomed like the main window (QA audit M10): the panel opens, and
+        // can shrink, only as far as its content needs at that zoom.
+        let zoom = crate::theme::interface_zoom(cx);
         let bounds = match &display {
             Some(display) => {
                 let area = display.visible_bounds();
-                let height = px(HEIGHT).min(area.size.height - px(2. * MARGIN));
+                let height = px(HEIGHT * zoom).min(area.size.height - px(2. * MARGIN));
                 // Each further panel steps down and left, as Tauri's do.
                 let offset = px((shown % 8) as f32 * 28.);
                 Bounds {
                     origin: point(
-                        area.origin.x + area.size.width - px(WIDTH + MARGIN) - offset,
+                        area.origin.x + area.size.width - px(WIDTH * zoom + MARGIN) - offset,
                         area.origin.y + px(MARGIN) + offset,
                     ),
-                    size: size(px(WIDTH), height),
+                    size: size(px(WIDTH * zoom), height),
                 }
             }
-            None => Bounds::centered(None, size(px(WIDTH), px(HEIGHT)), cx),
+            None => Bounds::centered(None, size(px(WIDTH * zoom), px(HEIGHT * zoom)), cx),
         };
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(370.), px(420.))),
+            window_min_size: Some(size(px(370. * zoom), px(420. * zoom))),
             titlebar: None,
             kind: WindowKind::PopUp,
             is_minimizable: false,
@@ -575,8 +579,7 @@ impl Monos {
             let result = cx.open_window(options, |window, cx| {
                 #[cfg(all(target_os = "macos", not(test)))]
                 crate::traffic_lights::floating_panel(window, true);
-                #[cfg(any(not(target_os = "macos"), test))]
-                let _ = window;
+                window.set_content_zoom(zoom, cx);
                 cx.new(|cx| {
                     let observation = cx.observe(&window_owner, |_, _, cx| cx.notify());
                     Floating {

@@ -234,6 +234,21 @@ pub(crate) const GLASS_PLATFORM: bool = cfg!(any(target_os = "macos", target_os 
 pub(crate) fn window_glass(p: &crate::settings::Preferences, system_light: bool) -> bool {
     GLASS_PLATFORM && p.theme != "light" && !(p.theme == "system" && system_light)
 }
+/// The interface zoom (View ▸ Zoom In / Out, 50–200%) as a window zoom.
+/// Every Solar window follows it, not only the main one (QA audit M10).
+pub(crate) fn interface_zoom(cx: &gpui::App) -> f32 {
+    cx.try_global::<crate::settings::Preferences>()
+        .map_or(1., |p| p.ui_scale.clamp(50, 200) as f32 / 100.)
+}
+/// Keeps a secondary window at the interface zoom; call it from the
+/// window's root render. The change lands after the frame, so layout never
+/// runs against a viewport that changes mid-draw.
+pub(crate) fn follow_interface_zoom(window: &mut gpui::Window, cx: &mut gpui::App) {
+    let zoom = interface_zoom(cx);
+    if (window.content_zoom() - zoom).abs() >= f32::EPSILON {
+        window.defer(cx, move |window, cx| window.set_content_zoom(zoom, cx));
+    }
+}
 /// What the compositor puts behind a window that does or doesn't paint glass.
 pub(crate) fn window_backdrop(glass: bool) -> gpui::WindowBackgroundAppearance {
     if glass && GLASS_PLATFORM {

@@ -870,15 +870,19 @@ impl QuickComposer {
             return;
         }
         let height = height.clamp(1., MAX_HEIGHT);
+        // The window's frame is in screen points; the content is zoomed
+        // (QA audit M10).
+        let zoom = window.content_zoom();
         #[cfg(all(target_os = "macos", not(test)))]
-        crate::traffic_lights::fit_height(window, cx, height as f64);
+        crate::traffic_lights::fit_height(window, cx, (height * zoom) as f64);
         #[cfg(any(not(target_os = "macos"), test))]
         let _ = cx;
         #[cfg(any(not(target_os = "macos"), test))]
         {
             let size = window.bounds().size;
-            if (f32::from(size.height) - height).abs() > 0.5 {
-                window.resize(gpui::size(size.width, px(height)));
+            if (f32::from(size.height) - height * zoom).abs() > 0.5 {
+                // `resize` takes content points and applies the zoom.
+                window.resize(gpui::size(size.width / zoom, px(height)));
             }
         }
     }

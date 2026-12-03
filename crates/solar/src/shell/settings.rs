@@ -370,7 +370,15 @@ impl Shell {
         crate::settings::apply_keybindings(&self.workspace.preferences, cx);
         // After the keymap, so the menu shows rebound shortcuts.
         crate::app_menu::install(&self.workspace.preferences, cx);
+        let zoom_changed = cx
+            .try_global::<crate::settings::Preferences>()
+            .is_some_and(|p| p.ui_scale != self.workspace.preferences.ui_scale);
         cx.set_global(self.workspace.preferences.clone());
+        // The floating panels and the quick composer follow the interface
+        // zoom on their next frame (QA audit M10).
+        if zoom_changed {
+            cx.refresh_windows();
+        }
         self.sync_right_panel(cx);
         if let Some(center) = crate::accounts::get(cx) {
             center.update(cx, |center, cx| {
