@@ -219,6 +219,15 @@ impl Monos {
     pub(crate) fn bind_window(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.parent_window = Some(window.window_handle());
         self.sync_status(cx);
+        // SOLAR_FLOAT_MONO=1 opens the first Mono's floating chat, as the
+        // menu bar does, where there is no menu bar to click (screen
+        // captures under Linux, tests/visual).
+        if std::env::var_os("SOLAR_FLOAT_MONO").is_some_and(|v| v == "1")
+            && !cfg!(test)
+            && let Some(first) = self.roster.monos.first().map(|m| m.id.clone())
+        {
+            self.open_floating(first, cx);
+        }
     }
     pub(super) fn sync_status(&mut self, _cx: &mut Context<Self>) {
         #[cfg(all(target_os = "macos", not(test)))]
