@@ -1238,7 +1238,7 @@ impl DiffView {
                         (
                             span.range.clone(),
                             HighlightStyle {
-                                color: Some(rgb(span.color).into()),
+                                color: Some(crate::syntax::code_ink(span.color)),
                                 ..Default::default()
                             },
                         )
