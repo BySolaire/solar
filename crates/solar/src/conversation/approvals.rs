@@ -35,7 +35,26 @@ impl State {
     }
 }
 
+/// How long after a keystroke the user counts as typing.
+const TYPING: std::time::Duration = std::time::Duration::from_secs(2);
+/// The keys as VoiceOver says them.
+#[cfg(target_os = "macos")]
+const ANSWER_KEYS: &str = "Command-Shift-E";
+#[cfg(not(target_os = "macos"))]
+const ANSWER_KEYS: &str = "Control-Shift-E";
+#[cfg(target_os = "macos")]
+const ALLOW_KEYS: &str = "Command-Return";
+#[cfg(not(target_os = "macos"))]
+const ALLOW_KEYS: &str = "Control-Return";
+
 impl Conversation {
+    /// Whether the user is writing in the composer: it has the keyboard and
+    /// a draft, or a keystroke changed it in the last `TYPING`.
+    fn typing(&self, window: &Window, cx: &App) -> bool {
+        self.input.focus_handle(cx).is_focused(window)
+            && (self.draft_has_value || self.typed_at.is_some_and(|at| at.elapsed() < TYPING))
+    }
+
     /// Puts the keyboard on what the agent asks, a question or a permission
     /// request, when the user comes to it from the waiting signal. Whether
     /// there was one.
@@ -74,10 +93,20 @@ impl Conversation {
             return div().into_any_element();
         };
         if arrived {
-            // The request takes the keyboard: Tab between its answers,
-            // Esc denies, Cmd-Return (Ctrl-Return) allows once.
-            let focus = focus.clone();
-            window.defer(cx, move |window, cx| window.focus(&focus, cx));
+            if self.typing(window, cx) {
+                // Typing: the keyboard stays in the composer, so no
+                // keystroke is lost and no Esc denies unread (QA N1). It is
+                // said, with the way to it.
+                crate::a11y::announce(&format!(
+                    "{} Press {ANSWER_KEYS} to answer.",
+                    approval.title
+                ));
+            } else {
+                // The request takes the keyboard: Tab between its answers,
+                // Esc denies, Cmd-Return (Ctrl-Return) allows once.
+                let focus = focus.clone();
+                window.defer(cx, move |window, cx| window.focus(&focus, cx));
+            }
         }
         let mut ink = shell_fill();
         ink.a = 1.;
@@ -123,7 +152,9 @@ impl Conversation {
             .track_focus(&focus)
             .role(Role::Group)
             .aria_label(approval.title.clone())
-            .aria_description("Esc denies. Command-Return allows once.")
+            .aria_description(format!(
+                "Esc denies. {ALLOW_KEYS} allows once. {ANSWER_KEYS} comes here."
+            ))
             .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
                 let stroke = &event.keystroke;
                 let command = stroke.modifiers.platform || stroke.modifiers.control;
@@ -284,18 +315,38 @@ mod tests {
                 );
             })
             .unwrap();
-        // No provider in this test: an answer only reports that nobody waits.
-        let declined = "The provider is no longer waiting for this approval";
-        for keys in ["escape", "cmd-enter"] {
-            window
-                .update(visual, |view, _, _| view.status = "Ready".into())
-                .unwrap();
+        // Esc denies and Cmd-Return allows once: the provider hears which
+        // (QA n4).
+        let (send, receive) = std::sync::mpsc::channel();
+        window
+            .update(visual, |view, _, cx| {
+                view.controls = Some(send);
+                view.approvals.push_back(request("r2", true));
+                cx.notify();
+            })
+            .unwrap();
+        for (keys, id) in [("escape", "r1"), ("secondary-enter", "r2")] {
             visual.simulate_keystrokes(keys);
-            window
-                .update(visual, |view, _, _| {
-                    assert_eq!(view.status.to_string(), declined, "{keys}")
-                })
-                .unwrap();
+            visual.refresh().unwrap();
+            visual.run_until_parked();
+            let control = receive.try_recv().expect(keys);
+            assert_eq!(control.id, id, "{keys}");
+            assert!(
+                matches!(
+                    (keys, control.decision),
+                    ("escape", Decision::Deny) | ("secondary-enter", Decision::Allow)
+                ),
+                "{keys}"
+            );
+            assert!(receive.try_recv().is_err());
+            // The next request takes the keyboard in turn.
+            if id == "r1" {
+                window
+                    .update(visual, |view, w, cx| {
+                        assert!(view.approval_ui.focus(cx).is_focused(w))
+                    })
+                    .unwrap();
+            }
         }
         // Answered, the keyboard goes back to the composer.
         window
@@ -314,6 +365,78 @@ mod tests {
                 );
             })
             .unwrap();
+    }
+
+    #[gpui::test]
+    fn a_request_arriving_while_the_user_types_is_said_and_reached_with_its_keys(
+        cx: &mut TestAppContext,
+    ) {
+        // QA N1 (DC D1): no keystroke lost, no Esc that denies unread.
+        let window = conversation(cx);
+        cx.update(|cx| {
+            cx.bind_keys([gpui::KeyBinding::new(
+                "secondary-shift-e",
+                crate::shell::AnswerRequest,
+                None,
+            )])
+        });
+        let visual = &mut VisualTestContext::from_window(window.into(), cx);
+        visual.refresh().unwrap();
+        window
+            .update(visual, |view, w, cx| {
+                w.focus(&view.input.focus_handle(cx), cx)
+            })
+            .unwrap();
+        visual.simulate_input("Fix the");
+        visual.run_until_parked();
+        crate::a11y::take_spoken();
+        let (send, receive) = std::sync::mpsc::channel();
+        window
+            .update(visual, |view, _, cx| {
+                view.controls = Some(send);
+                view.approvals.push_back(request("r1", true));
+                cx.notify();
+            })
+            .unwrap();
+        visual.refresh().unwrap();
+        visual.run_until_parked();
+        window
+            .update(visual, |view, w, cx| {
+                assert!(view.input.focus_handle(cx).is_focused(w), "still typing");
+                assert!(!view.approval_ui.focus(cx).is_focused(w));
+            })
+            .unwrap();
+        assert_eq!(
+            crate::a11y::take_spoken(),
+            [format!("Run a command? Press {ANSWER_KEYS} to answer.")]
+        );
+        visual.simulate_input(" bug");
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert!(
+            receive.try_recv().is_err(),
+            "Esc in the composer denies nothing"
+        );
+        window
+            .update(visual, |view, _, cx| {
+                assert_eq!(view.approvals.len(), 1);
+                assert!(view.input.read(cx).content.contains("Fix the bug"));
+            })
+            .unwrap();
+        // ⇧⌘E goes to it; there Esc denies.
+        visual.simulate_keystrokes("secondary-shift-e");
+        visual.run_until_parked();
+        window
+            .update(visual, |view, w, cx| {
+                assert!(view.approval_ui.focus(cx).is_focused(w))
+            })
+            .unwrap();
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert!(matches!(
+            receive.try_recv().unwrap().decision,
+            Decision::Deny
+        ));
     }
 
     #[gpui::test]

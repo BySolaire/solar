@@ -16,6 +16,10 @@ impl Conversation {
         div()
             .id(id)
             .key_context("Session")
+            // ⇧⌘E: to the request that did not take the keyboard (QA N1).
+            .on_action(cx.listener(|this, _: &crate::shell::AnswerRequest, window, cx| {
+                this.focus_pending_request(window, cx);
+            }))
             .relative()
             .child(self.completion.read(cx).container_probe())
             .on_drag_move::<ExternalPaths>(cx.listener(
