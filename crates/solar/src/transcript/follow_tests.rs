@@ -2162,7 +2162,7 @@ fn the_line_being_read_never_moves_back_down_as_work_folds(cx: &mut TestAppConte
     let mut t = 0u64;
     let mut events = script.into_iter().peekable();
     let mut next_at = 0u64;
-    let mut prev: Option<((usize, usize), f32)> = None;
+    let mut prev: Option<((usize, usize), f32, Instant)> = None;
     while t < 9000 {
         if let Some((delay, _, _)) = events.peek() {
             if t >= next_at + delay {
@@ -2190,15 +2190,21 @@ fn the_line_being_read_never_moves_back_down_as_work_folds(cx: &mut TestAppConte
                     .unwrap();
                 let top =
                     f32::from(view.list.bounds_for_item(ix).unwrap().top()) + view.follow.offset;
-                if let Some((key, previous)) = prev
+                let now = Instant::now();
+                if let Some((key, previous, at)) = prev
                     && key == row.key
                 {
+                    // Height lost below the line still eases it down, at most
+                    // about 1.5px per 16ms frame. That easing runs on real
+                    // time (up to 64ms a frame), so a slow frame on a busy
+                    // machine legitimately covers several frames' distance.
+                    let frames = (now.duration_since(at).as_secs_f32() * 1000. / 16.).clamp(1., 4.);
                     assert!(
-                        top <= previous + 1.5,
-                        "{key:?} moved back down at {t}ms: {previous} -> {top}"
+                        top <= previous + 1.5 * frames,
+                        "{key:?} moved back down at {t}ms: {previous} -> {top} in {frames:.1} frames"
                     );
                 }
-                prev = Some((row.key, top));
+                prev = Some((row.key, top, now));
             })
             .unwrap();
         std::thread::sleep(std::time::Duration::from_millis(16));
