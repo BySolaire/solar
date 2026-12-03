@@ -3121,3 +3121,48 @@ fn a_failed_turn_is_failed_and_an_absence_summarizes_it(cx: &mut TestAppContext)
     visual.refresh().unwrap();
     assert!(visual.debug_bounds("team-summary").is_none());
 }
+
+/// QA audit M10: the floating panel opens at the interface zoom, sized for
+/// it, and follows a later change like the main window.
+#[gpui::test]
+fn the_floating_panel_follows_the_interface_zoom(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    cx.update(|cx| {
+        cx.set_global(crate::settings::Preferences {
+            ui_scale: 150,
+            ..Default::default()
+        })
+    });
+    cx.update(|cx| {
+        s.manager
+            .update(cx, |m, cx| m.open_floating(s.id.clone(), cx))
+    });
+    cx.run_until_parked();
+    let panel = cx.update(|cx| s.manager.read(cx).floating[0]);
+    let zoom = |cx: &mut TestAppContext| {
+        panel
+            .update(cx, |_, w, _| (w.content_zoom(), w.viewport_size()))
+            .unwrap()
+    };
+    let (at_open, viewport) = zoom(cx);
+    assert_eq!(at_open, 1.5);
+    // The panel keeps its 440 pt of content at that zoom.
+    assert!(
+        (viewport.width - gpui::px(440.)).abs() < gpui::px(1.),
+        "{viewport:?}"
+    );
+    cx.update(|cx| {
+        cx.set_global(crate::settings::Preferences {
+            ui_scale: 200,
+            ..Default::default()
+        });
+        cx.refresh_windows();
+    });
+    cx.run_until_parked();
+    assert_eq!(zoom(cx).0, 2.);
+    assert_eq!(
+        cx.update(|cx| crate::theme::interface_zoom(cx)),
+        2.,
+        "the saved scale, clamped to 50–200%"
+    );
+}
