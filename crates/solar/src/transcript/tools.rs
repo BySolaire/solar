@@ -40,7 +40,7 @@ fn search_pill() -> Div {
         .px_2()
         .border_1()
         .border_color(content(0.))
-        .rounded(px(6.))
+        .rounded_control()
         .bg(content(0.06))
 }
 
@@ -316,7 +316,7 @@ impl TranscriptView {
                             })
                         })
                         .when(is_file, |d| {
-                            d.rounded(px(4.)).px_1().bg(content(0.06)).child(
+                            d.rounded_control().px_1().bg(content(0.06)).child(
                                 if shown.action == "List" {
                                     icon("folder", 16.).into_any_element()
                                 } else {
@@ -461,7 +461,7 @@ impl TranscriptView {
                                     } else {
                                         "chevron-right"
                                     },
-                                    14.,
+                                    geometry::ICON,
                                 )
                                 .text_color(if has_error {
                                     rgb(0xf87171).into()

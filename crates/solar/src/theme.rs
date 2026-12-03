@@ -1,3 +1,4 @@
+pub(crate) use crate::geometry::{self, Rounding};
 use gpui::{AnyElement, Div, Hsla, Role, Stateful, Svg, div, img, prelude::*, px, rgb, rgba, svg};
 // Shared appearance tokens. Interaction fills use translucent content ink
 // rather than opaque replacement greys.
@@ -31,14 +32,14 @@ pub(crate) fn attachment_thumbnail(source: impl Into<gpui::ImageSource>) -> gpui
         .max_w(px(36.))
         .max_h(px(36.))
         .flex_shrink_0()
-        .rounded_lg()
+        .rounded_row()
         .overflow_hidden()
         .child(
             img(source)
                 .size(px(36.))
                 .aspect_square()
                 .flex_shrink_0()
-                .rounded_lg()
+                .rounded_row()
                 .object_fit(gpui::ObjectFit::Cover),
         )
         .into_any_element()
@@ -734,7 +735,7 @@ pub(crate) fn title_tab_fill(selected: bool, hovered: bool) -> Hsla {
 pub(crate) fn title_tab_plate(selected: bool, hovered: bool) -> Div {
     div()
         .h(px(TAB_PLATE_HEIGHT))
-        .rounded_md()
+        .rounded_row()
         .pl(px(crate::tab_tile::tab_tile_inset()))
         .pr_2()
         .flex()
@@ -982,20 +983,15 @@ pub(crate) fn keyboard_reach(control: Stateful<Div>) -> Stateful<Div> {
         .tab_stop(true)
         .focus_visible(|s| s.border_color(content(0.55)))
 }
+/// The one icon button (lot E, F02): [`geometry::ICON_BUTTON`] square,
+/// [`geometry::ICON_BUTTON_RADIUS`], one hover and one pressed fill, the
+/// glyph in an [`geometry::ICON`] box.
 pub(crate) fn icon_button(
     id: &'static str,
     label: &'static str,
     path: &'static str,
 ) -> Stateful<Div> {
-    icon_button_hover(id, label, path, 0.1)
-}
-pub(crate) fn icon_button_hover(
-    id: &'static str,
-    label: &'static str,
-    path: &'static str,
-    hover_alpha: f32,
-) -> Stateful<Div> {
-    chrome_button(id, label, path, true, hover_alpha)
+    chrome_button(id, label, path, true)
 }
 pub(crate) fn icon_button_enabled(
     id: &'static str,
@@ -1003,14 +999,34 @@ pub(crate) fn icon_button_enabled(
     path: &'static str,
     enabled: bool,
 ) -> Stateful<Div> {
-    chrome_button(id, label, path, enabled, 0.1)
+    chrome_button(id, label, path, enabled)
+}
+/// The icon button's frame without a glyph, for a control that paints its
+/// own (a chevron that turns, a dot over the glyph): same square, corner and
+/// fills as [`icon_button`]. Its one hover brightens the ink too: don't add
+/// another `.hover` (GPUI allows one).
+pub(crate) fn icon_button_frame(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(Role::Button)
+        .cursor_pointer()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .size(px(geometry::ICON_BUTTON))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
+        .hover(|s| {
+            s.bg(content(geometry::ICON_BUTTON_HOVER))
+                .text_color(content(1.))
+        })
+        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
 }
 fn chrome_button(
     id: &'static str,
     label: &'static str,
     path: &'static str,
     enabled: bool,
-    hover_alpha: f32,
 ) -> Stateful<Div> {
     div()
         .id(id)
@@ -1022,18 +1038,22 @@ fn chrome_button(
         .flex_shrink_0()
         .items_center()
         .justify_center()
-        .size(px(24.))
-        .rounded_md()
+        .size(px(geometry::ICON_BUTTON))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .text_color(if enabled {
             content(0.5)
         } else {
             disabled_text(0.25)
         })
         .when(enabled, |d| {
-            d.hover(|s| s.bg(content(hover_alpha)).text_color(content(1.)))
+            d.hover(|s| {
+                s.bg(content(geometry::ICON_BUTTON_HOVER))
+                    .text_color(content(1.))
+            })
+            .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
         })
         .child(
-            icon(path, 14.)
+            icon(path, geometry::ICON)
                 .text_color(if enabled {
                     content(0.5)
                 } else {
@@ -1043,6 +1063,22 @@ fn chrome_button(
                     i.group_hover("chrome-button", |s| s.text_color(content(1.)))
                 }),
         )
+}
+/// A plain text tooltip.
+pub(crate) struct TextTip(pub gpui::SharedString);
+impl gpui::Render for TextTip {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        div()
+            .px(px(geometry::ROW_PADDING_X))
+            .py(px(4.))
+            .rounded(px(geometry::RADIUS_CONTROL))
+            .bg(pane_fill())
+            .border_1()
+            .border_color(content(0.15))
+            .text_size(px(12.))
+            .text_color(content(1.))
+            .child(self.0.clone())
+    }
 }
 // `.primary-action` paints with literal white and black, not theme ink.
 pub(crate) fn white(alpha: f32) -> Hsla {

@@ -84,7 +84,6 @@ impl Monos {
                             "plus",
                             !self.memory_adding,
                         )
-                        .size(px(28.))
                         .on_click(cx.listener(
                             move |this, _, window, cx| {
                                 if this.memory_adding {
@@ -150,7 +149,7 @@ impl Monos {
         div()
             .size(px(28.))
             .flex_shrink_0()
-            .rounded_md()
+            .rounded_control()
             .bg(content(0.06))
             .flex()
             .items_center()
@@ -213,7 +212,7 @@ impl Monos {
             .flex()
             .items_start()
             .gap_2p5()
-            .rounded_md()
+            .rounded_row()
             .bg(content(0.05))
             .px_2()
             .py_2()
@@ -268,7 +267,7 @@ impl Monos {
                 div()
                     .id(("mono-memory-fact", index))
                     .group("memory-fact")
-                    .rounded_md()
+                    .rounded_row()
                     .flex()
                     .items_center()
                     .hover(|s| s.bg(content(0.05)))

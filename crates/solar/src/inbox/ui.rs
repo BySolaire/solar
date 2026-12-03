@@ -23,7 +23,7 @@ fn plain_action(id: impl Into<SharedString>, label: impl Into<SharedString>) -> 
         .items_center()
         .justify_center()
         .gap(px(6.))
-        .rounded(px(6.))
+        .rounded_control()
         .text_size(px(12.))
         .text_color(content(0.7))
         .cursor_pointer()
@@ -66,7 +66,7 @@ fn icon_action_with(
         .items_center()
         .justify_center()
         .gap(px(6.))
-        .rounded(px(6.))
+        .rounded_control()
         .text_size(px(12.))
         .text_color(content(0.7))
         .cursor_pointer()
@@ -81,7 +81,7 @@ fn icon_action_with(
         .child(label.to_owned())
 }
 fn action_icon(name: &'static str, ink: Hsla) -> gpui::Svg {
-    icon(name, 14.).text_color(ink)
+    icon(name, geometry::ICON).text_color(ink)
 }
 pub(crate) fn relative_time(iso: &str) -> String {
     if model::timestamp_ms(iso) == 0 {
@@ -197,15 +197,15 @@ fn menu_row(
         .flex()
         .items_center()
         .gap(px(8.))
-        .rounded(px(6.))
+        .rounded_row()
         .text_size(px(12.))
         .text_color(content(0.8))
         .cursor_pointer()
         .hover(|s| s.bg(content(0.06)))
         .child(
             div()
-                .size(px(14.))
-                .when(checked, |d| d.child(icon("check", 14.))),
+                .size(px(geometry::ICON))
+                .when(checked, |d| d.child(icon("check", geometry::ICON))),
         )
         .child(div().flex_1().min_w_0().truncate().child(label))
 }
@@ -312,7 +312,7 @@ fn label_badge(label: &model::Label, compact: bool) -> Div {
         .filter(|_| label.color.trim().trim_start_matches('#').len() == 6);
     div()
         .max_w(px(if compact { 80. } else { 200. }))
-        .rounded(px(3.))
+        .rounded_control()
         .px(px(6.))
         .py(px(1.))
         .flex()
@@ -383,7 +383,7 @@ impl Inbox {
                     .items_center()
                     .justify_center()
                     .gap(px(6.))
-                    .rounded(px(6.))
+                    .rounded_control()
                     .text_size(px(12.))
                     .text_color(content(if self.state.source == *provider {
                         1.
@@ -417,12 +417,12 @@ impl Inbox {
                     .items_center()
                     .justify_center()
                     .gap(px(6.))
-                    .rounded(px(6.))
+                    .rounded_control()
                     .text_size(px(12.))
                     .text_color(content(0.4))
                     .hover(|s| s.bg(content(0.05)))
                     .child(self.connection_anchor.probe())
-                    .child(icon("plus", 14.))
+                    .child(icon("plus", geometry::ICON))
                     .when(connected.len() < 2, |d| {
                         d.child(div().truncate().child("Add connection"))
                     })
@@ -450,7 +450,7 @@ impl Inbox {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .child(icon("search", 12.))
+                    .child(icon("search", geometry::ICON))
                     .child(self.search.clone()),
             )
             .child(
@@ -458,7 +458,7 @@ impl Inbox {
                     .relative()
                     .child(self.filter_anchor.probe())
                     .when(self.filters_open || self.filters_active(), |d| {
-                        d.bg(content(0.1))
+                        d.bg(content(geometry::ICON_BUTTON_PRESSED))
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.filters_open = !this.filters_open;
@@ -595,7 +595,7 @@ impl Inbox {
                     .aria_label(item.title.clone())
                     .px(px(10.))
                     .py(px(8.))
-                    .rounded(px(6.))
+                    .rounded_row()
                     .border_1()
                     .border_color(content(0.))
                     .cursor_pointer()
@@ -928,7 +928,6 @@ impl Inbox {
                                                 "Copy branch name",
                                                 "response-copy",
                                             )
-                                            .size(px(18.))
                                             .on_click(
                                                 move |_, _, cx| {
                                                     cx.write_to_clipboard(
@@ -1011,7 +1010,7 @@ impl Inbox {
                                     .relative()
                                     .border_1()
                                     .border_color(content(0.1))
-                                    .child(icon("chevron-down", 12.))
+                                    .child(icon("chevron-down", geometry::ICON))
                                     .child(self.project_anchor.probe())
                                     .on_click(cx.listener(
                                         |this, _, _, cx| {
@@ -1147,7 +1146,7 @@ impl Inbox {
                 action_icon("check", COPIED).with_animation(
                     ("inbox-copied-tick", press),
                     Animation::new(COPIED_POP).with_easing(|t| 1. - (1. - t).powi(3)),
-                    |svg, t| svg.size(px(14. * (0.5 + 0.5 * t))).opacity(t),
+                    |svg, t| svg.size(px(geometry::ICON * (0.5 + 0.5 * t))).opacity(t),
                 ),
                 COPIED,
             )
@@ -1177,7 +1176,7 @@ impl Inbox {
                         .h(px(28.))
                         .flex()
                         .items_stretch()
-                        .rounded(px(6.))
+                        .rounded_control()
                         .bg(content(1.))
                         .text_color(shell_fill())
                         .child(self.action_anchor.probe())
@@ -1216,7 +1215,9 @@ impl Inbox {
                                 .border_l_1()
                                 .border_color(shell_fill().opacity(0.2))
                                 .cursor_pointer()
-                                .child(icon("chevron-down", 12.).text_color(shell_fill()))
+                                .child(
+                                    icon("chevron-down", geometry::ICON).text_color(shell_fill()),
+                                )
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if !this.acting {
                                         this.action_menu = !this.action_menu;
@@ -1418,7 +1419,7 @@ impl Inbox {
             .min_w_0()
             .flex_shrink_0()
             .when(!nested, |d| {
-                d.rounded(px(6.))
+                d.rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.05))
@@ -2029,7 +2030,6 @@ impl Inbox {
                                     )
                                     .child(
                                         icon_button("inbox-cancel-reply", "Cancel reply", "close")
-                                            .size(px(20.))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.reply = None;
                                                 this.post_error = None;
@@ -2040,7 +2040,7 @@ impl Inbox {
                         })
                         .child(
                             div()
-                                .rounded(px(6.))
+                                .rounded_popover()
                                 .border_1()
                                 .border_color(content(0.1))
                                 .bg(content(0.05))
@@ -2440,7 +2440,7 @@ impl Inbox {
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .rounded(px(6.))
+                .rounded_row()
                 .text_size(px(12.))
                 .text_color(content(0.7))
                 .cursor_pointer()
@@ -2493,7 +2493,7 @@ impl Inbox {
                     .w(px(440.))
                     .max_w_full()
                     .p(px(24.))
-                    .rounded(px(crate::modal::RADIUS))
+                    .rounded_card()
                     .border_1()
                     .border_color(content(crate::modal::BORDER))
                     .child(crate::modal::surface(crate::modal::RADIUS - 1.))
@@ -2539,7 +2539,7 @@ impl Inbox {
                             div()
                                 .px(px(10.))
                                 .py(px(8.))
-                                .rounded(px(6.))
+                                .rounded_control()
                                 .border_1()
                                 .border_color(content(0.1))
                                 .child(self.connect_url.clone()),
@@ -2550,7 +2550,7 @@ impl Inbox {
                             div()
                                 .px(px(10.))
                                 .py(px(8.))
-                                .rounded(px(6.))
+                                .rounded_control()
                                 .border_1()
                                 .border_color(content(0.1))
                                 .child(self.connect_email.clone()),
@@ -2561,7 +2561,7 @@ impl Inbox {
                             div()
                                 .px(px(10.))
                                 .py(px(8.))
-                                .rounded(px(6.))
+                                .rounded_control()
                                 .border_1()
                                 .border_color(content(0.1))
                                 .child(self.connect_token.clone()),
@@ -2683,7 +2683,7 @@ impl Inbox {
                     .w_full()
                     .px(px(8.))
                     .py(px(8.))
-                    .rounded(px(8.))
+                    .rounded_row()
                     .flex()
                     .items_start()
                     .gap(px(8.))

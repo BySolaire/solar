@@ -1540,7 +1540,7 @@ impl ReviewPane {
                                             .gap(px(crate::tab_tile::TAB_TILE_GAP))
                                             .pl(px(crate::tab_tile::tab_tile_inset()))
                                             .pr_2()
-                                            .rounded_md()
+                                            .rounded_row()
                                             .text_size(px(13.))
                                             .text_color(content(0.5))
                                             .child(crate::tab_tile::file_tile(
@@ -1578,11 +1578,11 @@ impl ReviewPane {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded_md()
+                        .rounded_control()
                         .cursor(CursorStyle::OpenHand)
                         .text_color(content(0.35))
                         .hover(|s| s.bg(content(0.05)).text_color(content(0.7)))
-                        .child(icon("grip-vertical", 14.))
+                        .child(icon("grip-vertical", geometry::ICON))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|_, event: &MouseDownEvent, _, cx| {
@@ -1677,7 +1677,7 @@ impl ReviewPane {
                             .gap(px(crate::tab_tile::TAB_TILE_GAP))
                             .pl(px(crate::tab_tile::tab_tile_inset()))
                             .pr(px(28.))
-                            .rounded_md()
+                            .rounded_row()
                             .text_size(px(13.))
                             .map(|d| {
                                 if active {
@@ -1724,15 +1724,16 @@ impl ReviewPane {
                             .absolute()
                             .right_1()
                             .top(gpui::relative(0.5))
-                            .mt(px(-10.))
-                            .size(px(20.))
+                            .mt(px(-geometry::ICON_BUTTON / 2.))
+                            .size(px(geometry::ICON_BUTTON))
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(4.))
+                            .rounded(px(geometry::ICON_BUTTON_RADIUS))
                             .when(!(active || hovered), |d| d.opacity(0.))
-                            .hover(|s| s.bg(content(0.1)))
-                            .child(icon("x", 12.))
+                            .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                            .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                            .child(icon("x", geometry::ICON))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();

@@ -276,7 +276,7 @@ impl History {
                         .on_action(cx.listener(|this, _: &CloseSearch, window, cx| {
                             this.close_search(window, cx)
                         }))
-                        .child(icon("search", 14.).text_color(content(0.45)))
+                        .child(icon("search", geometry::ICON).text_color(content(0.45)))
                         .child(
                             div()
                                 .flex_1()
@@ -290,7 +290,7 @@ impl History {
                                 "history-close-search",
                                 "Close history search",
                                 "x",
-                                12.,
+                                geometry::ICON,
                                 true,
                                 false,
                             )
@@ -320,7 +320,7 @@ impl History {
                                     "history-search",
                                     "Search history",
                                     "search",
-                                    14.,
+                                    geometry::ICON,
                                     true,
                                     false,
                                 )
@@ -333,7 +333,7 @@ impl History {
                                     "history-refresh",
                                     "Refresh history",
                                     "refresh-cw",
-                                    14.,
+                                    geometry::ICON,
                                     can_refresh,
                                     self.loading,
                                 )
@@ -491,6 +491,10 @@ impl History {
     }
 }
 
+/// A status spinner keeps its size; the command glyph it stands in for is
+/// [`geometry::ICON`].
+const SPINNER_SIDE: f32 = 14.;
+
 /// HistoryToolbar's 24px actions: 50% ink, 5% hover.
 fn header_action(
     id: &'static str,
@@ -505,16 +509,19 @@ fn header_action(
         .role(Role::Button)
         .aria_label(label)
         .group(id)
-        .size(px(24.))
+        .size(px(geometry::ICON_BUTTON))
         .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .when(!enabled, |d| d.opacity(0.4))
-        .when(enabled, |d| d.hover(|s| s.bg(content(0.05))))
+        .when(enabled, |d| {
+            d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+        })
         .child(if spinning {
-            spinner(id, path, side)
+            spinner(id, path, SPINNER_SIDE)
         } else {
             icon(path, side)
                 .text_color(content(0.5))

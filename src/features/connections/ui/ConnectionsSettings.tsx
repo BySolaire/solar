@@ -78,7 +78,7 @@ export function ConnectionsSettings() {
             setNotice(
               updatingMachine
                 ? `${next.machine.name} was updated and reconnected.`
-                : `${next.machine.name} is connected. To work on it, click + next to Projects in the project rail and choose Open folder on a machine.`,
+                : `${next.machine.name} is connected. To work on it, click + next to Projects in the project rail and choose Open remote folder.`,
             );
             setUpdatingMachine(undefined);
             setStatus((current) => ({

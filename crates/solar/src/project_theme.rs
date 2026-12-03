@@ -179,7 +179,7 @@ impl ThemeDialog {
                                     .flex()
                                     .items_center()
                                     .gap(px(6.))
-                                    .rounded_md()
+                                    .rounded_control()
                                     .border_1()
                                     .border_color(content(if selected { 0.35 } else { 0.1 }))
                                     .when(selected, |d| d.bg(content(0.08)))
@@ -446,7 +446,6 @@ impl Render for ThemeDialog {
                     )
                     .child(
                         icon_button("close-project-theme", "Close theme colors", "close")
-                            .size(px(28.))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Event::Close))),
                     ),
             )

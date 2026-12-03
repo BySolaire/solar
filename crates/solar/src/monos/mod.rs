@@ -1331,7 +1331,7 @@ impl Monos {
         }
         .when(has, |d| {
             d.child(
-                icon_button("new-mono", "New mono", "plus")
+                icon_button("new-mono", "New Mono", "plus")
                     .debug_selector(|| "sidebar-mono-button".into())
                     .size(px(20.))
                     // Centred on the sidebar's trailing column, with the
@@ -1355,21 +1355,21 @@ impl Monos {
                         .id("new-mono-row")
                         .debug_selector(|| "new-mono".into())
                         .role(Role::Button)
-                        .aria_label("New mono")
+                        .aria_label("New Mono")
                         .h(px(32.))
                         .when(original, |d| {
                             d.ml(px(6.)).mr_2().font_weight(gpui::FontWeight::MEDIUM)
                         })
                         .px_2()
-                        .rounded_md()
+                        .rounded_row()
                         .flex()
                         .items_center()
                         .gap_2()
                         .text_size(px(14.))
                         .text_color(content(0.5))
                         .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
-                        .child(icon("plus", 16.))
-                        .child("New mono")
+                        .child(icon("plus", geometry::ICON))
+                        .child("New Mono")
                         .on_click(cx.listener(move |this, _, w, cx| {
                             this.create(project.clone().into_iter().collect(), w, cx)
                         })),
@@ -1429,7 +1429,7 @@ impl Monos {
                     .when(original && !compact && index + 1 < count, |d| d.mb_px())
                     .when(compact, |d| d.w(px(32.)))
                     .px_2()
-                    .rounded_md()
+                    .rounded_row()
                     .relative()
                     .flex()
                     .items_center()
@@ -1443,6 +1443,11 @@ impl Monos {
                             .relative()
                             .flex_shrink_0()
                             .child(self.list_avatar(&mono, state, 16.))
+                            // Waiting: a badge on the avatar's corner, so the
+                            // name keeps its axis (lot E, F09).
+                            .when(state == "needs-you" && !original, |d| {
+                                d.child(avatar::waiting_badge())
+                            })
                             .when(original, |d| {
                                 d.child(
                                     div()
@@ -1463,11 +1468,6 @@ impl Monos {
                                 )
                             }),
                     )
-                    // The waiting marker, 5 pt after the avatar (the row's
-                    // gap is 8).
-                    .when(state == "needs-you" && !original, |d| {
-                        d.child(div().ml(px(-3.)).child(avatar::waiting_marker()))
-                    })
                     .when(!compact, |d| {
                         d.child(
                             div()
@@ -1633,16 +1633,16 @@ impl Monos {
                         .aria_label("Close Mono tab")
                         .absolute()
                         .right_1()
-                        .top(px(10.))
-                        .size(px(20.))
-                        .rounded_sm()
+                        .top(px(8.))
+                        .size(px(geometry::ICON_BUTTON))
+                        .rounded(px(geometry::ICON_BUTTON_RADIUS))
                         .flex()
                         .items_center()
                         .justify_center()
                         .opacity(0.)
                         .group_hover(group, |s| s.opacity(1.))
-                        .hover(|s| s.bg(content(0.1)))
-                        .child(icon("close", 12.))
+                        .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                        .child(icon("close", geometry::ICON))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();

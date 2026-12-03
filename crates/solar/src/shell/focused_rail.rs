@@ -9,7 +9,7 @@
 //! stays where it was and only the labels go. Sessions are not shown: they
 //! all wear their model's icon and could not be told apart.
 //!
-//! "Keep icons when collapsed" in Sidebar options turns it off, which brings
+//! "Collapse to icons" in Sidebar options turns it off, which brings
 //! back MonoCode's sidebar that hides entirely.
 use super::*;
 use crate::monos::icon_rail::{RAIL_TIP_DELAY, rail_tip};

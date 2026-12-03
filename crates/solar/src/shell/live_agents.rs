@@ -157,7 +157,7 @@ impl Shell {
                 .child(
                     div()
                         .overflow_hidden()
-                        .rounded_lg()
+                        .rounded_popover()
                         .bg(content(0.05))
                         .child(
                             div()
@@ -229,7 +229,7 @@ impl Shell {
                                             } else {
                                                 "chevron-down"
                                             },
-                                            12.,
+                                            geometry::ICON,
                                         )
                                         .text_color(content(0.5))
                                         .group_hover("live-agents-more", |s| {
@@ -319,7 +319,7 @@ impl Shell {
             .w_full()
             .flex()
             .flex_col()
-            .rounded_md()
+            .rounded_row()
             .px_2()
             .py_1p5()
             .when(selected, |d| d.bg(content(0.1)))

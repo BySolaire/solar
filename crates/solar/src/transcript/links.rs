@@ -198,7 +198,7 @@ impl TranscriptView {
                         .gap_3()
                         .px_3()
                         .py_2()
-                        .rounded(px(12.))
+                        .rounded_popover()
                         .border_1()
                         .border_color(rgb(0xf87171))
                         .bg(rgb(0x252525))

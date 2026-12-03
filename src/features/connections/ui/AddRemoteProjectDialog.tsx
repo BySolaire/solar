@@ -115,7 +115,7 @@ export function AddRemoteProjectDialog({
       <form
         role="dialog"
         aria-modal="true"
-        aria-label="Open folder on a machine"
+        aria-label="Open remote folder"
         onMouseDown={(event) => event.stopPropagation()}
         onSubmit={(event) => {
           event.preventDefault();
@@ -125,7 +125,7 @@ export function AddRemoteProjectDialog({
       >
         <div className="flex flex-col gap-1">
           <h2 className="text-[13px] font-medium leading-tight text-content">
-            Open folder on a machine
+            Open remote folder
           </h2>
           <p className="text-[12px] leading-snug text-content/55">
             Sessions in this project run on that machine, using its checkout and

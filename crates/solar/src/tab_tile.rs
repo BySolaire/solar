@@ -437,11 +437,15 @@ pub(crate) fn tile_ink() -> Hsla {
     }
 }
 
+/// A mark on a tab's tile: a picto of what the tab holds, not a command, so
+/// it keeps its size inside the 24 × 20 tile (lot E keeps entity pictos).
+pub(crate) const TILE_GLYPH: f32 = 14.;
+
 /// A file tab's tile: its type icon on a neutral tile, or the compare mark for a diff.
 pub(crate) fn file_tile(name: Option<&str>) -> Div {
     neutral_tile(match name {
-        Some(name) => crate::file_icons::file_type_glyph(name, 14., tile_ink()),
-        None => icon("git-compare", 14.)
+        Some(name) => crate::file_icons::file_type_glyph(name, TILE_GLYPH, tile_ink()),
+        None => icon("git-compare", TILE_GLYPH)
             .text_color(tile_ink())
             .into_any_element(),
     })
@@ -454,7 +458,7 @@ pub(crate) fn terminal_tile(agent: Option<&str>) -> Div {
         Some(provider) => mark_tile(
             &TAB_TILE,
             Face::provider(provider),
-            provider_glyph(provider, 14.),
+            provider_glyph(provider, TILE_GLYPH),
         ),
         None => mark_tile(
             &TAB_TILE,

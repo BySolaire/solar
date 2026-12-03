@@ -97,7 +97,7 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stat
         .flex_shrink_0()
         .items_center()
         .gap(px(6.))
-        .rounded_md()
+        .rounded_control()
         .border_1()
         .border_color(content(0.1))
         .px(px(10.))
@@ -111,12 +111,16 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stat
 }
 
 /// Borderless, square icon actions used by SkillsPage and MonoRow.
+/// A segmented control's padding: its options are concentric with it.
+const SEGMENT_INSET: f32 = 2.;
 pub(super) fn icon_action(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     path: &'static str,
-    side: f32,
-    icon_side: f32,
+    // Every icon action is the one icon button now, its glyph the one
+    // command glyph (lot E, F02, F10).
+    _side: f32,
+    _icon_side: f32,
     alpha: f32,
     disabled: bool,
 ) -> Stateful<Div> {
@@ -125,20 +129,22 @@ pub(super) fn icon_action(
         .role(Role::Button)
         .aria_label(label.into())
         .group("settings-icon-action")
-        .size(px(side))
+        .size(px(geometry::ICON_BUTTON))
         .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(if side == 20. { 4. } else { 6. }))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .text_color(content(alpha))
         .when(disabled, |d| d.opacity(0.4))
         .when(!disabled, |d| {
-            d.cursor_pointer()
-                .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
+            d.cursor_pointer().hover(|s| {
+                s.bg(content(geometry::ICON_BUTTON_HOVER))
+                    .text_color(content(1.))
+            })
         })
         .child(
-            icon(path, icon_side)
+            icon(path, geometry::ICON)
                 .text_color(content(alpha))
                 .when(!disabled, |i| {
                     i.group_hover("settings-icon-action", |s| s.text_color(content(1.)))
@@ -224,7 +230,7 @@ impl SettingsView {
             .child(
                 div()
                     .overflow_hidden()
-                    .rounded_xl()
+                    .rounded_popover()
                     .border_1()
                     .border_color(if flash {
                         solar_focus().unwrap_or_else(|| accent(0.6))
@@ -427,10 +433,10 @@ impl SettingsView {
             .grid_cols(options.len() as u16)
             .flex_shrink_0()
             .gap(px(2.))
-            .rounded_md()
+            .rounded_control()
             .border_1()
             .border_color(content(0.1))
-            .p(px(2.))
+            .p(px(SEGMENT_INSET))
             .text_size(px(12.))
             .line_height(px(16.))
             .children(options.iter().map(|&(option, text)| {
@@ -446,7 +452,7 @@ impl SettingsView {
                     .flex()
                     .justify_center()
                     .whitespace_nowrap()
-                    .rounded(px(5.))
+                    .rounded_inside(geometry::RADIUS_CONTROL, SEGMENT_INSET + geometry::HAIRLINE)
                     .px(px(10.))
                     .py_1()
                     .cursor_pointer()
@@ -612,7 +618,7 @@ impl SettingsView {
                     .items_center()
                     .justify_between()
                     .gap_2()
-                    .rounded_md()
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.05))
@@ -645,7 +651,7 @@ impl SettingsView {
                             .child(div().min_w_0().truncate().child(trigger_label)),
                     )
                     .child(
-                        icon("chevron-down-hi", 14.)
+                        icon("chevron-down-hi", geometry::ICON)
                             .text_color(content(0.5))
                             .when(open, |s| {
                                 s.with_transformation(gpui::Transformation::rotate(
@@ -695,7 +701,7 @@ impl SettingsView {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .rounded_lg()
+                            .rounded_row()
                             .px_2()
                             .py(px(6.))
                             .text_size(px(12.))
@@ -722,7 +728,7 @@ impl SettingsView {
                             })
                             .child(div().min_w_0().flex_1().truncate().child(text))
                             .when(is_selected, |d| {
-                                d.child(icon("check-hi", 14.).text_color(content(1.)))
+                                d.child(icon("check-hi", geometry::ICON).text_color(content(1.)))
                             })
                             .on_mouse_move(cx.listener(move |this, _, _, cx| {
                                 if this.select_active != ix {
@@ -747,11 +753,11 @@ impl SettingsView {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .rounded_md()
+                        .rounded_control()
                         .border_1()
                         .border_color(content(0.1))
                         .px_2()
-                        .child(icon("search-01", 14.).text_color(content(0.45)))
+                        .child(icon("search-01", geometry::ICON).text_color(content(0.45)))
                         .child(div().min_w_0().flex_1().child(self.select_filter.clone()))
                 });
                 let keys_change = change.clone();
@@ -856,7 +862,7 @@ impl SettingsView {
                 (
                     path.clone(),
                     SharedString::from(label.clone()),
-                    Some(icon("folder", 14.).into_any_element()),
+                    Some(icon("folder", geometry::ICON).into_any_element()),
                 )
             })
             .collect();
@@ -881,7 +887,7 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         secondary_button(id, label, false, self.discovery_loading)
-            .child(icon("refresh-cw", 14.))
+            .child(icon("refresh-cw", geometry::ICON))
             .child(label)
             .when(!self.discovery_loading, |d| {
                 d.on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))

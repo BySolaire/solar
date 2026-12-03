@@ -126,7 +126,7 @@ impl UsageFooter {
                 row.key
             )))
             .flex_shrink_0()
-            .rounded_lg()
+            .rounded_row()
             .bg(content(0.045))
             .border_1()
             .border_color(content(0.06))

@@ -197,19 +197,19 @@ pub(crate) const INDEX: &[(&str, Section, &str, &str)] = &[
     (
         "monos-enabled",
         Section::Monos,
-        "Show monos",
+        "Show Monos",
         "mono agent rail hide",
     ),
     (
         "rail-monos-pinned",
         Section::Monos,
-        "Pin monos to the icon rail",
+        "Pin Monos to the icon rail",
         "mono rail compact collapsed icons top divider project picker",
     ),
     (
         "mono-list",
         Section::Monos,
-        "Your monos",
+        "Your Monos",
         "mono reset soul name projects sessions sidebar visibility hidden show",
     ),
     (

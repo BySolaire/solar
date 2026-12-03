@@ -161,8 +161,9 @@ impl Shell {
         let classic = self.workspace.boxy_layout();
         let current = self.current_action().cloned();
         let menu_open = self.menu_open(&MenuTarget::Actions);
-        // Each part rounds fully inside the frame's 2px inset.
-        let outer = if classic { 6. } else { 10. };
+        // Each part is concentric with the frame, FRAME_INSET inside it: a
+        // pill in the new layout, the control corner in Classic.
+        const FRAME_INSET: f32 = 2.;
         let segment = |id: &'static str| {
             div()
                 .id(id)
@@ -170,7 +171,13 @@ impl Shell {
                 .h_full()
                 .flex()
                 .items_center()
-                .rounded(px(outer - 2.))
+                .map(|d| {
+                    if classic {
+                        d.rounded_inside(geometry::RADIUS_CONTROL, FRAME_INSET)
+                    } else {
+                        d.rounded_full()
+                    }
+                })
                 .cursor_pointer()
                 .text_color(content(0.4))
                 // The whole button lights up; the part under the pointer more.
@@ -188,7 +195,7 @@ impl Shell {
                     .gap(px(6.))
                     .max_w(px(180.))
                     .min_w_0()
-                    .child(icon(action.icon(), 12.).text_color(content(0.55)))
+                    .child(icon(action.icon(), geometry::ICON).text_color(content(0.55)))
                     .child(div().min_w_0().truncate().child(action.name.clone()))
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.run_action(&id, window, cx)),
@@ -198,7 +205,7 @@ impl Shell {
                 .aria_label("Add action")
                 .px(pad)
                 .gap(px(6.))
-                .child(icon("play", 12.).text_color(content(0.55)))
+                .child(icon("play", geometry::ICON).text_color(content(0.55)))
                 .child("Actions")
                 .on_click(
                     cx.listener(|this, _, window, cx| this.open_action_dialog(None, window, cx)),
@@ -211,7 +218,7 @@ impl Shell {
             .px(px(3.))
             .when(menu_open, |d| d.bg(content(0.08)).text_color(content(1.)))
             .child(self.actions_anchor.probe())
-            .child(icon("chevron-down", 12.).text_color(content(0.55)))
+            .child(icon("chevron-down", geometry::ICON).text_color(content(0.55)))
             .on_click(cx.listener(|this, _, window, cx| {
                 if this.menu_open(&MenuTarget::Actions) {
                     this.close_menu(cx);
@@ -227,13 +234,19 @@ impl Shell {
                 .role(Role::Group)
                 .aria_label("Actions")
                 .h(px(20.))
-                .p(px(2.))
+                .p(px(FRAME_INSET))
                 .gap(px(1.))
                 .flex()
                 .flex_shrink_0()
                 .items_stretch()
                 .whitespace_nowrap()
-                .rounded(px(outer))
+                .map(|d| {
+                    if classic {
+                        d.rounded_control()
+                    } else {
+                        d.rounded_full()
+                    }
+                })
                 .when(menu_open, |d| d.bg(content(0.06)))
                 .hover(|s| s.bg(content(0.06)))
                 .child(main)
@@ -375,7 +388,7 @@ impl Shell {
                 .when(!multiline, |d| d.h(px(36.)).flex().items_center())
                 .when(multiline, |d| d.py(px(8.)))
                 .px(px(10.))
-                .rounded_md()
+                .rounded_control()
                 .border_1()
                 .border_color(content(0.1))
                 .bg(content(0.05))
@@ -401,7 +414,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_md()
+                    .rounded_control()
                     .border_1()
                     .cursor_pointer()
                     .map(|d| {

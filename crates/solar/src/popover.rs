@@ -1,6 +1,7 @@
 // Anchored popovers and menus, ported from src/shared/ui/Popover.tsx, its
 // placement math in src/shared/lib/popover.ts, and the row/keyboard model of
 // src/features/files/ui/ExplorerMenu.tsx.
+use crate::geometry;
 use crate::theme::*;
 use gpui::{
     AnyElement, AnyView, App, Bounds, BoxShadow, Context, Corners, DispatchPhase, Display, Element,
@@ -281,7 +282,7 @@ type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
 const MENU_IN: f32 = 0.17;
 const MENU_TRAVEL: f32 = 8.;
 const SUBMENU_GAP: f32 = 4.;
-const RADIUS: f32 = 12.;
+const RADIUS: f32 = geometry::RADIUS_POPOVER;
 // GlassBackdrop's backdrop-blur-xl.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 const BLUR: f32 = 24.;
@@ -324,6 +325,8 @@ pub(crate) struct Popover {
     animate: bool,
     /// Without a fixed width, the card hugs its content between these.
     fit: (Option<f32>, Option<f32>),
+    /// The column the card must stay in, and its row inset (lot E, F07).
+    column: Option<(Bounds<Pixels>, f32, bool)>,
     children: Vec<AnyElement>,
 }
 pub(crate) fn popover(id: impl Into<ElementId>, anchor: Anchor) -> Popover {
@@ -340,6 +343,7 @@ pub(crate) fn popover(id: impl Into<ElementId>, anchor: Anchor) -> Popover {
         modal_classic: None,
         animate: true,
         fit: (None, None),
+        column: None,
         children: Vec::new(),
     }
 }
@@ -420,6 +424,19 @@ impl Popover {
         self.on_dismiss = Some(Rc::new(f));
         self
     }
+    /// Keeps the card inside `column` (a sidebar's), its left edge on the
+    /// rows' left edge `inset` in, never past the column's hairline (lot E,
+    /// F07). Without measured bounds yet, nothing changes.
+    pub(crate) fn within(mut self, column: &AnchorSlot, inset: f32) -> Self {
+        self.column = column.get().map(|b| (b, inset, true));
+        self
+    }
+    /// Like [`Popover::within`], but the card keeps its own placement and is
+    /// only moved back inside the column (a centred tooltip, F15).
+    pub(crate) fn inside(mut self, column: &AnchorSlot, inset: f32) -> Self {
+        self.column = column.get().map(|b| (b, inset, false));
+        self
+    }
 }
 impl ParentElement for Popover {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
@@ -446,7 +463,7 @@ impl Popover {
     fn render_at(self, enter: f32, viewport: gpui::Size<Pixels>) -> impl IntoElement {
         let (viewport_width, viewport_height) = (viewport.width, viewport.height);
         let radius = if self.modal_classic.is_some() {
-            16.
+            geometry::RADIUS_CARD
         } else {
             RADIUS
         };
@@ -480,9 +497,11 @@ impl Popover {
             .when_some(self.options.width, |d, w| d.w(px(w)))
             .when_some(self.fit.0, |d, w| d.min_w(px(w)))
             .when_some(self.fit.1, |d, w| {
-                d.max_w(px(
-                    w.min(f32::from(viewport_width) - self.options.padding * 2.)
-                ))
+                let room = match self.column {
+                    Some((column, inset, _)) => f32::from(column.size.width) - inset * 2.,
+                    None => f32::from(viewport_width) - self.options.padding * 2.,
+                };
+                d.max_w(px(w.min(room)))
             })
             .rounded(px(radius))
             .opacity(enter)
@@ -491,7 +510,7 @@ impl Popover {
             .child(
                 div()
                     .relative()
-                    .m(px(1.))
+                    .m(px(geometry::HAIRLINE))
                     .flex_1()
                     .min_h_0()
                     .flex()
@@ -516,6 +535,7 @@ impl Popover {
             ignore: self.ignore,
             on_dismiss: self.on_dismiss,
             consume_outside_press: self.consume_outside_press,
+            column: self.column,
         })
         .with_priority(self.priority)
     }
@@ -595,6 +615,7 @@ struct Placed {
     ignore: Vec<AnchorSlot>,
     on_dismiss: Option<Dismiss>,
     consume_outside_press: bool,
+    column: Option<(Bounds<Pixels>, f32, bool)>,
 }
 impl IntoElement for Placed {
     type Element = Self;
@@ -654,7 +675,21 @@ impl Element for Placed {
                 px(((viewport.1 - height) / 2.).max(0.)).round(),
             )
         } else {
-            point(px(placed.left).round(), px(top).round())
+            let left = match self.column {
+                // On the rows' left edge; if the card is wider than the
+                // room, its right edge stops at the column's.
+                Some((column, inset, pin)) => {
+                    let first = f32::from(column.left()) + inset;
+                    let last = f32::from(column.right()) - inset - f32::from(surface.width);
+                    if pin {
+                        first.min(last)
+                    } else {
+                        placed.left.min(last).max(first)
+                    }
+                }
+                None => placed.left,
+            };
+            point(px(left).round(), px(top).round())
         };
         let moving = target + entrance_offset(placed.side, self.progress);
         // One offset moves the glass, frame, content, clipping and hitboxes.
@@ -759,12 +794,10 @@ pub(crate) enum MenuStyle {
     Recent,
 }
 impl MenuStyle {
+    /// Inside the hairline: every menu's rows sit `menu.padding` from its
+    /// edge, so their corner is concentric with the card's (lot E, F04).
     fn padding(self) -> f32 {
-        match self {
-            Self::Group => 8.,
-            Self::Composer => 6.,
-            _ => 4.,
-        }
+        geometry::MENU_INNER_PADDING
     }
     /// Rows follow the keyboard highlight; the rest only react to hover.
     fn highlights(self) -> bool {
@@ -919,7 +952,7 @@ pub(crate) enum MenuEvent {
 /// A separate event so lazy flyouts can load without dismissing menu owners.
 pub(crate) struct MenuOpened(pub SharedString);
 
-const MENU_WIDTH: f32 = 228.;
+const MENU_WIDTH: f32 = geometry::MENU_MAX_WIDTH;
 /// Content-sized menus never shrink below this.
 const MENU_MIN_WIDTH: f32 = 160.;
 // Tailwind v4 reds.
@@ -1262,10 +1295,7 @@ impl Menu {
         let icon_size = self
             .row_metrics
             .map(|(_, size)| size)
-            .unwrap_or_else(|| match style {
-                MenuStyle::Group | MenuStyle::Access | MenuStyle::Git | MenuStyle::Filter => 14.,
-                _ => 16.,
-            });
+            .unwrap_or(geometry::ICON);
         let icon_ink = action.icon_color.unwrap_or(match style {
             MenuStyle::Group | MenuStyle::Switcher => content(0.55),
             MenuStyle::Access => content(0.7),
@@ -1307,7 +1337,9 @@ impl Menu {
             .flex_shrink_0()
             .w_full()
             .flex()
-            .px_2()
+            .px(px(geometry::ROW_PADDING_X))
+            // Concentric with the card: R12 − 4 = R8 in every style (F03, F04).
+            .rounded(px(geometry::MENU_ROW_RADIUS))
             .text_size(px(if style == MenuStyle::Git { 12. } else { 13. }))
             .text_color(ink)
             .when(dim, |d| d.opacity(0.4))
@@ -1315,7 +1347,6 @@ impl Menu {
                 MenuStyle::Explorer => d
                     .items_center()
                     .gap_3()
-                    .rounded(px(8.))
                     // Not 13px: `truncate` clips to the line box, and Windows'
                     // Segoe UI lost the bottom of g/y/p at the font's own size.
                     .line_height(px(16.))
@@ -1334,18 +1365,13 @@ impl Menu {
                 MenuStyle::Group => d
                     .items_center()
                     .gap(px(10.))
-                    .rounded(px(8.))
                     .min_h(px(32.))
                     .when(action.description.is_some(), |d| d.py_2()),
-                MenuStyle::Switcher => d.items_center().gap(px(10.)).rounded(px(6.)).h(px(32.)),
-                MenuStyle::Git | MenuStyle::Filter => {
-                    d.items_center().gap_2().rounded(px(8.)).h(px(28.))
-                }
-                MenuStyle::Settings => d.items_center().gap_2().rounded(px(8.)).h(px(36.)),
-                MenuStyle::Recent => d.items_center().gap_2().rounded(px(8.)).h(px(40.)),
-                MenuStyle::Composer | MenuStyle::Access => {
-                    d.items_start().gap(px(10.)).rounded(px(8.)).py_2()
-                }
+                MenuStyle::Switcher => d.items_center().gap(px(10.)).h(px(32.)),
+                MenuStyle::Git | MenuStyle::Filter => d.items_center().gap_2().h(px(28.)),
+                MenuStyle::Settings => d.items_center().gap_2().h(px(36.)),
+                MenuStyle::Recent => d.items_center().gap_2().h(px(40.)),
+                MenuStyle::Composer | MenuStyle::Access => d.items_start().gap(px(10.)).py_2(),
             })
             .when_some(self.row_metrics, |d, (height, _)| {
                 d.h(px(height)).gap(px(8.))
@@ -1405,7 +1431,10 @@ impl Menu {
                         MenuStyle::Settings => content(0.45),
                         _ => content(0.5),
                     };
-                    d.child(icon("chevron-right", 14.).text_color(chevron))
+                    // Its visible end on the shortcuts' axis (F05).
+                    d.child(
+                        menu_accessory(icon("menu-chevron", geometry::ICON)).text_color(chevron),
+                    )
                 } else if action.switch {
                     d.child(
                         div()
@@ -1426,19 +1455,13 @@ impl Menu {
                             ),
                     )
                 } else if action.checked && style == MenuStyle::Recent {
-                    d.child(icon("check", 14.).text_color(content(0.55)))
+                    d.child(menu_accessory(icon("check", geometry::ICON)).text_color(content(0.55)))
                 } else if action.checked && style != MenuStyle::Access {
                     d.child(
-                        icon(
-                            if in_submenu || style == MenuStyle::Explorer {
-                                "check"
-                            } else {
-                                "check-2"
-                            },
-                            14.,
-                        )
-                        .text_color(action.icon_color.unwrap_or(content(1.)))
-                        .when(rich, |i| i.mt(px(2.))),
+                        // One check, one stroke (icones-finition.md).
+                        menu_accessory(icon("check", geometry::ICON))
+                            .text_color(action.icon_color.unwrap_or(content(1.)))
+                            .when(rich, |i| i.mt(px(2.))),
                     )
                 } else if let Some(shortcut) = action.shortcut.clone() {
                     d.child(
@@ -1517,8 +1540,10 @@ impl Menu {
                 )
                 .child(text)
         });
+        // `flex: 1 1 auto`, not `flex-1`: a zero basis gave the label no
+        // width when the card sized itself, so it was cut at 182 (F07).
         div()
-            .flex_1()
+            .flex_auto()
             .min_w_0()
             .child(match &action.badge {
                 // The Orchestrator row's "v1" pill beside its title.
@@ -1633,7 +1658,7 @@ impl Render for Menu {
                         Some(width) => p.width(width),
                         None => p.max_width(MENU_WIDTH).min_width(MENU_MIN_WIDTH),
                     })
-                    .padding(4.)
+                    .padding(geometry::MENU_INNER_PADDING)
                     .child(
                         div()
                             .id("popover-submenu")
@@ -1749,6 +1774,11 @@ impl Render for Menu {
             .children(submenu)
     }
 }
+/// An accessory at the end of a menu row: its box ends on the shortcuts'
+/// axis, `menu.inset-right` from the card's edge.
+fn menu_accessory(glyph: gpui::Svg) -> gpui::Svg {
+    glyph.flex_shrink_0()
+}
 fn separator(ix: usize, style: MenuStyle) -> AnyElement {
     div()
         .id(("menu-separator", ix))
@@ -1796,11 +1826,14 @@ pub(crate) fn menu_popover(menu: &Entity<Menu>, anchor: Anchor, cx: &App) -> Pop
         .iter()
         .any(|item| matches!(item, MenuItem::Custom(..)));
     popover(("menu", menu.entity_id().as_u64() as usize), anchor)
+        // Plain menus fit their longest label up to `menu.width.max`, never
+        // cut below it (lot E, F07); a caller's width only sizes embedded
+        // views.
         .map(|p| {
-            if custom || m.style == MenuStyle::Filter {
+            if custom {
                 p.width(m.width)
             } else {
-                p.max_width(m.width).min_width(MENU_MIN_WIDTH.min(m.width))
+                p.max_width(MENU_WIDTH).min_width(MENU_MIN_WIDTH)
             }
         })
         .when(m.style == MenuStyle::Filter, |p| p.max_height(480.))

@@ -13,7 +13,7 @@ const FADE: Duration = Duration::from_millis(200);
 /// One page sliding in while the previous one slides out.
 const SLIDE: Duration = Duration::from_millis(260);
 const SLIDE_DISTANCE: f32 = 28.;
-const RADIUS: f32 = 12.;
+const RADIUS: f32 = geometry::RADIUS_POPOVER;
 
 pub(crate) struct Answered {
     pub id: String,
@@ -329,7 +329,7 @@ impl QuestionCard {
                         // the keyboard's mark moves nothing.
                         .px(px(9.))
                         .py(px(8.))
-                        .rounded(px(8.))
+                        .rounded_row()
                         .border_1()
                         .border_color(gpui::transparent_black())
                         .when(selected, |d| d.bg(content(0.05)))
@@ -374,7 +374,7 @@ impl QuestionCard {
                             d.child(
                                 div()
                                     .pt(px(4.))
-                                    .child(icon("check", 14.).text_color(content(0.7))),
+                                    .child(icon("check", geometry::ICON).text_color(content(0.7))),
                             )
                         })
                         .when(live, |d| {
@@ -498,20 +498,25 @@ impl QuestionCard {
         // Single choices advance on click; a typed or multiple answer needs a
         // button. A revisited page offers the way forward too.
         let proceed = ready && (item.multiple || typing || ix < self.reached || !item.allow_custom);
+        // The field sits FOOTER_INSET from the card's outer edge, hairline
+        // included, like a menu's rows: concentric with its bottom corners,
+        // R12 − 4 = R8 (lot E, F05).
+        const FOOTER_INSET: f32 = geometry::MENU_PADDING;
         div()
-            .m(px(6.))
+            .m(px(FOOTER_INSET - geometry::HAIRLINE))
             .mt(px(4.))
-            .pl(px(10.))
-            .pr(px(6.))
+            // Text and buttons keep their place: 17 and 13 from the card's edge.
+            .pl(px(17. - FOOTER_INSET))
+            .pr(px(13. - FOOTER_INSET))
             .py(px(6.))
-            .rounded(px(9.))
+            .rounded_inside(RADIUS, FOOTER_INSET)
             .bg(content(if typing { 0.06 } else { 0.04 }))
             .flex()
             .items_center()
             .gap(px(12.))
             .when(item.allow_custom, |d| {
                 d.child(badge(
-                    icon("pencil-line", 12.).text_color(content(0.6)),
+                    icon("pencil-line", geometry::ICON).text_color(content(0.6)),
                     false,
                 ))
                 .child(div().flex_1().min_w_0().child(field.clone()))
@@ -575,7 +580,7 @@ fn badge(child: impl IntoElement, filled: bool) -> impl IntoElement {
     div()
         .size(px(22.))
         .flex_shrink_0()
-        .rounded(px(6.))
+        .rounded_control()
         .flex()
         .items_center()
         .justify_center()
@@ -596,7 +601,7 @@ fn footer_button(
         .flex_shrink_0()
         .h(px(28.))
         .px(px(12.))
-        .rounded(px(7.))
+        .rounded_control()
         .flex()
         .items_center()
         .text_size(px(12.))
@@ -682,7 +687,7 @@ impl Render for QuestionCard {
             .aria_label(self.notification_label().to_owned())
             .relative()
             .w_full()
-            .rounded(px(RADIUS))
+            .rounded_popover()
             .border_1()
             .border_color(composer_border(true))
             .shadow(vec![gpui::BoxShadow {

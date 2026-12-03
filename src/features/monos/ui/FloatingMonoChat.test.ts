@@ -150,7 +150,7 @@ it("lists every Mono beside the chat and switches or adds from there", async () 
     to: "second",
   });
   await act(async () =>
-    rail.querySelector<HTMLButtonElement>('[aria-label="New mono"]')!.click(),
+    rail.querySelector<HTMLButtonElement>('[aria-label="New Mono"]')!.click(),
   );
   expect(native.invoke).toHaveBeenCalledWith("mono_chat_action", {
     monoId: "first",

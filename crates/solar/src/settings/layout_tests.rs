@@ -107,7 +107,7 @@ fn skills_document_has_its_own_full_height_pane_and_compact_actions(cx: &mut Tes
     ] {
         assert_eq!(
             visual.debug_bounds(id).unwrap().size,
-            size(px(20.), px(20.))
+            size(px(geometry::ICON_BUTTON), px(geometry::ICON_BUTTON))
         );
     }
     let source = visual
@@ -162,21 +162,31 @@ fn mono_mascot_is_beside_name_and_sidebar_switch_stays_visible(cx: &mut TestAppC
     let switch = visual
         .debug_bounds("settings-toggle-mono-sidebar-show")
         .unwrap();
-    let reset = visual.debug_bounds("settings-mono-reset").unwrap();
+    // Reset lives in the row's "···" menu, before the switch (lot E, F08).
+    let more = visual.debug_bounds("settings-mono-more").unwrap();
     assert_eq!(mascot.size, size(px(16.), px(16.)));
+    assert_eq!(
+        more.size,
+        size(px(geometry::ICON_BUTTON), px(geometry::ICON_BUTTON))
+    );
     assert_eq!(switch.size, size(px(36.), px(20.)));
     let name = visual.debug_bounds("settings-mono-name").unwrap();
     assert!(mascot.right() < name.left());
     assert!(mascot.left() < px(200.));
     assert!(switch.left() > px(800.));
-    assert!(switch.right() <= reset.left());
-    assert!(reset.right() <= px(1200.));
+    assert!(more.right() <= switch.left());
+    assert!(switch.right() <= px(1200.));
+    // One column title for the switches, not a label on every row.
+    assert!(visual.debug_bounds("settings-mono-column-title").is_some());
     assert!((mascot.top() - switch.top()).abs() < px(4.));
     assert!(
         visual
             .debug_bounds("settings-toggle-mono-sidebar-folders")
             .is_none()
     );
+    visual.simulate_click(more.center(), Default::default());
+    visual.run_until_parked();
+    let reset = visual.debug_bounds("menu-action-reset").unwrap();
     visual.simulate_click(reset.center(), Default::default());
     visual.run_until_parked();
     assert!(visual.debug_bounds("settings-management-dialog").is_some());

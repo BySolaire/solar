@@ -51,10 +51,10 @@ type Props = {
 };
 
 const SIDE_ITEMS: { id: DockSide; label: string }[] = [
-  { id: "bottom", label: "Dock Bottom" },
-  { id: "top", label: "Dock Top" },
-  { id: "left", label: "Dock Left" },
-  { id: "right", label: "Dock Right" },
+  { id: "bottom", label: "Dock bottom" },
+  { id: "top", label: "Dock top" },
+  { id: "left", label: "Dock left" },
+  { id: "right", label: "Dock right" },
 ];
 
 function sideIcon(side: DockSide) {

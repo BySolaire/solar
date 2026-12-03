@@ -413,6 +413,8 @@ impl Shell {
                     inbox_ask: false,
                     orchestration_worker: self.orchestration_worker(chat.summary.id),
                     conversation_focused: false,
+                    on_screen: false,
+                    mono: self.notice_mono(chat.summary.id, cx),
                 }
             })
             .collect();
@@ -456,6 +458,26 @@ impl Shell {
         }
     }
 
+    /// The request is in view already: its session or Mono page is open, or
+    /// the Team screen lists it (lot E, F01).
+    fn notice_on_screen(&self, id: i64, cx: &App) -> bool {
+        let mono = self
+            .monos
+            .as_ref()
+            .is_some_and(|monos| monos.read(cx).is_mono_session(id));
+        (mono && self.active_app_view == Some(crate::workspace::AppView::Team))
+            || self.notice_session_visible(id, cx)
+    }
+    /// The Mono whose session this is: its mascot and colour.
+    fn notice_mono(&self, id: i64, cx: &App) -> Option<(String, u32)> {
+        let monos = self.monos.as_ref()?.read(cx);
+        monos
+            .roster
+            .monos
+            .iter()
+            .find(|m| m.session_id == Some(id) || m.habit_sessions.contains(&id))
+            .map(|m| (m.mascot.clone(), m.color))
+    }
     pub(super) fn notice_session_visible(&self, id: i64, cx: &App) -> bool {
         if self.app_view_open() || self.settings.is_some() || self.search_page() {
             return false;
@@ -531,6 +553,8 @@ impl Shell {
                     && (self.workspace.active == Some(id) || mono_visible)
                     && self.notice_session_visible(id, cx)
                     && chat.composer_focused(window, cx),
+                on_screen: self.notice_on_screen(id, cx),
+                mono: self.notice_mono(id, cx),
             });
         }
         self.notification_state
@@ -1012,15 +1036,9 @@ impl Shell {
             })
             .when(state.layout.read(cx).is_visible(), |d| {
                 d.child(div().w(px(340.)).max_w_full().child(state.layout.clone()))
-            })
-            .when(!state.approvals.read(cx).is_empty(), |d| {
-                d.child(
-                    div()
-                        .w(px(360.))
-                        .max_w_full()
-                        .child(state.approvals.clone()),
-                )
             });
+        // Question and approval cards live in the main card's reserved zone
+        // (`workspace_content`), not over the view (lot E, F01).
         // Toasts remain actionable above dialogs, including Mono settings.
         gpui::deferred(stack).with_priority(110).into_any_element()
     }

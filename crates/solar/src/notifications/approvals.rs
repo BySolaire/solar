@@ -33,6 +33,12 @@ pub(crate) struct SessionInputs {
     pub orchestration_worker: bool,
     /// Active tab, focused pane, and focused composer must all match.
     pub conversation_focused: bool,
+    /// The request is already on screen (its session or Mono page, or the
+    /// Team screen for a Mono): no card repeats it (lot E, F01).
+    pub on_screen: bool,
+    /// The Mono behind the session, `(mascot, color)`: the card shows its
+    /// avatar, not the provider's logo (F01).
+    pub mono: Option<(String, u32)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -136,7 +142,11 @@ impl ApprovalNotices {
         self.track_pending(sessions);
         let previous = std::mem::take(&mut self.notices);
         for session in sessions {
-            if session.inbox_ask || session.orchestration_worker || session.conversation_focused {
+            if session.inbox_ask
+                || session.orchestration_worker
+                || session.conversation_focused
+                || session.on_screen
+            {
                 continue;
             }
             let Some(input) = session.notice() else {
@@ -199,7 +209,19 @@ impl Render for ApprovalNotices {
                                             .flex()
                                             .items_center()
                                             .gap_2()
-                                            .child(provider_icon(&session.provider, 16.))
+                                            .child(match &session.mono {
+                                                Some((mascot, color)) => {
+                                                    crate::monos::avatar::avatar(
+                                                        mascot,
+                                                        *color,
+                                                        "needs-you",
+                                                        16.,
+                                                        true,
+                                                    )
+                                                }
+                                                None => provider_icon(&session.provider, 16.)
+                                                    .into_any_element(),
+                                            })
                                             .child(
                                                 div()
                                                     .min_w_0()
@@ -260,7 +282,7 @@ impl Render for ApprovalNotices {
                                             .aria_label("Allow")
                                             .cursor_pointer()
                                             .flex_1()
-                                            .rounded_md()
+                                            .rounded_control()
                                             .px(px(10.))
                                             .py_1()
                                             .text_center()
@@ -289,7 +311,7 @@ impl Render for ApprovalNotices {
                                                 .aria_label("Deny")
                                                 .cursor_pointer()
                                                 .flex_1()
-                                                .rounded_md()
+                                                .rounded_control()
                                                 .px(px(10.))
                                                 .py_1()
                                                 .text_center()

@@ -565,11 +565,11 @@ impl TranscriptView {
                 .gap_2()
                 .h(px(32.))
                 .px_2p5()
-                .rounded(px(8.))
+                .rounded_row()
                 .text_size(px(13.))
                 .hover(|s| s.bg(content(0.05)))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(icon(glyph, 14.))
+                .child(icon(glyph, geometry::ICON))
                 .child(label)
         };
         let panel = div()

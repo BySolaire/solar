@@ -12,12 +12,17 @@ use gpui::{
 };
 use std::time::{Duration, Instant};
 
-const HEIGHT: f32 = 26.;
+/// Collapsed, the button is the icon-button square (geometry, lot E).
+const HEIGHT: f32 = geometry::ICON_BUTTON;
 /// The same soft corner square or pill: it widens, it never turns round.
-const RADIUS: f32 = 7.;
+const RADIUS: f32 = geometry::ICON_BUTTON_RADIUS;
 /// The collapsed square, and the glyph's slot inside the pill.
-const SQUARE: f32 = 26.;
-const GLYPH: f32 = 14.;
+const SQUARE: f32 = geometry::ICON_BUTTON;
+/// The stop mark's corner: part of the glyph, not a control.
+const STOP_RADIUS: f32 = 2.;
+/// The focus outline's offset from the face: the padding plus its border.
+const FOCUS_OFFSET: f32 = 2.;
+const GLYPH: f32 = geometry::ICON;
 const LABEL_GAP: f32 = 6.;
 const LABEL_SIZE: f32 = 12.;
 const PAD_RIGHT: f32 = 10.;
@@ -294,7 +299,7 @@ fn line(face: Face, ink: Hsla, open: f32) -> gpui::Div {
                 .child(if face.stop {
                     div()
                         .size(px(10.))
-                        .rounded(px(2.))
+                        .rounded(px(STOP_RADIUS))
                         .bg(ink)
                         .into_any_element()
                 } else {
@@ -390,7 +395,7 @@ pub(crate) fn button(
         .p(px(1.))
         .border_1()
         .border_color(gpui::transparent_black())
-        .rounded(px(RADIUS + 2.))
+        .rounded(px(RADIUS + FOCUS_OFFSET))
         .focus_visible(|s| s.border_color(focus_ring()))
         .child(face_box)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

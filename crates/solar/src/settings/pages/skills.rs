@@ -36,7 +36,7 @@ impl SettingsView {
                     .mb_2()
                     .px_2()
                     .py(px(6.))
-                    .rounded_md()
+                    .rounded_control()
                     .bg(content(0.1))
                     .child(name),
             )
@@ -55,7 +55,7 @@ impl SettingsView {
                             .aria_label(label)
                             .flex_1()
                             .min_w_0()
-                            .rounded_md()
+                            .rounded_control()
                             .px_2()
                             .py(px(6.))
                             .bg(content(if scope == value { 0.16 } else { 0.1 }))
@@ -113,7 +113,7 @@ impl SettingsView {
                             .aria_label("Cancel")
                             .px_2()
                             .py_1()
-                            .rounded_md()
+                            .rounded_control()
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .text_color(content(0.5))
@@ -133,7 +133,7 @@ impl SettingsView {
                             .aria_label("Create skill")
                             .px_2()
                             .py_1()
-                            .rounded_md()
+                            .rounded_control()
                             .bg(content(0.2))
                             .text_size(px(12.))
                             .line_height(px(16.))
@@ -257,11 +257,11 @@ impl SettingsView {
                                     .flex()
                                     .items_center()
                                     .gap_2()
-                                    .rounded_md()
+                                    .rounded_control()
                                     .border_1()
                                     .border_color(content(0.1))
                                     .px_2()
-                                    .child(icon("search-01", 14.))
+                                    .child(icon("search-01", geometry::ICON))
                                     .child(
                                         div().min_w_0().flex_1().child(self.skill_filter.clone()),
                                     ),
@@ -272,7 +272,7 @@ impl SettingsView {
                                     "Refresh skills",
                                     "refresh-cw",
                                     24.,
-                                    14.,
+                                    geometry::ICON,
                                     0.45,
                                     self.discovery_loading,
                                 )
@@ -316,7 +316,7 @@ impl SettingsView {
                 div()
                     .debug_selector(|| "settings-skill-form".into())
                     .mb_4()
-                    .rounded_lg()
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.03))
@@ -465,7 +465,7 @@ impl SettingsView {
                                         format!("Preview skill {name}"),
                                         "eye",
                                         20.,
-                                        12.,
+                                        geometry::ICON,
                                         0.4,
                                         false,
                                     )
@@ -483,7 +483,7 @@ impl SettingsView {
                                         format!("Copy path of {name}"),
                                         "copy",
                                         20.,
-                                        12.,
+                                        geometry::ICON,
                                         0.4,
                                         false,
                                     )
@@ -502,7 +502,7 @@ impl SettingsView {
                                         format!("Reveal {name} in file explorer"),
                                         "folder-open",
                                         20.,
-                                        12.,
+                                        geometry::ICON,
                                         0.4,
                                         false,
                                     )
@@ -516,7 +516,7 @@ impl SettingsView {
             list = list.child(
                 div()
                     .overflow_hidden()
-                    .rounded_lg()
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .children(rows),
@@ -630,7 +630,7 @@ impl SettingsView {
                                     "Close skill preview",
                                     "x",
                                     24.,
-                                    14.,
+                                    geometry::ICON,
                                     0.45,
                                     false,
                                 )
@@ -693,16 +693,18 @@ impl SettingsView {
         vec![layout.into_any_element()]
     }
     fn skill_mode_toggle(&self, source: bool, cx: &mut Context<Self>) -> AnyElement {
+        // The toggle's padding: its tabs are concentric with it.
+        const SEGMENT_INSET: f32 = 2.;
         div()
             .id("skill-document-mode")
             .role(Role::TabList)
             .aria_label("Markdown view")
             .flex()
-            .rounded_md()
+            .rounded_control()
             .border_1()
             .border_color(content(0.1))
             .bg(content(0.1))
-            .p(px(2.))
+            .p(px(SEGMENT_INSET))
             .children(
                 [(false, "Preview"), (true, "Source")]
                     .into_iter()
@@ -715,7 +717,10 @@ impl SettingsView {
                             .role(Role::Tab)
                             .aria_label(label)
                             .aria_selected(source == value)
-                            .rounded(px(4.))
+                            .rounded_inside(
+                                geometry::RADIUS_CONTROL,
+                                SEGMENT_INSET + geometry::HAIRLINE,
+                            )
                             .px_2()
                             .py(px(2.))
                             .text_size(px(11.))

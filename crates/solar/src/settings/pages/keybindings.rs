@@ -88,7 +88,7 @@ pub(crate) const BINDINGS: &[Binding] = &[
     Binding {
         command: "App: Toggle Mono",
         keys: "⌘I",
-        when: "Project with a mono",
+        when: "Project with a Mono",
         fixed: false,
     },
     Binding {
@@ -419,11 +419,11 @@ impl SettingsView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .rounded_md()
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.1))
                     .px_2()
-                    .child(icon("search-01", 14.))
+                    .child(icon("search-01", geometry::ICON))
                     .child(
                         div()
                             .min_w_0()
@@ -505,7 +505,7 @@ impl SettingsView {
                                     .flex()
                                     .items_center()
                                     .truncate()
-                                    .rounded_md()
+                                    .rounded_control()
                                     .border_1()
                                     .border_color(if recording {
                                         focus_or_accent()
@@ -540,11 +540,16 @@ impl SettingsView {
                                         .debug_selector(move || format!("reset-shortcut-{command}"))
                                         .role(Role::Button)
                                         .aria_label(format!("Reset {command} shortcut"))
-                                        .p_1()
-                                        .rounded_md()
+                                        .size(px(geometry::ICON_BUTTON))
+                                        .flex_shrink_0()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(geometry::ICON_BUTTON_RADIUS))
                                         .cursor_pointer()
-                                        .hover(|s| s.bg(content(0.1)))
-                                        .child(icon("rotate-ccw", 14.))
+                                        .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                                        .child(icon("rotate-ccw", geometry::ICON))
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.update(cx, |p| {
                                                 p.keybindings.remove(command);

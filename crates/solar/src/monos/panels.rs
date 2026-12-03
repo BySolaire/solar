@@ -153,7 +153,7 @@ pub(super) fn button(
         .gap_1p5()
         .px_2p5()
         .py_1p5()
-        .rounded_md()
+        .rounded_control()
         .text_size(px(12.))
         .text_color(content(0.8))
         .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
@@ -253,7 +253,7 @@ fn heading(title: &str, description: Option<&str>) -> Div {
 /// The outlined, rounded card each Sub-agents, Documents and Habits row sits in.
 pub(super) fn outlined<E: Styled + InteractiveElement>(element: E) -> E {
     element
-        .rounded_xl()
+        .rounded_popover()
         .border_1()
         .border_color(content(0.07))
         .bg(content(0.025))
@@ -325,7 +325,7 @@ fn sub_agent_card(agent: SubAgent) -> Stateful<Div> {
         div()
             .size(px(28.))
             .flex_shrink_0()
-            .rounded_md()
+            .rounded_control()
             .bg(content(0.06))
             .flex()
             .items_center()
@@ -408,7 +408,7 @@ fn sub_agent_card(agent: SubAgent) -> Stateful<Div> {
 }
 fn card() -> Div {
     div()
-        .rounded_xl()
+        .rounded_popover()
         .border_1()
         .border_color(content(0.04))
         .overflow_hidden()
@@ -427,7 +427,7 @@ pub(super) fn search_bar(field: Entity<Input>) -> Div {
         .flex()
         .items_center()
         .gap_2()
-        .child(icon("search", 12.))
+        .child(icon("search", geometry::ICON))
         .child(div().flex_1().min_w_0().child(field))
 }
 /// Whether `haystack` contains `query`, ignoring case and surrounding spaces.
@@ -589,7 +589,7 @@ impl gpui::Render for LookEditor {
                     .mb_2()
                     .px_2p5()
                     .py_1p5()
-                    .rounded_lg()
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.05))
@@ -621,7 +621,7 @@ impl gpui::Render for LookEditor {
                                     .flex_1()
                                     .min_w_0()
                                     .h(px(32.))
-                                    .rounded_md()
+                                    .rounded_row()
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -763,7 +763,7 @@ impl LookEditor {
                                     .h(px(48.))
                                     .flex_1()
                                     .min_w_0()
-                                    .rounded_lg()
+                                    .rounded_row()
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -1061,15 +1061,16 @@ impl Monos {
                     .role(Role::Button)
                     .aria_label("Hide overview")
                     .aria_toggled(gpui::Toggled::True)
-                    .size(px(24.))
+                    .size(px(geometry::ICON_BUTTON))
                     .flex_shrink_0()
-                    .rounded_md()
+                    .rounded(px(geometry::ICON_BUTTON_RADIUS))
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_color(content(1.))
-                    .hover(|s| s.bg(content(0.1)))
-                    .child(icon("sidebar-right", 14.).text_color(content(1.)))
+                    .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                    .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                    .child(icon("sidebar-right", geometry::ICON).text_color(content(1.)))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |_, _, _, cx| {
                         let owner = owner.clone();
@@ -1364,7 +1365,7 @@ impl Monos {
                         div()
                             .size(px(28.))
                             .flex_shrink_0()
-                            .rounded_md()
+                            .rounded_control()
                             .bg(content(0.06))
                             .flex()
                             .items_center()
@@ -1767,7 +1768,7 @@ impl Monos {
                                                     .gap(px(10.))
                                                     .px(px(10.))
                                                     .py(px(6.))
-                                                    .rounded_lg()
+                                                    .rounded_row()
                                                     .text_size(px(13.))
                                                     .line_height(px(20.))
                                                     .text_color(content(if section == tab {
@@ -1792,15 +1793,18 @@ impl Monos {
                                                                     "mono-settings-icon-{label}"
                                                                 )
                                                             })
-                                                            .size(px(14.))
+                                                            .size(px(geometry::ICON))
                                                             .flex_shrink_0()
-                                                            .child(icon(glyph, 14.).text_color(
-                                                                content(if section == tab {
-                                                                    1.
-                                                                } else {
-                                                                    0.65
-                                                                }),
-                                                            )),
+                                                            .child(
+                                                                icon(glyph, geometry::ICON)
+                                                                    .text_color(content(
+                                                                        if section == tab {
+                                                                            1.
+                                                                        } else {
+                                                                            0.65
+                                                                        },
+                                                                    )),
+                                                            ),
                                                     )
                                                     .child(
                                                         div()
@@ -1842,7 +1846,6 @@ impl Monos {
                                         "Close Mono settings",
                                         "close",
                                     )
-                                    .size(px(28.))
                                     .on_click(cx.listener(
                                         |this, _, _, cx| {
                                             this.save_open_file(cx);
@@ -1905,7 +1908,7 @@ impl Monos {
                 .h(px(28.))
                 .px_1p5()
                 .mx(px(-6.))
-                .rounded_md()
+                .rounded_control()
                 .flex()
                 .items_center()
                 .gap_2()
@@ -1920,18 +1923,18 @@ impl Monos {
             .child(div().flex().flex_col().items_center().pt_4().pb_6()
                 .child(div().id("mono-look").debug_selector(||"mono-look".into()).role(Role::Button)
                     .aria_label("Change mascot and color").relative().size(px(80.)).flex_shrink_0()
-                    .flex().items_center().justify_center().rounded_2xl().border_1().border_color(content(0.04))
+                    .flex().items_center().justify_center().rounded_card().border_1().border_color(content(0.04))
                     .bg(content(0.04)).hover(|s|s.bg(content(0.08)))
                     .child(self.settings_anchor.probe())
                     .child(avatar::avatar(&mono.mascot, mono.color, "idle", 48., false))
                     .on_click(cx.listener(move |this, _, w, cx|this.open_settings_look(&look,w,cx))))
                 .child(div().id("mono-name-field").debug_selector(||"mono-name-field".into()).mt_3().h(px(32.)).w(px(256.)).max_w_full().px_2().py_1p5()
-                    .rounded_md().font_weight(FontWeight::MEDIUM).hover(|s|s.bg(content(0.05))).child(name)))
+                    .rounded_control().font_weight(FontWeight::MEDIUM).hover(|s|s.bg(content(0.05))).child(name)))
             .child(heading("Model", None))
             .child(card()
                 .child(setting("Model",Some("What it thinks and replies with."),
                     div().id("mono-settings-model").role(Role::Button).aria_label(format!("Choose model, {model}"))
-                        .h(px(28.)).px_1p5().mx(px(-6.)).rounded_md().flex().items_center().gap_2()
+                        .h(px(28.)).px_1p5().mx(px(-6.)).rounded_control().flex().items_center().gap_2()
                         .text_size(px(12.)).text_color(content(0.85)).hover(|s|s.bg(content(0.06)))
                         .child(self.model_anchor.probe()).child(provider_icon(&provider,14.)).child(model)
                         .on_click(cx.listener(|this,_,w,cx|this.open_model_picker(w,cx))).into_any_element()))
@@ -1951,10 +1954,10 @@ impl Monos {
                 }))
                 .child(setting("Permissions",Some("What it may do without asking."),
                     div().id("mono-settings-access").role(Role::Button).aria_label(format!("Permissions, {}",mode.label()))
-                        .h(px(28.)).max_w(px(208.)).px_1p5().mx(px(-6.)).rounded_md().flex().items_center().gap_2()
+                        .h(px(28.)).max_w(px(208.)).px_1p5().mx(px(-6.)).rounded_control().flex().items_center().gap_2()
                         .text_size(px(12.)).text_color(content(0.85)).hover(|s|s.bg(content(0.06)))
-                        .child(self.access_anchor.probe()).child(icon(access_icon,14.).when(mode==AccessMode::FullAccess,|i|i.text_color(crate::theme::legible(rgb(0xffb900)))))
-                        .child(mode.label()).child(icon("chevron-down",12.))
+                        .child(self.access_anchor.probe()).child(icon(access_icon,geometry::ICON).when(mode==AccessMode::FullAccess,|i|i.text_color(crate::theme::legible(rgb(0xffb900)))))
+                        .child(mode.label()).child(icon("chevron-down",geometry::ICON))
                         .on_click(cx.listener(|this,_,w,cx|this.open_access_picker(w,cx))).into_any_element())
                     .border_t_1().border_color(content(0.04))))
             .child(heading("Projects",Some("It can see every session, note and folder in these.")))
@@ -1967,7 +1970,7 @@ impl Monos {
                     let group:SharedString=format!("mono-project-{ix}").into();
                     div().id(("mono-project",ix)).group(group.clone()).min_h(px(48.)).flex().items_center().gap_3().px_3().py_2()
                         .when(ix>0,|d|d.border_t_1().border_color(content(0.04)))
-                        .child(div().size(px(32.)).flex_shrink_0().rounded_lg().bg(content(0.05)).flex().items_center().justify_center()
+                        .child(div().size(px(32.)).flex_shrink_0().rounded_row().bg(content(0.05)).flex().items_center().justify_center()
                             .child(crate::project_settings::project_icon(&appearance,project,16.)))
                         .child(div().flex_1().min_w_0()
                             .child(div().text_size(px(13.)).line_height(px(20.)).text_color(content(0.9)).truncate().child(label))
@@ -1982,7 +1985,7 @@ impl Monos {
                     .text_size(px(13.)).text_color(content(0.55)).hover(|s|s.bg(content(0.04)).text_color(content(1.)))
                     .when(!mono.projects.is_empty(),|d|d.border_t_1().border_color(content(0.04)))
                     .child(self.projects_anchor.probe())
-                    .child(div().size(px(32.)).rounded_lg().border_1().border_color(content(0.15)).flex().items_center().justify_center().child(icon("plus",14.)))
+                    .child(div().size(px(32.)).rounded_row().border_1().border_color(content(0.15)).flex().items_center().justify_center().child(icon("plus",geometry::ICON)))
                     .child("Add project").on_click(cx.listener(move |this,_,w,cx|this.pick_project(&add,w,cx)))))
             .child(heading("Sessions it starts",None))
             .child(card()
@@ -1993,7 +1996,7 @@ impl Monos {
                     .border_t_1().border_color(content(0.04)))
                 .child(setting("Model",Some("For sessions it starts without naming one."),
                     div().id("mono-subsession-model").role(Role::Button).aria_label(format!("Model for sessions it starts, {}",sub.model_label))
-                        .h(px(28.)).px_1p5().mx(px(-6.)).rounded_md().flex().items_center().gap_2()
+                        .h(px(28.)).px_1p5().mx(px(-6.)).rounded_control().flex().items_center().gap_2()
                         .text_size(px(12.)).text_color(content(0.85)).hover(|s|s.bg(content(0.06)))
                         .child(self.subsession_model_anchor.probe())
                         .when_some(sub.provider,|d,kind|d.child(provider_icon(kind.id(),14.))).child(sub.model_label.clone())
@@ -2011,7 +2014,7 @@ impl Monos {
                     .when(mono.heartbeat_minutes==0,|d|d.opacity(0.4)).border_t_1().border_color(content(0.04))))
             .child(heading("Conversation",None))
             .child(card().child(setting("Reset conversation",Some("Clear all messages and start fresh. Its soul, memory and habits stay."),
-                div().id("mono-reset").role(Role::Button).aria_label("Reset").flex().items_center().px_3().py_1p5().rounded_md().text_size(px(12.)).border_1().border_color(content(0.04)).text_color(crate::theme::legible(rgb(0xff6467))).hover(|s|s.bg(rgb(0xfb2c36).opacity(0.1))).child("Reset")
+                div().id("mono-reset").role(Role::Button).aria_label("Reset").flex().items_center().px_3().py_1p5().rounded_control().text_size(px(12.)).border_1().border_color(content(0.04)).text_color(crate::theme::legible(rgb(0xff6467))).hover(|s|s.bg(rgb(0xfb2c36).opacity(0.1))).child("Reset")
                     .on_click(cx.listener(move |this,_,w,cx|this.reset_conversation(&reset,w,cx))).into_any_element())))
             .into_any_element()
     }
@@ -2034,7 +2037,7 @@ impl Monos {
                     .aria_selected(selected)
                     .px_2()
                     .py_0p5()
-                    .rounded_md()
+                    .rounded_control()
                     .text_size(px(12.))
                     .border_1()
                     .border_color(content(if selected { 0.2 } else { 0.06 }))
@@ -2130,7 +2133,7 @@ impl Monos {
                     MenuAction::new("background", "Background image")
                         .icon("image-add")
                         .into(),
-                    MenuAction::new("delete", "Delete mono…")
+                    MenuAction::new("delete", "Delete Mono…")
                         .icon("trash")
                         .danger()
                         .into(),

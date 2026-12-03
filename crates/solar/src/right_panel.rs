@@ -128,16 +128,19 @@ pub(crate) fn icon_action(
         .role(Role::Button)
         .aria_label(label.into())
         .group(group.clone())
-        .size(px(20.))
+        // The one icon button (lot E, F02).
+        .size(px(geometry::ICON_BUTTON))
         .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(4.))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .when(!enabled, |d| d.opacity(0.4))
-        .when(enabled, |d| d.hover(|s| s.bg(content(0.1))))
+        .when(enabled, |d| {
+            d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+        })
         .child(
-            icon(path, 14.)
+            icon(path, geometry::ICON)
                 .text_color(content(0.55))
                 .when(enabled, |i| {
                     i.group_hover(group, |s| s.text_color(content(1.)))
@@ -184,10 +187,30 @@ pub(crate) fn diff_stat_scale(available: f32, natural: f32) -> f32 {
     (available.max(0.) / natural.max(f32::EPSILON)).clamp(0.1, 1.)
 }
 
+/// At least one changed file or line (lot E, F11: no "+0 −0").
+pub(crate) fn has_changes(stats: Option<&solar_core::scm::DiffStats>) -> bool {
+    stats.is_some_and(|s| s.files > 0 || s.additions > 0 || s.deletions > 0)
+}
+
 pub(crate) fn diff_stat(
     stats: Option<&solar_core::scm::DiffStats>,
     width: f32,
 ) -> Stateful<gpui::Div> {
+    if !has_changes(stats) {
+        return div()
+            .id("project-diff-stat")
+            .debug_selector(|| "project-diff-stat".into())
+            .role(Role::Button)
+            .aria_label("Open Changes: no changes")
+            .size(px(geometry::ICON_BUTTON))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(geometry::ICON_BUTTON_RADIUS))
+            .text_color(content(0.5))
+            .child(icon("git-compare", geometry::ICON));
+    }
     let added = format_integer(stats.map_or(0, |s| s.additions.max(0)));
     let deleted = format_integer(stats.map_or(0, |s| s.deletions.max(0)));
     let scale = diff_stat_scale(width - 18., diff_stat_width(stats) - 18.);
@@ -206,7 +229,7 @@ pub(crate) fn diff_stat(
         .justify_end()
         .gap(px(6.))
         .px_1p5()
-        .rounded_md()
+        .rounded_control()
         .whitespace_nowrap()
         .text_size(px(10. * scale))
         .font_weight(FontWeight::MEDIUM)

@@ -97,7 +97,7 @@ impl SkillDocument {
                 .pb_6()
                 .child(
                     div()
-                        .rounded_lg()
+                        .rounded_popover()
                         .border_1()
                         .border_color(content(0.1))
                         .bg(content(0.03))
@@ -122,7 +122,7 @@ impl SkillDocument {
                                     } else {
                                         "chevron-right"
                                     },
-                                    14.,
+                                    geometry::ICON,
                                 ))
                                 .child("Skill metadata")
                                 .on_click(cx.listener(|this, _, _, cx| {
@@ -155,7 +155,7 @@ impl SkillDocument {
             Part::Code { fence, lines } => div()
                 .id(id.clone())
                 .overflow_x_scroll()
-                .rounded_lg()
+                .rounded_popover()
                 .border_1()
                 .border_color(content(0.1))
                 .bg(content(0.03))

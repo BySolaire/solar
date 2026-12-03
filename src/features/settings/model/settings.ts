@@ -196,19 +196,19 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   {
     id: "monos-enabled",
     section: "monos",
-    label: "Show monos",
+    label: "Show Monos",
     keywords: "mono agent rail hide",
   },
   {
     id: "rail-monos-pinned",
     section: "monos",
-    label: "Pin monos to the icon rail",
+    label: "Pin Monos to the icon rail",
     keywords: "mono rail compact collapsed icons top divider project picker",
   },
   {
     id: "mono-list",
     section: "monos",
-    label: "Your monos",
+    label: "Your Monos",
     keywords:
       "mono reset soul name projects sessions sidebar visibility hidden show",
   },
@@ -1171,7 +1171,7 @@ export const KEYBINDINGS: KeybindingRow[] = [
     when: "Always",
   },
   { command: "App: Switch Model", keys: `${MOD}.`, when: "Always" },
-  { command: "App: Toggle Mono", keys: `${MOD}I`, when: "Project with a mono" },
+  { command: "App: Toggle Mono", keys: `${MOD}I`, when: "Project with a Mono" },
   {
     command: "Composer: Toggle Workspace",
     keys: `${MOD}${SHIFT}G`,

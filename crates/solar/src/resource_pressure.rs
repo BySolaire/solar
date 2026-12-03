@@ -313,7 +313,6 @@ impl ResourceMonitor {
                     )
                     .child(
                         icon_button("close-running-work", "Close", "close")
-                            .size(px(28.))
                             .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
                     ),
             )
@@ -328,7 +327,7 @@ impl ResourceMonitor {
                             .flex()
                             .items_start()
                             .gap(px(10.))
-                            .rounded_lg()
+                            .rounded_popover()
                             .bg(content(0.04))
                             .px_3()
                             .py(px(10.))
@@ -484,7 +483,7 @@ impl ResourceMonitor {
                         div()
                             .size(px(24.))
                             .flex_shrink_0()
-                            .rounded_md()
+                            .rounded_control()
                             .bg(content(0.05))
                             .flex()
                             .items_center()
@@ -513,7 +512,7 @@ impl ResourceMonitor {
                                 .flex()
                                 .items_center()
                                 .gap(px(6.))
-                                .rounded_md()
+                                .rounded_control()
                                 .bg(content(0.06))
                                 .px(px(10.))
                                 .text_size(px(12.))
@@ -659,7 +658,7 @@ impl ResourceMonitor {
                         }
                     ))
                     .flex_shrink_0()
-                    .rounded_sm()
+                    .rounded_control()
                     .px(px(6.))
                     .py_1()
                     .text_size(px(11.))
@@ -706,7 +705,7 @@ impl Render for ResourceMonitor {
                     .h(px(20.))
                     .map(|d| {
                         if classic {
-                            d.px(px(6.)).rounded_md()
+                            d.px(px(6.)).rounded_control()
                         } else {
                             d.px_2().rounded_full()
                         }

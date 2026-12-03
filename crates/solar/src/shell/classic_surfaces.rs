@@ -44,7 +44,7 @@ impl Shell {
                     } else {
                         view.icon()
                     },
-                    14.,
+                    geometry::ICON,
                 )
                 .text_color(content(0.45)),
             )
@@ -103,12 +103,12 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap_1p5()
-                            .rounded_md()
+                            .rounded_control()
                             .text_size(px(12.))
                             .text_color(content(if open { 1. } else { 0.7 }))
                             .bg(content(if open { 0.1 } else { 0.05 }))
                             .hover(|s| s.bg(content(0.1)))
-                            .child(icon("dashboard", 14.))
+                            .child(icon("dashboard", geometry::ICON))
                             .child("Overview")
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(|this, _, window, cx| {

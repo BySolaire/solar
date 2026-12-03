@@ -11,7 +11,7 @@ use gpui::{
 };
 use std::time::Duration;
 
-pub(crate) const RADIUS: f32 = 16.;
+pub(crate) const RADIUS: f32 = crate::geometry::RADIUS_CARD;
 /// Backdrop blur behind the card, in points.
 #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 const BLUR: f32 = 24.;
@@ -164,7 +164,7 @@ fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<
         .justify_center()
         .h(px(32.))
         .px(px(14.))
-        .rounded(px(9.))
+        .rounded_control()
         .text_size(px(13.))
         .whitespace_nowrap()
         .child(label)

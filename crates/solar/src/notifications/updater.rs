@@ -350,14 +350,14 @@ pub(crate) fn row(entity: Entity<Updater>, cx: &App) -> gpui::AnyElement {
         )
         .into_any_element()
     } else {
-        icon("arrow-down-circle", 16.)
+        icon("arrow-down-circle", geometry::ICON)
             .text_color(primary_or_accent())
             .into_any_element()
     };
     let mut button = div()
         .id("install-native-update")
         .role(Role::Button)
-        .rounded(px(8.))
+        .rounded_row()
         .px_2()
         .py_2()
         .flex()

@@ -205,7 +205,7 @@ impl SettingsView {
                 div()
                     .h(px(36.))
                     .min_w_0()
-                    .rounded_lg()
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.15))
                     .bg(content(0.03))
@@ -489,7 +489,7 @@ impl SettingsView {
                                     this.connections.notice = if this.connections.updating.take().is_some() {
                                         format!("{} was updated and reconnected.", machine.name)
                                     } else {
-                                        format!("{} is connected. To work on it, click + next to Projects in the project rail and choose Open folder on a machine.", machine.name)
+                                        format!("{} is connected. To work on it, click + next to Projects in the project rail and choose Open remote folder.", machine.name)
                                     };
                                     this.connections.status.insert(machine.id.clone(), "Connected".into());
                                     for key in [TARGET, NAME, PORT] { this.clear_connection_field(key, cx); }
@@ -692,7 +692,7 @@ impl SettingsView {
                 .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("Your machines"))
                 .child(paragraph("Run agents on another computer and return to them from your laptop. The host keeps working when you close Solar here.").mt_1()))
             .when(!self.connections.adding, |d| d.child(
-                secondary_button("add-machine", "Add machine", false, disabled).child(icon("plus", 16.)).child("Add machine")
+                secondary_button("add-machine", "Add machine", false, disabled).child(icon("plus", geometry::ICON)).child("Add machine")
                     .on_click(cx.listener(|this, _, window, cx| {
                         if this.connections.busy || this.connections.revoking || this.ctx.remote.is_none() { return; }
                         this.connections.adding = true;
@@ -702,7 +702,7 @@ impl SettingsView {
         if !self.connections.machines.is_empty() {
             let mut list = div()
                 .mt_5()
-                .rounded_xl()
+                .rounded_popover()
                 .border_1()
                 .border_color(content(0.1))
                 .overflow_hidden();
@@ -739,7 +739,7 @@ impl SettingsView {
                             .child(secondary_button(SharedString::from(format!("reconnect-{id}")), "Reconnect", false, disabled)
                                 .child("Reconnect").on_click(cx.listener(move |this, _, _, cx| this.begin_connection(Some(reconnect_id.clone()), false, cx))))))
                         .child(secondary_button(SharedString::from(format!("remove-machine-{id}")), format!("Remove {}", machine.name), true, disabled)
-                            .child(icon("trash", 16.)).on_click(cx.listener(move |this, _, _, cx| {
+                            .child(icon("trash", geometry::ICON)).on_click(cx.listener(move |this, _, _, cx| {
                                 if this.connections.busy || this.connections.revoking { return; }
                                 this.connections.error.clear(); this.connections.removing = Some(remove_id.clone()); cx.notify();
                             }))))
@@ -750,7 +750,7 @@ impl SettingsView {
             page.push(
                 div()
                     .mt_5()
-                    .rounded_xl()
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.15))
                     .px_5()
@@ -767,9 +767,9 @@ impl SettingsView {
             let name = self.connection_field(NAME, "Name (optional)", disabled, cx);
             let port = self.connection_field(PORT, "SSH port", disabled, cx);
             let connect_disabled = disabled || self.connection_value(TARGET, cx).trim().is_empty();
-            page.push(div().mt_5().p_5().rounded_xl().border_1().border_color(content(0.1)).flex().flex_col().gap_4()
+            page.push(div().mt_5().p_5().rounded_popover().border_1().border_color(content(0.1)).flex().flex_col().gap_4()
                 .child(div().flex().justify_between().child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child("Connect through SSH"))
-                    .child(div().rounded_sm().bg(content(0.1)).px_2().py_1().text_size(px(11.)).text_color(content(0.6)).child("SSH")))
+                    .child(div().rounded_control().bg(content(0.1)).px_2().py_1().text_size(px(11.)).text_color(content(0.6)).child("SSH")))
                 .child(target).child(name)
                 .child(div().id("ssh-advanced").role(Role::Button).aria_label("Advanced SSH settings").text_size(px(12.)).text_color(content(0.5)).cursor_pointer()
                     .child(if self.connections.advanced { "▾ Advanced" } else { "▸ Advanced" })
@@ -794,7 +794,7 @@ impl SettingsView {
                 .child(self.connections.progress.probe())
                 .mt_5()
                 .p_5()
-                .rounded_xl()
+                .rounded_popover()
                 .border_1()
                 .border_color(content(0.1))
                 .flex()
@@ -873,7 +873,7 @@ impl SettingsView {
                     // Read by VoiceOver: plain text is not (QA B5).
                     .aria_label(self.connections.error.clone())
                     .mt_4()
-                    .rounded_lg()
+                    .rounded_popover()
                     .bg(red(0.05))
                     .p_3()
                     .text_size(px(12.))

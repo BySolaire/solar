@@ -1309,7 +1309,7 @@ impl TranscriptView {
                 .px(px(7. * scale))
                 .flex()
                 .items_center()
-                .rounded(px(8. * scale))
+                .rounded(px(geometry::RADIUS_ROW * scale))
                 .bg(content(0.17))
                 .border_1()
                 .border_color(content(0.1))
@@ -2042,7 +2042,7 @@ impl TranscriptView {
                                             "mono-pending-retry-{retry}"
                                         )))
                                         .role(Role::Button)
-                                        .rounded(px(4.))
+                                        .rounded_control()
                                         .px_1()
                                         .py(px(2.))
                                         .text_color(content(0.7))
@@ -2061,7 +2061,7 @@ impl TranscriptView {
                                             "mono-pending-discard-{discard}"
                                         )))
                                         .role(Role::Button)
-                                        .rounded(px(4.))
+                                        .rounded_control()
                                         .px_1()
                                         .py(px(2.))
                                         .text_color(content(0.7))
@@ -2193,13 +2193,20 @@ impl TranscriptView {
         let metrics = info.metrics.filter(|m| m.reported());
         // Reserve the full icon strip before the sibling clock is laid out.
         // Intrinsic flex measurement otherwise reports only its widest button.
-        let strip_width = if output.is_empty() { 14. } else { 44. }
-            + if self.side_question { 0. } else { 52. }
-            + if metrics.is_some() { 29. } else { 0. };
+        // In icon buttons: copy and note, handoff and second opinion, metrics.
+        const GAP: f32 = 4.;
+        const B: f32 = geometry::ICON_BUTTON;
+        let strip_width = if output.is_empty() { 14. } else { 2. * B + GAP }
+            + if self.side_question {
+                0.
+            } else {
+                2. * (GAP + B) + GAP
+            }
+            + if metrics.is_some() { GAP + B } else { 0. };
         let mut actions = div()
             .flex()
             .items_center()
-            .gap(px(4.))
+            .gap(px(GAP))
             .flex_shrink_0()
             .w(px(strip_width));
         if !output.is_empty() {
@@ -2336,7 +2343,6 @@ impl TranscriptView {
                     false,
                 )
                 .role(Role::Image)
-                .ml(px(3.))
                 .child(anchor.probe())
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                     this.action_hover(turn, "metrics", *hovered, cx)
@@ -4480,8 +4486,8 @@ impl TranscriptView {
             .w_full()
             .min_w_0()
             .overflow_hidden()
-            .rounded_t(px(if first { 10. } else { 0. }))
-            .rounded_b(px(if last { 10. } else { 0. }))
+            .when(first, |d| d.rounded_t(px(geometry::RADIUS_POPOVER)))
+            .when(last, |d| d.rounded_b(px(geometry::RADIUS_POPOVER)))
             .border_x_1()
             .when(first, |d| d.border_t_1())
             .when(last, |d| d.border_b_1())
@@ -5428,7 +5434,7 @@ impl TranscriptView {
                                     .mt_1()
                                     .px_1()
                                     .py(px(2.))
-                                    .rounded(px(4.))
+                                    .rounded_control()
                                     .text_size(px(12.))
                                     .line_height(px(16.))
                                     .text_color(content(0.6))
@@ -6035,7 +6041,7 @@ impl Render for TranscriptView {
                                         .text_color(content(0.7))
                                         .hover(|s| s.text_color(content(1.)).bg(content(0.04)))
                                         .child(floating_surface())
-                                        .child(icon("chevron-down", 16.))
+                                        .child(icon("chevron-down", geometry::ICON))
                                         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
                                             cx.stop_propagation()
                                         })

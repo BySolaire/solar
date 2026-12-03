@@ -1059,7 +1059,6 @@ fn header_button(
     id: &'static str,
     label: &'static str,
     glyph: &'static str,
-    side: f32,
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
@@ -1067,14 +1066,17 @@ fn header_button(
         .aria_label(label)
         .cursor_pointer()
         .flex_shrink_0()
-        .size(px(28.))
-        .rounded_md()
+        .size(px(geometry::ICON_BUTTON))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .flex()
         .items_center()
         .justify_center()
         .text_color(content(0.45))
-        .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
-        .child(icon(glyph, side))
+        .hover(|s| {
+            s.bg(content(geometry::ICON_BUTTON_HOVER))
+                .text_color(content(1.))
+        })
+        .child(icon(glyph, geometry::ICON))
 }
 
 /// The /btw panel's frame for one moment of its open or close motion.
@@ -1172,7 +1174,7 @@ impl Btw {
                     .flex_shrink_0()
                     .h(px(28.))
                     .max_w(px(240.))
-                    .rounded_md()
+                    .rounded_row()
                     .map(|d| {
                         if selected {
                             d.bg(content(0.1)).text_color(content(1.))
@@ -1193,7 +1195,7 @@ impl Btw {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .rounded_md()
+                            .rounded_row()
                             .pl(px(10.))
                             .pr(px(4.))
                             .text_size(px(12.))
@@ -1214,18 +1216,21 @@ impl Btw {
                             })
                             .cursor_pointer()
                             .mr(px(4.))
-                            .size(px(20.))
+                            .size(px(geometry::ICON_BUTTON))
                             .flex_shrink_0()
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(4.))
+                            .rounded(px(geometry::ICON_BUTTON_RADIUS))
                             .text_color(content(0.4))
-                            .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
+                            .hover(|s| {
+                                s.bg(content(geometry::ICON_BUTTON_HOVER))
+                                    .text_color(content(1.))
+                            })
                             .when(!selected, |d| {
                                 d.opacity(0.).group_hover(group, |s| s.opacity(1.))
                             })
-                            .child(icon("close", 12.))
+                            .child(icon("close", geometry::ICON))
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.remove(&remove_id, cx)),
                             ),
@@ -1257,7 +1262,7 @@ impl Btw {
                     .children(tabs),
             )
             .child(
-                header_button("btw-new", "New side question", "plus", 14.)
+                header_button("btw-new", "New side question", "plus")
                     .on_click(cx.listener(|this, _, _, cx| this.new_thread(cx))),
             )
             .child(
@@ -1265,7 +1270,6 @@ impl Btw {
                     "btw-close",
                     "Back to the conversation (Esc)",
                     "chevron-down",
-                    16.,
                 )
                 .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
             )
@@ -1304,7 +1308,7 @@ impl Btw {
                     .py(px(10.))
                     .border_1()
                     .border_color(red(0xf87171, 0.24))
-                    .rounded(px(10.))
+                    .rounded_popover()
                     .bg(red(0xf87171, 0.07))
                     .child(
                         div()
@@ -1338,13 +1342,13 @@ impl Btw {
                                 .flex()
                                 .items_center()
                                 .gap_1()
-                                .rounded_md()
+                                .rounded_control()
                                 .text_size(px(11.))
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .text_color(red(0xfee2e2, 0.8))
                                 .hover(|s| s.bg(red(0xfecaca, 0.1)).text_color(red(0xfef2f2, 1.)))
                                 .when(running, |d| d.opacity(0.5))
-                                .child(icon("refresh-cw", 12.))
+                                .child(icon("refresh-cw", geometry::ICON))
                                 .child("Retry")
                                 .on_click(cx.listener(|this, _, _, cx| this.retry(cx))),
                         )
@@ -1427,7 +1431,7 @@ impl Btw {
                                             .child(effort),
                                     )
                                 })
-                                .child(icon("chevron-down", 12.))
+                                .child(icon("chevron-down", geometry::ICON))
                                 .on_click(
                                     cx.listener(|this, _, window, cx| {
                                         this.model_picker(window, cx)

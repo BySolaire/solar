@@ -1542,8 +1542,8 @@ function SidebarComponent({
             kind: "item" as const,
             id: "link-work-item",
             label: menuSessions[0]?.linkedWorkItem
-              ? "Edit GitHub issue or PR link…"
-              : "Link GitHub issue or PR…",
+              ? "Edit issue or PR link…"
+              : "Link issue or PR…",
           },
         ]
       : []),
@@ -3605,7 +3605,7 @@ function CompactProjectRail({
   const pickerMonos = useMemo((): PickerMonos | undefined => {
     if (!monos) return undefined;
     return {
-      // Pinned Monos have their own buttons; the picker keeps "New mono".
+      // Pinned Monos have their own buttons; the picker keeps "New Mono".
       items: monosPinned ? [] : monoItems,
       activeId: monos.activeId,
       onOpen: monos.onOpen,

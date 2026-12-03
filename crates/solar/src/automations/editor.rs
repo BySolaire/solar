@@ -112,7 +112,7 @@ impl Automations {
             .relative()
             .h(px(28.))
             .px(px(8.))
-            .rounded(px(6.))
+            .rounded_control()
             .bg(content(0.1))
             .flex()
             .items_center()
@@ -134,11 +134,11 @@ impl Automations {
                         "full-access" => "shield",
                         _ => "sparkles",
                     },
-                    14.,
+                    geometry::ICON,
                 ))
             })
             .child(label)
-            .child(icon("chevron-down", 12.).text_color(content(0.45)))
+            .child(icon("chevron-down", geometry::ICON).text_color(content(0.45)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if matches!(field, Choice::Conversation)
                     && this
@@ -321,7 +321,7 @@ impl Automations {
                     .relative()
                     .role(Role::Button)
                     .aria_label(format!("Schedule: {prefix}"))
-                    .rounded(px(3.))
+                    .rounded_control()
                     .hover(|s| s.bg(content(0.05)))
                     .child(frequency_anchor.probe())
                     .child(prefix)
@@ -416,7 +416,7 @@ impl Automations {
                     div()
                         .w(px(80.))
                         .h(px(28.))
-                        .rounded(px(6.))
+                        .rounded_control()
                         .bg(content(0.1))
                         .px(px(8.))
                         .flex()
@@ -439,17 +439,21 @@ impl Automations {
                     .id(SharedString::from(format!("remove-trigger-{id}")))
                     .role(Role::Button)
                     .aria_label("Remove trigger")
-                    .size(px(28.))
+                    .size(px(geometry::ICON_BUTTON))
                     .flex_shrink_0()
-                    .rounded(px(6.))
+                    .rounded(px(geometry::ICON_BUTTON_RADIUS))
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_color(content(0.35))
                     .opacity(0.)
                     .group_hover("automation-trigger", |s| s.opacity(1.))
-                    .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
-                    .child(icon("close", 14.))
+                    .hover(|s| {
+                        s.bg(content(geometry::ICON_BUTTON_HOVER))
+                            .text_color(content(1.))
+                    })
+                    .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                    .child(icon("close", geometry::ICON))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(editor) = &mut this.editor {
                             editor
@@ -518,7 +522,7 @@ impl Automations {
                         "Run now"
                     },
                 )
-                .child(icon("queue-play", 13.))
+                .child(icon("queue-play", geometry::ICON))
                 .on_click(cx.listener(|this, _, _, cx| this.run(cx))),
             );
         }
@@ -610,7 +614,7 @@ impl Automations {
                                     .aria_label("Choose automation project")
                                     .px(px(8.))
                                     .h(px(26.))
-                                    .rounded(px(6.))
+                                    .rounded_control()
                                     .flex()
                                     .items_center()
                                     .gap(px(6.))
@@ -627,7 +631,10 @@ impl Automations {
                                             self.project_label(&draft.cwd)
                                         },
                                     ))
-                                    .child(icon("chevron-down", 12.).text_color(content(0.45)))
+                                    .child(
+                                        icon("chevron-down", geometry::ICON)
+                                            .text_color(content(0.45)),
+                                    )
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.choose_project(window, cx)
                                     })),
@@ -704,7 +711,7 @@ impl Automations {
         let triggers_section = div().child(section("Triggers")).child(
             div()
                 .mt(px(12.))
-                .rounded(px(6.))
+                .rounded_popover()
                 .border_1()
                 .border_color(content(0.1))
                 .when(!triggers.is_empty(), |d| {
@@ -733,7 +740,7 @@ impl Automations {
                         .text_color(content(0.55))
                         .hover(|s| s.bg(content(0.04)).text_color(content(1.)))
                         .child(self.trigger_anchor.probe())
-                        .child(icon("plus", 14.))
+                        .child(icon("plus", geometry::ICON))
                         .child("Add Trigger")
                         .when(triggers.len() >= 20, |d| d.opacity(0.4))
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -780,7 +787,7 @@ impl Automations {
                     .aria_label("Choose automation model")
                     .px(px(6.))
                     .h(px(26.))
-                    .rounded(px(6.))
+                    .rounded_control()
                     .flex()
                     .items_center()
                     .gap(px(4.))
@@ -794,7 +801,7 @@ impl Automations {
                     .when_some(effort_label, |d, effort| {
                         d.child(div().text_color(content(0.5)).child(effort))
                     })
-                    .child(icon("chevron-down", 12.).text_color(content(0.5)))
+                    .child(icon("chevron-down", geometry::ICON).text_color(content(0.5)))
                     .on_click(cx.listener(|this, _, window, cx| this.choose_model(window, cx))),
             );
         for (index, control) in self.model_controls.iter().enumerate().filter(|_| beside) {
@@ -836,7 +843,7 @@ impl Automations {
                 div()
                     .relative()
                     .mt(px(12.))
-                    .rounded(px(6.))
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.03))
@@ -909,7 +916,7 @@ impl Automations {
         let session = div().child(section("Session")).child(
             div()
                 .mt(px(12.))
-                .rounded(px(6.))
+                .rounded_popover()
                 .overflow_hidden()
                 .border_1()
                 .border_color(content(0.1))
@@ -951,7 +958,7 @@ impl Automations {
             .map(|(_, label)| label.clone())
             .unwrap_or_else(|| format!("{} minutes", draft.missed_run_grace_minutes));
         let advanced = div()
-            .rounded(px(6.))
+            .rounded_popover()
             .border_1()
             .border_color(content(0.1))
             .child(
@@ -989,7 +996,7 @@ impl Automations {
                         } else {
                             "chevron-down"
                         },
-                        14.,
+                        geometry::ICON,
                     ))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.advanced = !this.advanced;
@@ -1035,7 +1042,7 @@ impl Automations {
     fn render_history(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut table = div()
             .mt(px(12.))
-            .rounded(px(6.))
+            .rounded_popover()
             .overflow_hidden()
             .border_1()
             .border_color(content(0.1));

@@ -515,11 +515,12 @@ pub(super) fn marker(window: &mut Window, center: Point<Pixels>, side: f32, colo
 
 /// A legend swatch: a flat rounded square, like a bar's fill.
 pub(super) fn swatch(color: Hsla) -> gpui::Div {
+    use crate::geometry::Rounding;
     use gpui::{Styled, div};
     div()
         .size(px(10.))
         .flex_shrink_0()
-        .rounded(px(3.))
+        .rounded_control()
         .bg(color)
 }
 

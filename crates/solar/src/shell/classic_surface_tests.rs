@@ -61,9 +61,10 @@ impl Surface {
 
     fn icon_left(self, visual: &mut VisualTestContext) -> Pixels {
         let (label, offset) = match self {
-            Self::Search => ("app-search-field", 22.),
+            // A command glyph and its 8 pt gap (lot E: glyphs are 16).
+            Self::Search => ("app-search-field", geometry::ICON + 8.),
             Self::Mono => ("original-mono-name", 24.),
-            _ => ("classic-app-surface-title", 22.),
+            _ => ("classic-app-surface-title", geometry::ICON + 8.),
         };
         visual.debug_bounds(label).unwrap().left() - px(offset)
     }

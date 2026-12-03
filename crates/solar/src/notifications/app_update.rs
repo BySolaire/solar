@@ -66,7 +66,7 @@ impl Render for InstalledUpdateNotice {
             .role(Role::Status)
             .relative()
             .overflow_hidden()
-            .rounded(px(8.))
+            .rounded_row()
             .bg(content(0.12))
             .child(
                 div()
@@ -78,7 +78,7 @@ impl Render for InstalledUpdateNotice {
                     .w_full()
                     .items_start()
                     .gap(px(8.))
-                    .rounded(px(8.))
+                    .rounded_row()
                     .p(px(8.))
                     .pr(px(32.))
                     .hover(|s| s.bg(solar_wash(0.1).unwrap_or_else(|| accent_color().opacity(0.1))))
@@ -125,16 +125,20 @@ impl Render for InstalledUpdateNotice {
                     .absolute()
                     .right(px(4.))
                     .top(px(4.))
-                    .size(px(24.))
-                    .rounded(px(6.))
+                    .size(px(geometry::ICON_BUTTON))
+                    .rounded(px(geometry::ICON_BUTTON_RADIUS))
                     .cursor_pointer()
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_color(content(0.45))
-                    .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
+                    .hover(|s| {
+                        s.bg(content(geometry::ICON_BUTTON_HOVER))
+                            .text_color(content(1.))
+                    })
+                    .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(AppUpdateEvent::Dismiss)))
-                    .child(icon("x", 14.)),
+                    .child(icon("x", geometry::ICON)),
             )
             .into_any_element()
     }
@@ -289,12 +293,12 @@ impl Render for WhatsNew {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded(px(12.))
+            .rounded_card()
             .border_1()
             .border_color(content(0.1))
             .text_color(content(1.))
             .shadow_lg()
-            .child(super::surface::backdrop(12.))
+            .child(super::surface::backdrop(geometry::RADIUS_CARD))
             .child(
                 div()
                     .relative()
@@ -323,17 +327,10 @@ impl Render for WhatsNew {
                             ),
                     )
                     .child(
-                        div()
-                            .id("close-whats-new")
-                            .role(Role::Button)
+                        icon_button_frame("close-whats-new")
                             .aria_label("Close")
-                            .cursor_pointer()
-                            .size(px(24.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(WhatsNewEvent::Close)))
-                            .child(icon("x", 14.)),
+                            .child(icon("x", geometry::ICON)),
                     ),
             )
             .child(body.relative())

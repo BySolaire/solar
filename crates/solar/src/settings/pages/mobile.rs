@@ -42,7 +42,7 @@ const LINEUP: [(&str, u32); 9] = [
 ];
 /// Modal.tsx's medium, fitViewport panel and PairPhoneDialog.tsx's QR tile.
 const DIALOG_WIDTH: f32 = 560.;
-const DIALOG_RADIUS: f32 = 16.;
+const DIALOG_RADIUS: f32 = geometry::RADIUS_CARD;
 const QR_SIDE: f32 = 384.;
 const QR_PADDING: f32 = 14.;
 
@@ -327,7 +327,7 @@ impl SettingsView {
             page.push(
                 div()
                     .mt_5()
-                    .rounded_xl()
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.03))
@@ -346,7 +346,7 @@ impl SettingsView {
             page.push(
                 div()
                     .mt_5()
-                    .rounded_lg()
+                    .rounded_popover()
                     .bg(red(0.05))
                     .p_3()
                     .text_size(px(12.))
@@ -409,7 +409,7 @@ impl SettingsView {
                             )
                             .child(
                                 div()
-                                    .rounded_md()
+                                    .rounded_control()
                                     .border_1()
                                     .border_color(content(0.1))
                                     .bg(content(0.05))
@@ -446,7 +446,7 @@ impl SettingsView {
             )
             .child(
                 secondary_button("pair-phone", "Pair phone", false, !can_pair)
-                    .child(icon("plus", 16.))
+                    .child(icon("plus", geometry::ICON))
                     .child("Pair phone")
                     .when(can_pair, |d| {
                         d.on_click(cx.listener(|this, _, _, cx| this.pair_phone(cx)))
@@ -488,7 +488,7 @@ impl SettingsView {
         div()
             .mt_5()
             .overflow_hidden()
-            .rounded_xl()
+            .rounded_popover()
             .border_1()
             .border_color(if stuck {
                 let mut amber: gpui::Hsla = rgb(AMBER).into();
@@ -512,7 +512,7 @@ impl SettingsView {
         if status.devices.is_empty() {
             return div()
                 .mt_5()
-                .rounded_xl()
+                .rounded_popover()
                 .border_1()
                 .border_color(content(0.15))
                 .px_5()
@@ -528,7 +528,7 @@ impl SettingsView {
         div()
             .mt_5()
             .overflow_hidden()
-            .rounded_xl()
+            .rounded_popover()
             .border_1()
             .border_color(content(0.1))
             .flex()
@@ -755,7 +755,7 @@ impl SettingsView {
                                         .h(px(32.))
                                         .min_w_0()
                                         .flex_1()
-                                        .rounded_md()
+                                        .rounded_control()
                                         .border_1()
                                         .border_color(content(0.1))
                                         .px_2()
@@ -843,7 +843,7 @@ impl SettingsView {
             .size(px(qr_side))
             .flex_shrink_0()
             .overflow_hidden()
-            .rounded_2xl()
+            .rounded_card()
             .bg(rgb(0xffffff))
             .p(px(QR_PADDING))
             .when_some(qr, |d, qr| {
@@ -868,7 +868,7 @@ impl SettingsView {
                                 .debug_selector(|| "mobile-new-code-expired".into())
                                 .role(Role::Button)
                                 .aria_label("New code")
-                                .rounded_lg()
+                                .rounded_control()
                                 .bg(rgb(0x000000))
                                 .px_3()
                                 .py_2()
@@ -1057,29 +1057,31 @@ fn pairing_icon_action(
         .role(Role::Button)
         .aria_label(label)
         .group("pairing-icon-action")
-        .size(px(28.))
+        .size(px(geometry::ICON_BUTTON))
         .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(6.))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .when(disabled, |d| d.opacity(0.4))
         .when(!disabled, |d| {
-            d.cursor_pointer().hover(|s| s.bg(content(0.08)))
+            d.cursor_pointer()
+                .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
         })
         .child(if copied {
             // The tick grows in as the copy lands, like the Inbox's Copy link.
-            icon(path, 14.)
+            icon(path, geometry::ICON)
                 .text_color(crate::theme::legible(rgb(EMERALD)))
                 .with_animation(
                     "mobile-copied-tick",
                     Animation::new(Duration::from_millis(260))
                         .with_easing(|t| 1. - (1. - t).powi(3)),
-                    |svg, t| svg.size(px(14. * (0.5 + 0.5 * t))).opacity(t),
+                    |svg, t| svg.size(px(geometry::ICON * (0.5 + 0.5 * t))).opacity(t),
                 )
                 .into_any_element()
         } else {
-            icon(path, 14.)
+            icon(path, geometry::ICON)
                 .text_color(content(0.45))
                 .when(!disabled, |i| {
                     i.group_hover("pairing-icon-action", |s| s.text_color(content(1.)))

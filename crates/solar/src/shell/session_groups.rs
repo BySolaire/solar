@@ -453,9 +453,9 @@ impl Shell {
                 MenuAction::new(
                     "link-work-item",
                     if summary.work_item.is_some() {
-                        "Edit GitHub issue or PR link…"
+                        "Edit issue or PR link…"
                     } else {
-                        "Link GitHub issue or PR…"
+                        "Link issue or PR…"
                     },
                 )
                 .into(),
@@ -973,7 +973,7 @@ impl Shell {
                 .px_2()
                 .flex()
                 .items_center()
-                .rounded_sm()
+                .rounded_control()
                 .bg(content(0.1))
                 .border_1()
                 .border_color(outline)
@@ -995,7 +995,7 @@ impl Shell {
             return Some(if let Some(folder) = folder {
                 row.px_2()
                     .py(px(6.))
-                    .rounded_t_md()
+                    .rounded_t(px(geometry::RADIUS_ROW))
                     .bg(self.classic_group_fill(&Entry::Folder {
                         id: folder.id.clone(),
                         sessions: Vec::new(),
@@ -1007,7 +1007,7 @@ impl Shell {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(icon("chevron-down", 14.).text_color(content(0.5))),
+                            .child(icon("chevron-down", geometry::ICON).text_color(content(0.5))),
                     )
                     .child(input)
                     .child(
@@ -1029,7 +1029,7 @@ impl Shell {
                 };
                 row.px(px(10.))
                     .py_2()
-                    .rounded_md()
+                    .rounded_row()
                     .when(active, |d| d.bg(content(0.1)))
                     .when(approval, |d| {
                         d.bg(gpui::Hsla::from(rgb(0xfbbf24)).opacity(0.1))
@@ -1057,7 +1057,7 @@ impl Shell {
                         .items_center()
                         .justify_center()
                         .when(matches!(target, RenameTarget::Folder(_)), |d| {
-                            d.child(icon("chevron-down", 14.))
+                            d.child(icon("chevron-down", geometry::ICON))
                         }),
                 )
                 .child(
@@ -1068,7 +1068,7 @@ impl Shell {
                         .px_2()
                         .flex()
                         .items_center()
-                        .rounded_sm()
+                        .rounded_control()
                         .bg(content(0.1))
                         .border_1()
                         .border_color(
@@ -1104,7 +1104,7 @@ impl Shell {
                 .items_center()
                 .gap(px(2.))
                 .px(px(2.))
-                .rounded_sm()
+                .rounded_control()
                 .text_size(px(11.))
                 .text_color(crate::theme::primary_or_accent_hex(ACCENT))
                 .child(
@@ -1255,7 +1255,7 @@ impl Shell {
             .cursor_pointer()
             .h(px(32.))
             .px_2()
-            .rounded_md()
+            .rounded_row()
             .flex()
             .items_center()
             .gap_2()
@@ -1437,8 +1437,8 @@ impl Shell {
             .relative()
             .h(px(32.))
             .px_2()
-            .rounded_t_md()
-            .when(!expanded, |d| d.rounded_b_md())
+            .rounded_t(px(geometry::RADIUS_ROW))
+            .when(!expanded, |d| d.rounded_b(px(geometry::RADIUS_ROW)))
             .bg(fill)
             .flex()
             .items_center()
@@ -1470,7 +1470,7 @@ impl Shell {
                         div()
                             .when(expanded && glyph == "folder", |d| d.invisible())
                             .group_hover(group.clone(), |s| s.invisible())
-                            .child(icon(glyph, 14.).text_color(content(1.))),
+                            .child(icon(glyph, geometry::ICON).text_color(content(1.))),
                     )
                     .child(
                         div()
@@ -1485,7 +1485,7 @@ impl Shell {
                                     } else {
                                         "chevron-right"
                                     },
-                                    14.,
+                                    geometry::ICON,
                                 )
                                 .text_color(content(1.)),
                             ),
@@ -1606,7 +1606,9 @@ impl Shell {
             .bg(self.classic_group_fill(entry))
             .px_1()
             .when(first, |d| d.pt_1())
-            .when(last && !folder, |d| d.pb_1().rounded_b_md())
+            .when(last && !folder, |d| {
+                d.pb_1().rounded_b(px(geometry::RADIUS_ROW))
+            })
             .when(!last, |d| d.pb_px())
             .child(self.classic_session_card_at_depth(id, false, true, cx))
             .into_any_element()
@@ -1625,7 +1627,7 @@ impl Shell {
         div()
             .bg(self.classic_group_fill(&entry))
             .pt_1()
-            .rounded_b_md()
+            .rounded_b(px(geometry::RADIUS_ROW))
             .child(
                 div().border_t_1().border_color(content(0.08)).p_1().child(
                     div()
@@ -1635,7 +1637,7 @@ impl Shell {
                         .cursor_pointer()
                         .border_1()
                         .border_color(content(0.))
-                        .rounded_md()
+                        .rounded_row()
                         .px(px(10.))
                         .py(px(6.))
                         .flex()
@@ -1646,7 +1648,7 @@ impl Shell {
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(content(0.45))
                         .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
-                        .child(icon("plus", 12.))
+                        .child(icon("plus", geometry::ICON))
                         .child("New session")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.create_in_folder(folder.clone(), cx);
@@ -1746,7 +1748,7 @@ impl Shell {
                 .cursor_pointer()
                 .px_3()
                 .py_1p5()
-                .rounded_md()
+                .rounded_control()
                 .text_size(px(12.))
                 .child(label)
         };
@@ -1755,7 +1757,7 @@ impl Shell {
             .px(px(10.))
             .flex()
             .items_center()
-            .rounded_md()
+            .rounded_control()
             .border_1()
             .border_color(if dialog.error.is_some() {
                 rgba(0xf8717199).into()

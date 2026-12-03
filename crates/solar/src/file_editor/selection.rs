@@ -196,13 +196,13 @@ impl FileEditor {
                                 .gap_1p5()
                                 .h(px(28.))
                                 .px_2()
-                                .rounded(px(8.))
+                                .rounded_row()
                                 .text_size(px(13.))
                                 .hover(|s| s.bg(content(0.05)))
                                 .cursor_pointer()
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .child(icon("comment-add", 14.))
+                                .child(icon("comment-add", geometry::ICON))
                                 .child("Add to chat")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     // The menu never mutates the file buffer or copies its contents.

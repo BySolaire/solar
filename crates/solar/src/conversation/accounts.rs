@@ -43,7 +43,7 @@ impl Conversation {
                 .mx_2()
                 .mb_2()
                 .p_3()
-                .rounded_lg()
+                .rounded_popover()
                 .bg(content(0.04))
                 .flex()
                 .items_center()
@@ -378,7 +378,7 @@ impl Conversation {
                     .text_color(content(1.))
                     .bg(content(0.1))
                     .child("Choose another model")
-                    .child(icon("chevron-down", 11.).text_color(content(0.5)))
+                    .child(icon("chevron-down", geometry::ICON).text_color(content(0.5)))
                     .when(!switching, |d| {
                         d.on_click(cx.listener(|this, _, window, cx| {
                             this.toggle_menu(ComposerMenu::Model, window, cx)
@@ -420,7 +420,7 @@ impl Conversation {
                 } else {
                     "Switch account"
                 })
-                .child(icon("chevron-down", 12.).text_color(content(0.5)))
+                .child(icon("chevron-down", geometry::ICON).text_color(content(0.5)))
                 .when(!switching, |d| {
                     d.on_click(cx.listener(|this, _, window, cx| {
                         this.toggle_menu(ComposerMenu::Account, window, cx)
@@ -452,7 +452,7 @@ impl Conversation {
                 )
                 .when(mono && !(waiting && armed), |d| d.text_color(content(0.6)))
                 .child(
-                    icon(if waiting { "clock" } else { "play" }, 14.)
+                    icon(if waiting { "clock" } else { "play" }, geometry::ICON)
                         .text_color(if waiting && armed {
                             gpui::rgb(AMBER_400).into()
                         } else {
@@ -476,25 +476,20 @@ impl Conversation {
             )
             .when(!mono, |controls| {
                 controls.child(
-                    usage_button(
-                        "dismiss-usage-limit",
-                        "Dismiss usage limit notice",
-                        false,
-                        false,
-                        false,
-                    )
-                    .w(px(24.))
-                    .px_0()
-                    .child(
-                        icon("close", 14.)
-                            .text_color(content(0.55))
-                            .group_hover("dismiss-usage-limit", |s| s.text_color(content(1.))),
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.settings.usage_limit = None;
-                        this.save_settings(cx);
-                        cx.notify();
-                    })),
+                    icon_button_frame("dismiss-usage-limit")
+                        .debug_selector(|| "dismiss-usage-limit".into())
+                        .group("dismiss-usage-limit")
+                        .aria_label("Dismiss usage limit notice")
+                        .child(
+                            icon("close", geometry::ICON)
+                                .text_color(content(0.55))
+                                .group_hover("dismiss-usage-limit", |s| s.text_color(content(1.))),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.settings.usage_limit = None;
+                            this.save_settings(cx);
+                            cx.notify();
+                        })),
                 )
             });
         let heading = div()
@@ -523,7 +518,7 @@ impl Conversation {
             .line_height(px(16.))
             .text_color(content(if mono { 0.6 } else { 0.55 }));
         Some(if mono {
-            notice.mx(px(6.)).mb(px(8.)).rounded(px(8.)).border_1().border_color(tint(AMBER_400,0.2)).bg(tint(AMBER_400,0.06))
+            notice.mx(px(6.)).mb(px(8.)).rounded_popover().border_1().border_color(tint(AMBER_400,0.2)).bg(tint(AMBER_400,0.06))
                 .px(px(12.)).py(px(10.)).child(heading)
                 .child(div().pl(px(22.))
                     .child(div().mt(px(4.)).text_size(px(12.)).line_height(px(19.5)).text_color(content(0.6))
@@ -542,7 +537,7 @@ impl Conversation {
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .rounded_t(px(10.))
+                        .rounded_t(px(geometry::RADIUS_POPOVER))
                         .border_1()
                         .border_b_0()
                         .border_color(tint(AMBER_400, 0.25))
@@ -578,7 +573,7 @@ fn usage_button(
         .aria_label(label)
         .h(px(24.))
         .px(px(6.))
-        .rounded_md()
+        .rounded_control()
         .flex_shrink_0()
         .flex()
         .items_center()

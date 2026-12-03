@@ -201,6 +201,9 @@ pub(crate) struct SettingsView {
     pub(crate) section: Section,
     prefs: Preferences,
     notification_state: notification_preferences::State,
+    /// The open "···" menu of a row in Settings › Monos (lot E, F08).
+    mono_menu: Option<pages::monos::MonoMenu>,
+    mono_anchors: RefCell<HashMap<String, AnchorSlot>>,
     ctx: SettingsContext,
     focus: FocusHandle,
     scroll: ScrollHandle,
@@ -355,6 +358,8 @@ impl SettingsView {
             section,
             prefs,
             notification_state: notification_preferences::State::default(),
+            mono_menu: None,
+            mono_anchors: RefCell::default(),
             ctx,
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
@@ -658,7 +663,7 @@ impl SettingsView {
                                 .flex_shrink_0()
                                 .items_center()
                                 .gap(px(6.))
-                                .rounded_md()
+                                .rounded_control()
                                 .px_2()
                                 .py_1()
                                 .text_size(px(12.))
@@ -667,7 +672,7 @@ impl SettingsView {
                                 .cursor_pointer()
                                 .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
                                 .child(
-                                    icon("rotate-ccw", 14.)
+                                    icon("rotate-ccw", geometry::ICON)
                                         .text_color(gpui::transparent_black())
                                         .map(|i| i.text_color(content(0.5))),
                                 )
@@ -722,7 +727,7 @@ impl SettingsView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .rounded_md()
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.1))
                     .px_2()
@@ -736,7 +741,7 @@ impl SettingsView {
                         }
                     })
                     .child(
-                        icon("search-01", if in_nav { 16. } else { 14. })
+                        icon("search-01", geometry::ICON)
                             .flex_shrink_0()
                             .text_color(content(0.45)),
                     )
@@ -747,14 +752,16 @@ impl SettingsView {
                                 .id("clear-settings-search")
                                 .role(Role::Button)
                                 .aria_label("Clear settings search")
-                                .size_4()
+                                .size(px(geometry::ICON_BUTTON))
                                 .flex_shrink_0()
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded_sm()
+                                .rounded(px(geometry::ICON_BUTTON_RADIUS))
                                 .cursor_pointer()
-                                .child(icon("x", 12.).text_color(content(0.45)))
+                                .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                                .child(icon("x", geometry::ICON).text_color(content(0.45)))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.search
                                         .update(cx, |i, cx| i.set_text(String::new(), cx));
@@ -853,7 +860,7 @@ impl SettingsView {
                                     .flex()
                                     .items_center()
                                     .gap_2()
-                                    .rounded_lg()
+                                    .rounded_row()
                                     .px_2()
                                     .py(px(6.))
                                     .text_size(px(12.))
@@ -911,7 +918,7 @@ pub(crate) fn nav(
             .flex()
             .items_center()
             .gap_2()
-            .rounded_md()
+            .rounded_row()
             .px_2()
             .py(px(6.))
             .cursor_pointer()
@@ -1035,7 +1042,7 @@ pub(crate) fn nav(
                                 .items_center()
                                 .justify_center()
                                 .child(
-                                    icon("chevron-left", 14.)
+                                    icon("chevron-left", geometry::ICON)
                                         .text_color(content(0.35))
                                         .group_hover("settings-nav-back", |s| {
                                             s.text_color(content(1.))
@@ -1140,6 +1147,7 @@ impl Render for SettingsView {
             })
             .children(self.management_overlay(window, cx))
             .children(self.notification_overlay(cx))
+            .children(self.mono_menu_overlay(cx))
     }
 }
 

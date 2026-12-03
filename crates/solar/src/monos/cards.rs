@@ -13,7 +13,7 @@ fn line_card(id: impl Into<ElementId>) -> Stateful<Div> {
         .min_w_0()
         .items_center()
         .gap_2p5()
-        .rounded_xl()
+        .rounded_popover()
         .border_1()
         .border_color(content(0.1))
         .line_height(px(20.))
@@ -81,7 +81,7 @@ fn choices(
                 .min_w_0()
                 .items_center()
                 .gap_2p5()
-                .rounded_xl()
+                .rounded_popover()
                 .border_1()
                 .border_color(content(if checked { 0.2 } else { 0.1 }))
                 .line_height(px(20.))
@@ -284,7 +284,7 @@ pub(crate) fn render(
         _ => "file",
     };
     div()
-        .rounded_lg()
+        .rounded_popover()
         .border_1()
         .border_color(content(0.12))
         .bg(content(0.035))

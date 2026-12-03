@@ -120,21 +120,26 @@ impl Conversation {
             .when(collapsible, |d| {
                 d.child(
                     div()
-                        .size(px(20.))
+                        .id("background-tasks-toggle")
+                        .size(px(geometry::ICON_BUTTON))
                         .flex_shrink_0()
-                        .rounded_md()
+                        .rounded(px(geometry::ICON_BUTTON_RADIUS))
                         .flex()
                         .items_center()
                         .justify_center()
                         .text_color(content(0.45))
-                        .hover(|s| s.bg(content(0.08)).text_color(content(0.9)))
+                        .hover(|s| {
+                            s.bg(content(geometry::ICON_BUTTON_HOVER))
+                                .text_color(content(0.9))
+                        })
+                        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                         .child(icon(
                             if collapsed {
                                 "chevron-up"
                             } else {
                                 "chevron-down-2"
                             },
-                            12.,
+                            geometry::ICON,
                         )),
                 )
             });
@@ -177,7 +182,7 @@ fn background_row(task: &BackgroundTask) -> gpui::Stateful<gpui::Div> {
             div()
                 .size(px(24.))
                 .flex_shrink_0()
-                .rounded(px(7.))
+                .rounded_control()
                 .bg(content(0.07))
                 .text_color(content(0.6))
                 .flex()

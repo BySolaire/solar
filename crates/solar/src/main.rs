@@ -32,6 +32,7 @@ mod fixtures;
 mod fonts;
 mod frame_log;
 mod fs_watch;
+mod geometry;
 mod git_cache;
 mod git_graph;
 mod git_picker;

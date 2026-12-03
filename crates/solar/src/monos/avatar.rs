@@ -51,6 +51,19 @@ pub(crate) fn picker_avatar(name: &str, color: u32, side: f32) -> AnyElement {
 /// `04-maquettes/signal-attente/`): a 14 pt light disc with a dark question
 /// mark in a 16 pt frame. It stands beside a Mono that waits for an answer,
 /// still and colourless, so it reads without motion or colour.
+/// [`waiting_marker`] as a badge on the bottom-right corner of a 16 pt
+/// avatar, so the name after it keeps its axis (lot E, F09). The disc's dark
+/// rule separates it from the avatar beneath.
+pub(crate) fn waiting_badge() -> gpui::Div {
+    use gpui::{Styled, px};
+    waiting_marker()
+        .absolute()
+        .right(px(-WAITING_BADGE_OUTSET))
+        .bottom(px(-WAITING_BADGE_OUTSET))
+}
+/// How far the badge's frame passes the avatar's edges: 5 pt of disc, 3 pt
+/// short of the name 8 pt after the avatar.
+pub(crate) const WAITING_BADGE_OUTSET: f32 = 6.;
 pub(crate) fn waiting_marker() -> gpui::Div {
     use gpui::{div, px, rgb, svg};
     div()

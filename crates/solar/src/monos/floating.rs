@@ -32,15 +32,17 @@ fn drag(window: &mut Window) {
     #[cfg(not(target_os = "macos"))]
     let _ = window;
 }
-/// A header button: 28pt, and it never starts a window move.
+/// The chat card's inset in the floating window: its corner is concentric
+/// with the window's.
+const FLOAT_CARD_INSET: f32 = 6.;
+/// A header button: the one icon button (lot E, F16), and it never starts a
+/// window move.
 fn header_button(
     id: &'static str,
     label: &'static str,
     path: &'static str,
 ) -> gpui::Stateful<gpui::Div> {
-    icon_button_hover(id, label, path, 0.08)
-        .size(px(28.))
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    icon_button(id, label, path).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
 pub(super) fn status_label(state: &str) -> &'static str {
     match state {
@@ -161,7 +163,7 @@ impl Floating {
                             mono.label()
                         })
                         .size(px(32.))
-                        .rounded_lg()
+                        .rounded_row()
                         .flex()
                         .items_center()
                         .justify_center()
@@ -201,10 +203,10 @@ impl Floating {
                 div()
                     .id("floating-new-mono")
                     .role(Role::Button)
-                    .aria_label("New mono")
+                    .aria_label("New Mono")
                     .size(px(32.))
                     .flex_shrink_0()
-                    .rounded_lg()
+                    .rounded_row()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.05))
@@ -216,7 +218,7 @@ impl Floating {
                     .hover(|s| s.bg(content(0.1)))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
-                        icon("plus", 14.)
+                        icon("plus", geometry::ICON)
                             .text_color(content(0.6))
                             .group_hover("floating-new-mono", |s| s.text_color(content(1.))),
                     )
@@ -383,9 +385,9 @@ impl gpui::Render for Floating {
                             .min_w_0()
                             .flex()
                             .flex_col()
-                            .my(px(6.))
-                            .mr(px(6.))
-                            .rounded(px(10.))
+                            .my(px(FLOAT_CARD_INSET))
+                            .mr(px(FLOAT_CARD_INSET))
+                            .rounded_inside(geometry::RADIUS_WINDOW, FLOAT_CARD_INSET)
                             .overflow_hidden()
                             .bg(floating_fill())
                             .when_some(mono.clone(), |d, mono| {

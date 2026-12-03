@@ -125,12 +125,12 @@ describe("title tab context menu", () => {
       (item) => item.textContent,
     );
     const left = labels.findIndex((label) =>
-      label?.startsWith("Close Tabs to the Left"),
+      label?.startsWith("Close tabs to the left"),
     );
-    expect(labels[left + 1]).toBe(`Close All Tabs${MOD}${SHIFT}W`);
-    expect(menuItem(menu, "Close All Tabs").disabled).toBe(false);
+    expect(labels[left + 1]).toBe(`Close all tabs${MOD}${SHIFT}W`);
+    expect(menuItem(menu, "Close all tabs").disabled).toBe(false);
 
-    pick(menu, "Close All Tabs");
+    pick(menu, "Close all tabs");
     expect(onCloseAll).toHaveBeenCalledExactlyOnceWith([
       "left",
       "active",
@@ -139,7 +139,7 @@ describe("title tab context menu", () => {
     expect(onCloseMany).not.toHaveBeenCalled();
   });
 
-  it("disables Close All Tabs on a sole blank tab", () => {
+  it("disables Close all tabs on a sole blank tab", () => {
     const onCloseAll = vi.fn();
     act(() =>
       root.render(
@@ -158,8 +158,8 @@ describe("title tab context menu", () => {
     );
 
     const menu = openMenu("only");
-    expect(menuItem(menu, "Close All Tabs").disabled).toBe(true);
-    pick(menu, "Close All Tabs");
+    expect(menuItem(menu, "Close all tabs").disabled).toBe(true);
+    pick(menu, "Close all tabs");
     expect(onCloseAll).not.toHaveBeenCalled();
   });
 
@@ -187,6 +187,6 @@ describe("title tab context menu", () => {
     );
     expect(labels).not.toContain("Archive");
     expect(labels).not.toContain("Delete");
-    expect(labels.some((label) => label?.startsWith("Close Tab"))).toBe(true);
+    expect(labels.some((label) => label?.startsWith("Close tab"))).toBe(true);
   });
 });

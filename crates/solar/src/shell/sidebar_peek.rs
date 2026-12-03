@@ -16,6 +16,8 @@ const PEEK_EDGE: f32 = 6.;
 const PEEK_CLOSE_DELAY: Duration = Duration::from_millis(180);
 /// The panel's inset from the window's left and bottom edges (`left-1.5`).
 const PEEK_INSET: f32 = 6.;
+/// Concentric with the window corner the panel sits in.
+const PEEK_RADIUS: f32 = geometry::inner_radius(geometry::RADIUS_WINDOW, PEEK_INSET);
 /// How far the panel drifts in from the edge.
 const PEEK_DRIFT: f32 = 12.;
 
@@ -288,7 +290,7 @@ impl Shell {
             .bottom(px(PEEK_INSET))
             .w(px(self.workspace.sidebar_width))
             .opacity(progress)
-            .rounded(px(10.))
+            .rounded(px(PEEK_RADIUS))
             .overflow_hidden()
             .shadow(if solar() {
                 solar_elevation()
@@ -312,7 +314,7 @@ impl Shell {
                                 let _ = blur;
                                 gpui::fill(bounds, shell_fill())
                             };
-                            window.paint_quad(quad.corner_radii(px(10.)));
+                            window.paint_quad(quad.corner_radii(px(PEEK_RADIUS)));
                         },
                     )
                     .absolute()
@@ -329,7 +331,7 @@ impl Shell {
                     .top_0()
                     .left_0()
                     .size_full()
-                    .rounded(px(10.))
+                    .rounded(px(PEEK_RADIUS))
                     .border_1()
                     .border_color(content(0.08)),
             )

@@ -8,7 +8,7 @@ mod inbox;
 mod keybindings;
 mod mcp;
 mod mobile;
-mod monos;
+pub(super) mod monos;
 mod providers;
 mod skills;
 mod worktrees;

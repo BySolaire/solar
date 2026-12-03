@@ -777,7 +777,7 @@ impl Conversation {
                                                     .max_w(px(440.))
                                                     .px_3()
                                                     .py_2()
-                                                    .rounded_xl()
+                                                    .rounded_popover()
                                                     .border_1()
                                                     .border_color(content(0.15))
                                                     .bg(content(0.04))
@@ -1026,7 +1026,7 @@ impl Conversation {
             .id("mono-composer")
             .debug_selector(|| "mono-composer".into())
             .relative()
-            .rounded(px(radius))
+            .rounded_popover()
             .border_1()
             .border_color(composer_border(
                 self.input.focus_handle(cx).is_focused(window),
@@ -1111,7 +1111,7 @@ impl Conversation {
                                         )
                                     })
                                     .when(trigger_fast, |d| d.child(fast_bolt()))
-                                    .child(icon("chevron-down", 12.)),
+                                    .child(icon("chevron-down", geometry::ICON)),
                             )
                             .children(controls)
                             .child(
@@ -1130,7 +1130,7 @@ impl Conversation {
                                                 AccessMode::Auto => "sparkles",
                                                 _ => "square-lock",
                                             },
-                                            14.,
+                                            geometry::ICON,
                                         )
                                         .text_color(
                                             if self.settings.access == AccessMode::FullAccess {
@@ -1141,7 +1141,7 @@ impl Conversation {
                                         ),
                                     )
                                     .child(pill_label(self.settings.access.label()))
-                                    .child(icon("chevron-down", 12.)),
+                                    .child(icon("chevron-down", geometry::ICON)),
                             ),
                     )
                     .child(
@@ -1206,7 +1206,11 @@ impl Conversation {
                         .aria_label(format!("{label}: {value}"))
                         .aria_expanded(open)
                         .child(self.mono_ui.setting_anchors[0].probe())
-                        .child(icon(glyph, 14.).text_color(content(if open { 1. } else { 0.55 })))
+                        .child(icon(glyph, geometry::ICON).text_color(content(if open {
+                            1.
+                        } else {
+                            0.55
+                        })))
                         .child(div().min_w_0().truncate().child(value))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.toggle_menu(ComposerMenu::Setting(0), window, cx)
@@ -1291,18 +1295,7 @@ impl Conversation {
     /// right.
     fn mono_composer_tools(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let tool = |id: &'static str, label: &'static str| {
-            div()
-                .id(id)
-                .role(Role::Button)
-                .aria_label(label)
-                .group(id)
-                .flex_shrink_0()
-                .size(px(26.))
-                .rounded_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .hover(|s| s.bg(content(0.08)))
+            icon_button_frame(id).aria_label(label).group(id)
         };
         let ratio = self.context.and_then(|usage| usage.ratio());
         let headline = ratio
@@ -1329,7 +1322,7 @@ impl Conversation {
                 tool("mono-attach", "Attach files")
                     .debug_selector(|| "mono-attach".into())
                     .child(
-                        icon("mono-attach", 17.)
+                        icon("mono-attach", geometry::ICON)
                             .text_color(content(0.55))
                             .group_hover("mono-attach", |s| s.text_color(content(1.))),
                     )
@@ -1337,9 +1330,11 @@ impl Conversation {
             )
             .child(
                 tool("mono-emoji", "Add emoji")
-                    .when(self.mono_ui.emoji, |d| d.bg(content(0.08)))
+                    .when(self.mono_ui.emoji, |d| {
+                        d.bg(content(geometry::ICON_BUTTON_PRESSED))
+                    })
                     .child(
-                        icon("smile", 13.)
+                        icon("smile", geometry::ICON)
                             .text_color(content(if self.mono_ui.emoji { 1. } else { 0.55 }))
                             .group_hover("mono-emoji", |s| s.text_color(content(1.))),
                     )
@@ -1363,7 +1358,7 @@ impl Conversation {
                                 div()
                                     .id(("mono-emoji", ix))
                                     .text_size(px(18.))
-                                    .rounded_md()
+                                    .rounded_control()
                                     .hover(|s| s.bg(content(0.1)))
                                     .child(emoji)
                                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -1399,12 +1394,13 @@ impl Conversation {
                                     .unwrap_or_default()
                             ))
                             .flex_shrink_0()
-                            .size(px(26.))
+                            // The tool row's square, centred under Send.
+                            .size(px(geometry::ICON_BUTTON))
                             .rounded_full()
                             .flex()
                             .items_center()
                             .justify_center()
-                            .hover(|s| s.bg(content(0.08)))
+                            .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
                             .child(self.context_anchor.probe())
                             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                 this.context_hovered = *hovered;

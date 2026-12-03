@@ -62,7 +62,7 @@ impl Render for DraggedFile {
             .gap_1p5()
             .px_2()
             .py_1p5()
-            .rounded_md()
+            .rounded_row()
             .border_1()
             .border_color(stroke())
             .bg(pane_fill())
@@ -1251,19 +1251,26 @@ impl Explorer {
             .role(Role::Button)
             .aria_label(label)
             .group(id)
-            .h(px(24.))
+            .h(px(geometry::ICON_BUTTON))
             .min_w_0()
             .flex_1()
             .self_center()
             .flex()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(geometry::ICON_BUTTON_RADIUS))
             .when(!enabled, |d| d.opacity(0.4))
-            .when(enabled, |d| d.hover(|s| s.bg(content(0.05))))
-            .child(icon(path, 14.).text_color(content(0.5)).when(enabled, |i| {
-                i.group_hover(id, |s| s.text_color(content(1.)))
-            }))
+            .when(enabled, |d| {
+                d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                    .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+            })
+            .child(
+                icon(path, geometry::ICON)
+                    .text_color(content(0.5))
+                    .when(enabled, |i| {
+                        i.group_hover(id, |s| s.text_color(content(1.)))
+                    }),
+            )
     }
 
     fn line(&self, ix: usize, focused: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -1323,7 +1330,9 @@ impl Explorer {
                             .items_center()
                             .justify_center()
                             .when(is_dir, |d| {
-                                d.child(icon("chevron-right", 14.).text_color(content(0.5)))
+                                d.child(
+                                    icon("chevron-right", geometry::ICON).text_color(content(0.5)),
+                                )
                             }),
                     )
                     .child(file_type_icon(&leaf, is_dir, false, 16.))
@@ -1334,7 +1343,7 @@ impl Explorer {
                             .flex_1()
                             .flex()
                             .items_center()
-                            .rounded_sm()
+                            .rounded_control()
                             .bg(content(0.1))
                             .border_1()
                             .border_color(solar_focus().unwrap_or_else(accent_color))
@@ -1456,7 +1465,7 @@ impl Explorer {
                                         } else {
                                             "chevron-right"
                                         },
-                                        14.,
+                                        geometry::ICON,
                                     )
                                     .text_color(content(0.5)),
                                 )
@@ -1712,7 +1721,7 @@ impl Render for Explorer {
                                             } else {
                                                 "chevron-right"
                                             },
-                                            14.,
+                                            geometry::ICON,
                                         )
                                         .text_color(content(0.5)),
                                     ),

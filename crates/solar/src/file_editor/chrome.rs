@@ -10,6 +10,8 @@ use std::path::{Component, Path};
 const HEADER_HEIGHT: f32 = 30.;
 const CONTROL_HEIGHT: f32 = 20.;
 const CONTROL_INSET: f32 = (HEADER_HEIGHT - 1. - CONTROL_HEIGHT) / 2.;
+/// From the Preview/Source track's edge to its segments.
+const SEGMENT_INSET: f32 = 2.;
 
 impl FileEditor {
     pub(super) fn path_header(&self, controls: Option<AnyElement>, cx: &App) -> AnyElement {
@@ -113,7 +115,7 @@ impl FileEditor {
             .px_2()
             .flex()
             .items_center()
-            .rounded_md()
+            .rounded_control()
             .text_size(px(11.))
             .line_height(px(14.))
             .text_color(content(if wrap { 1. } else { 0.45 }))
@@ -133,9 +135,9 @@ impl FileEditor {
             .flex_shrink_0()
             .flex()
             .items_center()
-            .rounded_md()
+            .rounded_control()
             .bg(content(0.1))
-            .p(px(2.))
+            .p(px(SEGMENT_INSET))
             .children(
                 [("Preview", true), ("Source", false)]
                     .into_iter()
@@ -150,7 +152,7 @@ impl FileEditor {
                             .flex()
                             .items_center()
                             .px_2()
-                            .rounded(px(4.))
+                            .rounded_inside(geometry::RADIUS_CONTROL, SEGMENT_INSET)
                             .text_size(px(11.))
                             .line_height(px(14.))
                             .text_color(content(if self.preview == preview { 1. } else { 0.45 }))

@@ -409,7 +409,7 @@ impl Render for WorktreeSwitcher {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .rounded_md()
+                            .rounded_row()
                             .px_2()
                             .py(px(6.))
                             .text_color(content(1.))
@@ -431,7 +431,7 @@ impl Render for WorktreeSwitcher {
                                     } else {
                                         "folder-tree"
                                     },
-                                    14.,
+                                    geometry::ICON,
                                 )
                                 .text_color(content(0.5)),
                             )
@@ -541,7 +541,7 @@ impl Render for WorktreeSwitcher {
                                 .flex()
                                 .items_center()
                                 .gap(px(10.))
-                                .rounded_lg()
+                                .rounded_row()
                                 .px(px(10.))
                                 .text_size(px(13.))
                                 .text_color(content(0.75))

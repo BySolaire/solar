@@ -9,6 +9,8 @@ use gpui::rgb;
 use std::{cell::RefCell, time::Instant};
 
 const SQUARES: usize = 5;
+/// A diff square is a glyph, not a control: its corner follows its 6 pt side.
+const DIFF_SQUARE_RADIUS: f32 = 1.5;
 
 #[derive(Default)]
 pub(super) struct ChangesShelf {
@@ -130,14 +132,19 @@ impl Conversation {
                         )
                         .child(div().flex().items_center().gap(px(1.5)).children(
                             squares.into_iter().map(|square| {
-                                div().size(px(6.)).rounded(px(1.5)).bg(match square {
-                                    Square::Add => rgb(DIFF_ADD).into(),
-                                    Square::Del => rgb(DIFF_DEL).into(),
-                                    Square::Empty => content(0.12),
-                                })
+                                div().size(px(6.)).rounded(px(DIFF_SQUARE_RADIUS)).bg(
+                                    match square {
+                                        Square::Add => rgb(DIFF_ADD).into(),
+                                        Square::Del => rgb(DIFF_DEL).into(),
+                                        Square::Empty => content(0.12),
+                                    },
+                                )
                             }),
                         ))
-                        .child(icon(if open { "chevron-up" } else { "chevron-down" }, 14.)),
+                        .child(icon(
+                            if open { "chevron-up" } else { "chevron-down" },
+                            geometry::ICON,
+                        )),
                 )
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_changes(cx)))

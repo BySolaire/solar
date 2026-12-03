@@ -17,7 +17,7 @@ impl Automations {
                 .aria_label("Start from scratch")
                 .min_h(px(148.))
                 .p(px(16.))
-                .rounded(px(12.))
+                .rounded_popover()
                 .border_1()
                 .border_color(content(0.15))
                 .flex()
@@ -89,7 +89,7 @@ impl Automations {
                     .aria_label(template.name.clone())
                     .min_h(px(148.))
                     .p(px(16.))
-                    .rounded(px(12.))
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .flex()
@@ -192,11 +192,16 @@ impl Automations {
                             .child("Pick an example or start from scratch."),
                     )
                     .child(
+                        // One row of filters that scrolls sideways, never a
+                        // second line (lot E, F13).
                         div()
+                            .id("automation-categories")
+                            .debug_selector(|| "automation-categories".into())
                             .mt(px(16.))
                             .mb(px(16.))
                             .flex()
-                            .flex_wrap()
+                            .flex_nowrap()
+                            .overflow_x_scroll()
                             .gap(px(6.))
                             .children(categories.map(|(id, label)| {
                                 let selected = self.category == id;
@@ -204,6 +209,8 @@ impl Automations {
                                     .id(SharedString::from(format!("automation-category-{id}")))
                                     .role(Role::Tab)
                                     .aria_label(label)
+                                    .flex_shrink_0()
+                                    .whitespace_nowrap()
                                     .h(px(28.))
                                     .px(px(12.))
                                     .rounded_full()

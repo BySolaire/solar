@@ -31,6 +31,8 @@ const NARROW: f32 = 720.;
 
 /// The full subject of a row, shown when its text is cut (cadrage: « Le
 /// texte complet apparaît dans l'info-bulle »).
+/// The summary band's padding: its rows are concentric with it.
+const SUMMARY_INSET: f32 = 4.;
 struct SubjectTip(SharedString);
 impl Render for SubjectTip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -38,7 +40,7 @@ impl Render for SubjectTip {
             .max_w(px(420.))
             .px(px(8.))
             .py(px(4.))
-            .rounded(px(6.))
+            .rounded_control()
             .bg(pane_fill())
             .border_1()
             .border_color(content(0.15))
@@ -49,7 +51,7 @@ impl Render for SubjectTip {
 }
 
 pub(crate) enum Event {
-    /// "New mono" from the empty state.
+    /// "New Mono" from the empty state.
     NewMono,
 }
 impl EventEmitter<Event> for TeamView {}
@@ -397,7 +399,7 @@ impl Render for TeamView {
                                 "team-empty",
                                 "No Monos yet.",
                                 "Monos work on your projects in parallel.\nEach one shows up here.",
-                                empty_button("team-new-mono", "New mono")
+                                empty_button("team-new-mono", "New Mono")
                                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Event::NewMono))),
                             )
                             .items_center()
@@ -500,7 +502,7 @@ impl TeamView {
             .flex_shrink_0()
             .px(px(10.))
             .mx(px(-10.))
-            .rounded(px(8.))
+            .rounded_row()
             .flex()
             .items_center()
             .gap(px(if narrow { 6. } else { 12. }))
@@ -615,7 +617,7 @@ impl TeamView {
                     .flex_shrink_0()
                     .h(px(22.))
                     .px(px(8.))
-                    .rounded(px(6.))
+                    .rounded_control()
                     .flex()
                     .items_center()
                     .text_size(px(11.))
@@ -634,7 +636,9 @@ impl TeamView {
                     .w(px(if narrow { 52. } else { 64. }))
                     .flex_shrink_0()
                     .text_right()
-                    .font_family(crate::fonts::mono())
+                    // Inter, as the sidebar's "now", with tabular figures so
+                    // the column still lines up (lot E, F14).
+                    .font_features(crate::right_panel::tabular())
                     .text_size(px(11.))
                     .text_color(content(0.55))
                     .child(time),
@@ -691,7 +695,7 @@ impl TeamView {
                         .items_center()
                         .gap(px(10.))
                         .cursor_pointer()
-                        .rounded(px(6.))
+                        .rounded_inside(geometry::RADIUS_POPOVER, SUMMARY_INSET)
                         .hover(|s| s.bg(content(0.05)))
                         .child(
                             div()
@@ -767,8 +771,8 @@ impl TeamView {
             .role(Role::Region)
             .aria_label(summary_label(&away))
             .mb(px(14.))
-            .p(px(4.))
-            .rounded(px(12.))
+            .p(px(SUMMARY_INSET))
+            .rounded_popover()
             .bg(content(0.045))
             .border_1()
             .border_color(content(0.08))

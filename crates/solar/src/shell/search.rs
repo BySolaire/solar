@@ -94,7 +94,8 @@ impl Shell {
                     .child(mark_tile(
                         &TAB_TILE,
                         Face::Neutral,
-                        icon("search", 14.).text_color(crate::tab_tile::tile_ink()),
+                        icon("search", crate::tab_tile::TILE_GLYPH)
+                            .text_color(crate::tab_tile::tile_ink()),
                     ))
                     .child(
                         div()
@@ -114,16 +115,17 @@ impl Shell {
                         .aria_label("Close Search")
                         .absolute()
                         .right_1()
-                        .top(px(10.))
-                        .size(px(20.))
-                        .rounded_sm()
+                        .top(px(8.))
+                        .size(px(geometry::ICON_BUTTON))
+                        .rounded(px(geometry::ICON_BUTTON_RADIUS))
                         .flex()
                         .items_center()
                         .justify_center()
                         .opacity(0.)
                         .group_hover("search-title-tab", |s| s.opacity(1.))
-                        .hover(|s| s.bg(content(0.1)))
-                        .child(icon("close", 12.))
+                        .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                        .child(icon("close", geometry::ICON))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(|this, _, window, cx| {
                             cx.stop_propagation();

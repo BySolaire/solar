@@ -310,7 +310,7 @@ impl UsageFooter {
             .aria_label(format!("Switch account from {label}"))
             .h_8()
             .px(px(10.))
-            .rounded_lg()
+            .rounded_control()
             .bg(content(0.045))
             .border_1()
             .border_color(content(0.06))
@@ -327,7 +327,7 @@ impl UsageFooter {
                     .text_color(content(0.4))
                     .child("Switch"),
             )
-            .child(icon("chevron-right", 12.).text_color(content(0.35)))
+            .child(icon("chevron-right", geometry::ICON).text_color(content(0.35)))
             .on_click(cx.listener(|this, _, window, cx| this.open_accounts(window, cx)))
             .into_any_element()
     }
@@ -434,7 +434,7 @@ impl UsageFooter {
                         div()
                             .size_7()
                             .flex_shrink_0()
-                            .rounded_lg()
+                            .rounded_control()
                             .bg(content(0.06))
                             .border_1()
                             .border_color(content(0.07))
@@ -486,7 +486,7 @@ impl UsageFooter {
                     d.child(
                         div()
                             .mb_2()
-                            .rounded_lg()
+                            .rounded_row()
                             .px(px(10.))
                             .py_2()
                             .bg(gpui::rgba(0xfbbf241a))
@@ -501,7 +501,7 @@ impl UsageFooter {
                 let loading = state.fetching || (state.snapshot.is_none() && state.error.is_none());
                 d.child(
                     div()
-                        .rounded_lg()
+                        .rounded_row()
                         .bg(content(0.04))
                         .border_1()
                         .border_color(content(0.06))
@@ -549,7 +549,7 @@ impl UsageFooter {
                     .map(|balance| {
                         div()
                             .mt(px(6.))
-                            .rounded_lg()
+                            .rounded_row()
                             .bg(content(0.045))
                             .border_1()
                             .border_color(content(0.06))
@@ -605,7 +605,7 @@ impl UsageFooter {
             .max_w_full()
             .px_1()
             .py(px(2.))
-            .rounded_sm()
+            .rounded_control()
             .flex()
             .items_center()
             .gap_1()
@@ -652,7 +652,7 @@ impl UsageFooter {
             _ => "5-hour limit",
         };
         div()
-            .rounded_lg()
+            .rounded_row()
             .bg(content(0.045))
             .border_1()
             .border_color(content(0.06))
@@ -739,7 +739,7 @@ impl UsageFooter {
         Some(
             div()
                 .mt_2()
-                .rounded_lg()
+                .rounded_row()
                 .bg(content(0.045))
                 .border_1()
                 .border_color(content(0.06))
@@ -794,7 +794,7 @@ impl UsageFooter {
                     .h_7()
                     .flex_shrink_0()
                     .px(px(10.))
-                    .rounded_md()
+                    .rounded_control()
                     .text_size(px(11.))
                     .child("Switch")
                     .on_click(cx.listener(move |_, _, _, cx| {
@@ -884,7 +884,7 @@ impl Render for UsageFooter {
                     .h(px(20.))
                     .map(|d| {
                         if classic {
-                            d.mx(px(-4.)).px(px(4.)).rounded_md()
+                            d.mx(px(-4.)).px(px(4.)).rounded_control()
                         } else {
                             d.px(px(8.)).rounded_full()
                         }
@@ -928,21 +928,20 @@ impl Render for UsageFooter {
                     .track_focus(&self.refresh_focus)
                     .tab_index(0)
                     .key_context("UsageRefresh")
-                    .map(|d| {
-                        if classic {
-                            d.size(px(18.)).rounded_md()
-                        } else {
-                            d.size(px(20.)).ml(px(-4.)).rounded_full()
-                        }
-                    })
+                    .size(px(geometry::ICON_BUTTON))
+                    .rounded(px(geometry::ICON_BUTTON_RADIUS))
+                    .when(!classic, |d| d.ml(px(-4.)))
                     .flex_shrink_0()
                     .flex()
                     .items_center()
                     .justify_center()
                     .cursor_pointer()
                     .opacity(if fetching { 0.5 } else { 1. })
-                    .when(!fetching, |d| d.hover(|s| s.bg(content(0.1))))
-                    .child(icon("refresh", 12.))
+                    .when(!fetching, |d| {
+                        d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                            .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                    })
+                    .child(icon("refresh", geometry::ICON))
                     .on_click(cx.listener(|this, _, _, cx| this.refresh(true, cx)))
                     .on_action(cx.listener(|this, _: &RefreshUsage, _, cx| this.refresh(true, cx))),
             )

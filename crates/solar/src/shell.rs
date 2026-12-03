@@ -405,6 +405,18 @@ pub(crate) struct ShellMenu {
     menu: Entity<Menu>,
     _events: Vec<Subscription>,
 }
+impl ShellMenu {
+    /// Where the menu was opened, across: a point, or its trigger's left.
+    fn anchor_x(&self) -> Pixels {
+        match &self.anchor {
+            Anchor::Point(p) => p.x,
+            Anchor::Slot(slot) => slot.get().map_or(px(-1.), |b| b.left()),
+            _ => px(-1.),
+        }
+    }
+}
+/// The open sidebar's rows start this far in from its column (`px-2`).
+const SIDEBAR_ROW_INSET: f32 = 8.;
 /// The gap the traffic lights take in the title bar (`w-[78px]`, or `w-2.5`
 /// where the window has none, as in macOS fullscreen).
 const TRAFFIC_LIGHTS: f32 = if cfg!(target_os = "macos") { 78. } else { 10. };
@@ -419,7 +431,7 @@ const SELECTED_TAB_MIN_WIDTH: f32 = 112.;
 /// Narrower tabs drop their close button.
 const TAB_CLOSE_MIN_WIDTH: f32 = 72.;
 /// The new-tab button and its leading margin.
-const STRIP_NEW_TAB: f32 = TAB_PLATE_HEIGHT + 2.;
+const STRIP_NEW_TAB: f32 = geometry::ICON_BUTTON + 2.;
 const CORNER_TABS_LEAD: f32 = 7.;
 const CORNER_CONTROL_GAP: f32 = 4.;
 const CORNER_BUTTONS_WIDTH: f32 = 48. + 2. * CORNER_CONTROL_GAP;
@@ -796,6 +808,8 @@ pub(crate) struct Shell {
     background_card: AnchorSlot,
     project_anchor: AnchorSlot,
     sidebar_options_anchor: AnchorSlot,
+    /// The open sidebar's column: menus opened from it stay inside (F07).
+    sidebar_column: AnchorSlot,
     history: VisitHistory,
     /// User navigation invalidates pending requests that would otherwise
     /// focus a new session in a tab or project the user has already left.
@@ -1183,6 +1197,7 @@ impl Shell {
             background_card: AnchorSlot::default(),
             project_anchor: AnchorSlot::default(),
             sidebar_options_anchor: AnchorSlot::default(),
+            sidebar_column: AnchorSlot::default(),
             history: VisitHistory::default(),
             navigation_revision: 0,
             pending_project_blanks: HashSet::new(),
@@ -2397,10 +2412,10 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_md()
+                    .rounded_control()
                     .text_color(content(0.35))
                     .hover(|s| s.bg(content(0.05)).text_color(content(0.7)))
-                    .child(icon("grip-vertical", 14.)),
+                    .child(icon("grip-vertical", geometry::ICON)),
             )
             .child(
                 div()
@@ -2433,16 +2448,16 @@ impl Shell {
                         .role(Role::Button)
                         .aria_label(label)
                         .group(glyph)
-                        .size(px(20.))
+                        .size(px(geometry::ICON_BUTTON))
                         .flex_shrink_0()
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(4.))
+                        .rounded(px(geometry::ICON_BUTTON_RADIUS))
                         .cursor_pointer()
-                        .hover(|s| s.bg(content(0.1)))
+                        .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
                         .child(
-                            icon(glyph, 13.)
+                            icon(glyph, geometry::ICON)
                                 .text_color(content(0.5))
                                 .group_hover(glyph, |s| s.text_color(content(1.))),
                         )
@@ -2467,16 +2482,16 @@ impl Shell {
                     .role(Role::Button)
                     .aria_label("Close pane")
                     .group("close-chat-pane")
-                    .size(px(20.))
+                    .size(px(geometry::ICON_BUTTON))
                     .flex_shrink_0()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(4.))
+                    .rounded(px(geometry::ICON_BUTTON_RADIUS))
                     .cursor_pointer()
-                    .hover(|s| s.bg(content(0.1)))
+                    .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
                     .child(
-                        icon("x", 12.)
+                        icon("x", geometry::ICON)
                             .text_color(content(0.5))
                             .group_hover("close-chat-pane", |s| s.text_color(content(1.))),
                     )
@@ -5237,20 +5252,23 @@ impl Shell {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded_md()
-                                .when(!panel_off, |d| d.hover(|s| s.bg(content(0.1))))
+                                .rounded(px(geometry::ICON_BUTTON_RADIUS))
+                                .when(!panel_off, |d| {
+                                    d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                })
                                 .child(
                                     div()
                                         .relative()
-                                        .size(px(14.))
-                                        .child(icon("sidebar-right", 14.).text_color(ink).when(
-                                            !panel_off,
-                                            |i| {
-                                                i.group_hover("toggle-right-panel", |s| {
-                                                    s.text_color(content(1.))
-                                                })
-                                            },
-                                        ))
+                                        .size(px(geometry::ICON))
+                                        .child(
+                                            icon("sidebar-right", geometry::ICON)
+                                                .text_color(ink)
+                                                .when(!panel_off, |i| {
+                                                    i.group_hover("toggle-right-panel", |s| {
+                                                        s.text_color(content(1.))
+                                                    })
+                                                }),
+                                        )
                                         .when(dot, |d| {
                                             d.child(
                                                 div()
@@ -5315,7 +5333,7 @@ impl Shell {
                 .when(selected, |d| d.bg(content(0.1)))
                 .when(!self.app_view_open(), |d| {
                     d.cursor_pointer()
-                        .hover(|s| s.bg(content(0.1)))
+                        .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.ensure_right_panel(window, cx);
@@ -5349,8 +5367,24 @@ impl Shell {
             .on_click(cx.listener(|this, _, window, cx| this.open_quick_open(false, window, cx)))
     }
     fn diff_stat_room(&self, cx: &App) -> f32 {
-        if self.mono_active(cx) || !self.git.read(cx).available() {
+        // Only where it means something, and only when there is something:
+        // a session or project view with at least one change (lot E, F11).
+        let changed = crate::right_panel::has_changes(self.git.read(cx).stats.as_ref());
+        if self.mono_active(cx)
+            || !self.git.read(cx).available()
+            || self.app_view_open()
+            || self.settings.is_some()
+        {
             return 0.;
+        }
+        if !changed {
+            // With the panel open it is still the Changes tab: a glyph,
+            // not "+0 −0".
+            return if self.workspace.right_panel_open {
+                geometry::ICON_BUTTON
+            } else {
+                0.
+            };
         }
         let natural = crate::right_panel::diff_stat_width(self.git.read(cx).stats.as_ref());
         if !self.workspace.right_panel_open || self.app_view_open() {
@@ -5531,11 +5565,11 @@ impl Shell {
             MenuTarget::NewTab => (
                 "New tab".into(),
                 vec![
-                    MenuAction::new("session", "New Session")
+                    MenuAction::new("session", "New session")
                         .icon("plus")
                         .shortcut(format!("{MOD}N"))
                         .into(),
-                    MenuAction::new("terminal", "New Terminal")
+                    MenuAction::new("terminal", "New terminal")
                         .icon("terminal")
                         .shortcut(format!("{MOD}J"))
                         .into(),
@@ -5562,25 +5596,25 @@ impl Shell {
                 let mut items = vec![
                     MenuAction::new(
                         if pinned { "unpin" } else { "pin" },
-                        if pinned { "Unpin Tab" } else { "Pin Tab" },
+                        if pinned { "Unpin tab" } else { "Pin tab" },
                     )
                     .into(),
                     MenuItem::Separator,
-                    MenuAction::new("close", "Close Tab")
+                    MenuAction::new("close", "Close tab")
                         .shortcut(format!("{MOD}W"))
                         .disabled(!closable)
                         .into(),
                     MenuItem::Separator,
-                    MenuAction::new("others", "Close Other Tabs")
+                    MenuAction::new("others", "Close other tabs")
                         .disabled(count < 2)
                         .into(),
-                    MenuAction::new("right", "Close Tabs to the Right")
+                    MenuAction::new("right", "Close tabs to the right")
                         .disabled(ix + 1 >= count)
                         .into(),
-                    MenuAction::new("left", "Close Tabs to the Left")
+                    MenuAction::new("left", "Close tabs to the left")
                         .disabled(ix == 0)
                         .into(),
-                    MenuAction::new("all", "Close All Tabs")
+                    MenuAction::new("all", "Close all tabs")
                         .shortcut(if cfg!(target_os = "macos") {
                             "⌘⇧W"
                         } else {
@@ -5651,10 +5685,10 @@ impl Shell {
                 (
                     "Move terminal".into(),
                     [
-                        ("bottom", "Dock Bottom", DockSide::Bottom),
-                        ("top", "Dock Top", DockSide::Top),
-                        ("left", "Dock Left", DockSide::Left),
-                        ("right", "Dock Right", DockSide::Right),
+                        ("bottom", "Dock bottom", DockSide::Bottom),
+                        ("top", "Dock top", DockSide::Top),
+                        ("left", "Dock left", DockSide::Left),
+                        ("right", "Dock right", DockSide::Right),
                     ]
                     .into_iter()
                     .map(|(id, label, s)| MenuAction::new(id, label).checked(s == side).into())
@@ -5681,7 +5715,7 @@ impl Shell {
                     MenuAction::new("open-project", "Open folder…")
                         .icon("folder-add")
                         .into(),
-                    MenuAction::new("open-remote-project", "Open folder on a machine…")
+                    MenuAction::new("open-remote-project", "Open remote folder…")
                         .icon("globe")
                         .into(),
                 ],
@@ -5814,7 +5848,7 @@ impl Shell {
                             .icon("sliders")
                             .flyout(self.project_settings_flyout(events, window, cx))
                             .into(),
-                        MenuAction::new("open-remote-project", "Open folder on a machine…")
+                        MenuAction::new("open-remote-project", "Open remote folder…")
                             .icon("globe")
                             .into(),
                         MenuAction::new("settings", "Settings")
@@ -5835,7 +5869,7 @@ impl Shell {
                         MenuItem::Separator,
                         MenuAction::new("delete-project-group", "Delete group")
                             .icon("trash")
-                            .description("Projects will become ungrouped")
+                            .description("Projects stay, ungrouped")
                             .danger()
                             .into(),
                     ],
@@ -6522,7 +6556,7 @@ impl Shell {
             }))
             // Sidebar.tsx's `px-2` inside its 1px card border.
             .px(px(if nested { 7. } else { 9. }))
-            .rounded_md()
+            .rounded_row()
             // The border is dashed for a saved draft. It overlays the row, so
             // the hover anchor still spans the whole card.
             .when(draft, |d| {
@@ -6532,7 +6566,7 @@ impl Shell {
                         .top_0()
                         .left_0()
                         .size_full()
-                        .rounded_md()
+                        .rounded_row()
                         .border_1()
                         .border_dashed()
                         .border_color(content(if active { 0.3 } else { 0.25 })),
@@ -6613,21 +6647,22 @@ impl Shell {
                 session.display_title()
             ))
             .group("session-archive")
-            .size(px(20.))
+            .size(px(geometry::ICON_BUTTON))
             .mr(px(-3.))
             .flex_shrink_0()
             .flex()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(geometry::ICON_BUTTON_RADIUS))
             .opacity(if self.archiving.contains(&id) {
                 0.4
             } else {
                 1.
             })
-            .hover(|s| s.bg(content(0.1)))
+            .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
             .child(
-                icon("archive", 12.).group_hover("session-archive", |s| s.text_color(content(1.))),
+                icon("archive", geometry::ICON)
+                    .group_hover("session-archive", |s| s.text_color(content(1.))),
             )
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -6910,6 +6945,7 @@ impl Shell {
                         .size_full()
                         .flex()
                         .flex_col()
+                        .child(self.sidebar_column.probe())
                         .child(
                             div()
                                 .h(px(39.))
@@ -6938,7 +6974,7 @@ impl Shell {
                                             // The whole picker shares Search's left edge.
                                             .px_1p5()
                                             .ml(px(-4.))
-                                            .rounded_md()
+                                            .rounded_row()
                                             .max_w_full()
                                             .hover(|s| s.bg(content(0.08)))
                                             .when(self.menu_open(&MenuTarget::Header), |d| {
@@ -6979,7 +7015,7 @@ impl Shell {
                                                     )
                                                 },
                                             )
-                                            .child(icon("chevron-down", 14.))
+                                            .child(icon("chevron-down", geometry::ICON))
                                             .child(self.project_anchor.probe())
                                             .on_click(cx.listener(|this, _, window, cx| {
                                                 if this.menu_open(&MenuTarget::Header) {
@@ -7154,6 +7190,8 @@ impl Shell {
             .padding(8.)
             .without_animation()
             .allow_outside_press()
+            // Inside the sidebar, the project's name only (lot E, F15).
+            .inside(&self.sidebar_column, SIDEBAR_ROW_INSET)
             .child(
                 div()
                     .id("project-space-tip")
@@ -7171,7 +7209,7 @@ impl Shell {
                             .child(self.project_label(&path)),
                     )
                     .when(!shortcuts.is_empty(), |d| {
-                        d.child(div().text_color(content(0.55)).child(shortcuts.clone()))
+                        d.aria_keyshortcuts(shortcuts.clone())
                     }),
             )
         });
@@ -7222,7 +7260,7 @@ impl Shell {
                             .flex_1()
                             .min_w_0()
                             .h(px(20.))
-                            .rounded_md()
+                            .rounded_row()
                             .flex()
                             .items_center()
                             .justify_center()
@@ -7670,7 +7708,7 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .rounded_md()
+                .rounded_row()
                 .border_1()
                 .border_color(content(0.1))
                 .bg(pane_fill())
@@ -8226,7 +8264,7 @@ impl Shell {
                                         .top_0()
                                         .left_0()
                                         .size_full()
-                                        .rounded_md()
+                                        .rounded_row()
                                         .border_1()
                                         .border_dashed()
                                         .border_color(content(if active { 0.3 } else { 0.25 })),
@@ -8250,13 +8288,13 @@ impl Shell {
                                 .aria_label(format!("Close tab {}", copy.headline))
                                 .absolute()
                                 .right_1()
-                                .top(px(10.))
-                                .size(px(20.))
-                                .rounded_sm()
+                                .top(px(8.))
+                                .size(px(geometry::ICON_BUTTON))
+                                .rounded(px(geometry::ICON_BUTTON_RADIUS))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .hover(|s| s.bg(content(0.1)))
+                                .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
                                 .when(copy.panes.len() > 1, |d| {
                                     d.child(
                                         div()
@@ -8272,15 +8310,19 @@ impl Shell {
                                 })
                                 .child(
                                     div()
+                                        // Centred in the button, over the pane count.
                                         .absolute()
-                                        .top_1()
-                                        .left_1()
-                                        .size(px(12.))
+                                        .top(px((geometry::ICON_BUTTON - geometry::ICON) / 2.))
+                                        .left(px((geometry::ICON_BUTTON - geometry::ICON) / 2.))
+                                        .size(px(geometry::ICON))
                                         .opacity(0.)
                                         .group_hover("title-tab", |s| s.opacity(1.))
-                                        .child(icon("close", 12.).group_hover("tab-close", |s| {
-                                            s.text_color(content(1.))
-                                        })),
+                                        .child(
+                                            icon("close", geometry::ICON)
+                                                .group_hover("tab-close", |s| {
+                                                    s.text_color(content(1.))
+                                                }),
+                                        ),
                                 )
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -8516,23 +8558,23 @@ impl Shell {
                             .role(Role::Button)
                             .aria_label("New session tab")
                             .cursor_pointer()
-                            .size(px(TAB_PLATE_HEIGHT))
+                            .size(px(geometry::ICON_BUTTON))
                             .flex_shrink_0()
                             .ml(px(new_tab_lead))
-                            .rounded_md()
-                            .bg(content(0.04))
-                            .opacity(0.65)
+                            .rounded(px(geometry::ICON_BUTTON_RADIUS))
+                            .text_color(content(0.5))
+                            // The one icon button: transparent at rest (lot E, F02).
                             .flex()
                             .items_center()
                             .justify_center()
-                            .hover(|s| s.opacity(1.).bg(content(0.07)))
+                            .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
                             .relative()
                             .when(self.menu_open(&MenuTarget::NewTab), |d| {
-                                d.opacity(1.).bg(content(0.07))
+                                d.bg(content(geometry::ICON_BUTTON_PRESSED))
                             })
                             .child(self.new_tab_anchor.probe())
                             .child(
-                                icon("plus", 14.)
+                                icon("plus", geometry::ICON)
                                     .group_hover("new-tab", |s| s.text_color(content(1.))),
                             )
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -9367,6 +9409,19 @@ impl Render for Shell {
             .children(self.menu.as_ref().map(|open| {
                 let point = matches!(open.anchor, Anchor::Point(_));
                 let beside = matches!(open.target, MenuTarget::Project { .. });
+                // Opened from the open sidebar: on its rows' left edge, never
+                // past its hairline (lot E, F07).
+                let from_sidebar = matches!(
+                    open.target,
+                    MenuTarget::Session(_)
+                        | MenuTarget::Folder(_)
+                        | MenuTarget::SidebarOptions
+                        | MenuTarget::SessionFilter
+                ) && !self.workspace.classic_layout
+                    && self.sidebar_column.get().is_some_and(|column| {
+                        let x = open.anchor_x();
+                        x >= column.left() && x <= column.right()
+                    });
                 // Context menus open at the pointer, as ExplorerMenu
                 // does; TabGroupMenu hangs its top-left corner there.
                 menu_popover(&open.menu, open.anchor.clone(), cx)
@@ -9378,6 +9433,9 @@ impl Render for Shell {
                     .when(beside, |p| p.side(Side::Right))
                     .when(open.target == MenuTarget::SidebarOptions, |p| {
                         p.align(Align::Start)
+                    })
+                    .when(from_sidebar, |p| {
+                        p.within(&self.sidebar_column, SIDEBAR_ROW_INSET)
                     })
                     .when(open.target == MenuTarget::Actions, |p| {
                         p.side(Side::Top).align(crate::popover::Align::End)
@@ -10289,10 +10347,12 @@ mod tests {
             .unwrap();
         let background_row = visual.debug_bounds("menu-action-background").unwrap();
         let last_row = visual.debug_bounds("menu-action-delete").unwrap();
-        assert_eq!(background_row.left() - card.left(), px(9.));
-        assert_eq!(card.right() - background_row.right(), px(9.));
+        // Rows MENU_PADDING from the menu's edge, hairline included (lot E).
+        let inset = px(geometry::MENU_PADDING);
+        assert_eq!(background_row.left() - card.left(), inset);
+        assert_eq!(card.right() - background_row.right(), inset);
         assert_eq!(background_row.size.height, px(32.));
-        assert_eq!(card.bottom() - last_row.bottom(), px(9.));
+        assert_eq!(card.bottom() - last_row.bottom(), inset);
         visual.simulate_click(background_row.center(), Default::default());
         visual.run_until_parked();
         assert!(visual.debug_bounds("project-background-dialog").is_some());
@@ -11005,12 +11065,18 @@ mod tests {
         settle(cx);
         settle(cx);
         let strip = cx.debug_bounds("title-tab-strip").unwrap();
+        // Keep the strip's 6px gap before the trailing controls. With no
+        // change there is no diff stat (lot E, F11): the search button
+        // comes first, with its own CORNER_CONTROL_GAP margin.
         let first_control = cx
             .debug_bounds("project-diff-stat")
-            .or_else(|| cx.debug_bounds("titlebar-file-search"))
+            .map(|b| b.left())
+            .or_else(|| {
+                cx.debug_bounds("titlebar-file-search")
+                    .map(|b| b.left() - px(CORNER_CONTROL_GAP))
+            })
             .unwrap();
-        // Keep the strip's 6px gap before the trailing controls.
-        assert_eq!(strip.right(), first_control.left() - px(6.));
+        assert_eq!(strip.right(), first_control - px(6.));
         let settled = cx.debug_bounds("new-tab").unwrap();
         assert!(settled.right() <= strip.right(), "every tab fits");
         let last = window

@@ -55,13 +55,13 @@ impl SettingsView {
         let mut options = vec![(
             "global".into(),
             SharedString::from("Global"),
-            Some(icon("globe", 14.).into_any_element()),
+            Some(icon("globe", geometry::ICON).into_any_element()),
         )];
         options.extend(self.ctx.projects.iter().map(|(path, label)| {
             (
                 path.clone(),
                 SharedString::from(label.clone()),
-                Some(icon("folder", 14.).into_any_element()),
+                Some(icon("folder", geometry::ICON).into_any_element()),
             )
         }));
         let scope = self.provider_scope.clone();
@@ -132,7 +132,7 @@ impl SettingsView {
                     .p_0()
                     .justify_center()
                     .child(slot.probe())
-                    .child(icon("folder-open", 14.))
+                    .child(icon("folder-open", geometry::ICON))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_management(
                             super::super::management::Target::Cli(kind),

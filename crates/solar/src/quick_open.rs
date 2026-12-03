@@ -45,6 +45,11 @@ const COMMANDS: &[(Command, &str, &str)] = &[
     (Command::Operator, "Toggle Operator", ""),
     (Command::Orchestrator, "Toggle Orchestrator", ""),
 ];
+/// The results list's padding, inside the palette's hairline.
+const LIST_PADDING: f32 = 6.;
+/// A command row's right padding: its shortcut ends
+/// [`geometry::MENU_INSET_RIGHT`] from the palette's outer edge.
+const COMMAND_PAD_RIGHT: f32 = geometry::MENU_INSET_RIGHT - geometry::HAIRLINE - LIST_PADDING;
 pub(crate) enum Picked {
     File(String),
     Command(Command),
@@ -196,13 +201,26 @@ impl Render for QuickOpen {
             .iter()
             .enumerate()
             .map(|(ix, row)| {
+                let file = row.path.is_some();
                 div()
                     .id(("quick-open-row", ix))
                     .role(Role::ListItem)
-                    .aria_label(row.detail.clone())
+                    // A file by its path; a command by its name, its shortcut
+                    // announced as a shortcut.
+                    .aria_label(if file {
+                        row.detail.clone()
+                    } else {
+                        row.label.clone()
+                    })
+                    .when(!file && !row.detail.is_empty(), |d| {
+                        d.aria_keyshortcuts(row.detail.clone())
+                    })
                     .px_3()
                     .py_2()
-                    .rounded_md()
+                    // A command's shortcut ends on the menus' shortcut axis,
+                    // MENU_INSET_RIGHT from the palette's outer edge (F12).
+                    .when(!file, |d| d.pr(px(COMMAND_PAD_RIGHT)))
+                    .rounded_row()
                     .flex()
                     .gap_2p5()
                     .items_center()
@@ -212,25 +230,47 @@ impl Render for QuickOpen {
                         content(0.)
                     })
                     .hover(|s| s.bg(content(0.07)))
-                    .child(if row.path.is_some() {
-                        crate::file_icons::file_type_icon(&row.label, false, false, 18.)
-                    } else {
-                        icon("sparkles", 16.).into_any_element()
+                    .when(file, |d| {
+                        d.child(crate::file_icons::file_type_icon(
+                            &row.label, false, false, 18.,
+                        ))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_size(px(13.))
+                                .child(div().truncate().child(row.label.clone()))
+                                .child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .text_color(content(0.4))
+                                        .truncate()
+                                        .child(row.detail.clone()),
+                                ),
+                        )
                     })
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_size(px(13.))
-                            .child(div().truncate().child(row.label.clone()))
-                            .child(
+                    // Commands: no repeated glyph; the label truncates
+                    // before the shortcut on the same line.
+                    .when(!file, |d| {
+                        d.child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(13.))
+                                .child(row.label.clone()),
+                        )
+                        .when(!row.detail.is_empty(), |d| {
+                            d.child(
                                 div()
+                                    .debug_selector(move || format!("quick-open-shortcut-{ix}"))
+                                    .flex_shrink_0()
                                     .text_size(px(11.))
                                     .text_color(content(0.4))
-                                    .truncate()
                                     .child(row.detail.clone()),
-                            ),
-                    )
+                            )
+                        })
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| this.pick(ix, cx)))
                     .into_any_element()
             })
@@ -267,7 +307,7 @@ impl Render for QuickOpen {
                     .flex()
                     .items_center()
                     .gap_2p5()
-                    .child(icon("search", 16.).text_color(content(0.5)))
+                    .child(icon("search", geometry::ICON).text_color(content(0.5)))
                     .child(div().flex_1().min_w_0().child(self.search.clone())),
             )
             .child(
@@ -275,7 +315,7 @@ impl Render for QuickOpen {
                     .id("quick-open-results")
                     .role(Role::ListBox)
                     .aria_label("Results")
-                    .p_1p5()
+                    .p(px(LIST_PADDING))
                     .max_h(px(380.))
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)

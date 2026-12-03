@@ -354,8 +354,8 @@ function MonoRail({
       })}
       <button
         type="button"
-        title="New mono"
-        aria-label="New mono"
+        title="New Mono"
+        aria-label="New Mono"
         disabled={creating || !currentId}
         onClick={() => {
           setCreating(true);

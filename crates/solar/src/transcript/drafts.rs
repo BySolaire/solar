@@ -107,7 +107,7 @@ impl TranscriptView {
                             .relative()
                             .min_w_0()
                             .max_w(px(576.))
-                            .rounded(px(12.))
+                            .rounded_popover()
                             .border_1()
                             .border_color(content(0.))
                             .bg(crate::theme::draft_bubble_fill())
@@ -115,7 +115,10 @@ impl TranscriptView {
                             .py_2()
                             .text_size(px(14.))
                             .line_height(px(20.))
-                            .child(draft_dashes(Some(12.), crate::theme::draft_bubble_edge()))
+                            .child(draft_dashes(
+                                Some(geometry::RADIUS_POPOVER),
+                                crate::theme::draft_bubble_edge(),
+                            ))
                             .children(draft.attachments.iter().map(|path| {
                                 div()
                                     .mb_1()
@@ -173,7 +176,7 @@ impl TranscriptView {
                                                 )
                                                 .px_2()
                                                 .text_color(content(0.55))
-                                                .child(icon("trash", 14.))
+                                                .child(icon("trash", geometry::ICON))
                                                 .child("Remove")
                                                 .on_click(cx.listener(|_, _, _, cx| {
                                                     cx.emit(ResponseRequest::Draft { send: false })
@@ -185,7 +188,10 @@ impl TranscriptView {
                                                     .bg(white(1.))
                                                     .text_color(black(1.))
                                                     .child("Send")
-                                                    .child(icon("send", 14.).text_color(black(1.)))
+                                                    .child(
+                                                        icon("send", geometry::ICON)
+                                                            .text_color(black(1.)),
+                                                    )
                                                     .on_click(cx.listener(|_, _, _, cx| {
                                                         cx.emit(ResponseRequest::Draft {
                                                             send: true,
@@ -247,7 +253,7 @@ fn draft_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::D
         .role(Role::Button)
         .aria_label(label)
         .h(px(28.))
-        .rounded_md()
+        .rounded_control()
         .flex()
         .items_center()
         .gap(px(6.))

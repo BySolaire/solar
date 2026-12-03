@@ -460,7 +460,7 @@ fn empty_state() -> AnyElement {
                         .child(
                             div()
                                 .size(px(56.))
-                                .rounded(px(16.))
+                                .rounded_card()
                                 .relative()
                                 .child(
                                     canvas(
@@ -472,7 +472,9 @@ fn empty_state() -> AnyElement {
                                                 quad.border_color(gpui::backdrop_blur_marker(
                                                     4. * window.scale_factor(),
                                                 ));
-                                            window.paint_quad(quad.corner_radii(px(16.)));
+                                            window.paint_quad(
+                                                quad.corner_radii(px(geometry::RADIUS_CARD)),
+                                            );
                                         },
                                     )
                                     .absolute()
@@ -516,7 +518,7 @@ fn keycap(text: impl Into<gpui::SharedString>) -> gpui::Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(5.))
+        .rounded_control()
         .bg(content(0.06))
         .border_1()
         .border_color(content(0.08))
@@ -542,7 +544,7 @@ fn empty_message(text: String) -> AnyElement {
         .child(
             div()
                 .size(px(40.))
-                .rounded(px(12.))
+                .rounded_popover()
                 .bg(content(0.05))
                 .flex()
                 .items_center()
@@ -658,7 +660,7 @@ impl SearchView {
                 .map(|logo| {
                     crate::image_memory::thumbnail(std::path::PathBuf::from(logo))
                         .size(px(16.))
-                        .rounded_sm()
+                        .rounded_control()
                         .into_any_element()
                 })
                 .unwrap_or_else(|| {
@@ -690,7 +692,7 @@ impl SearchView {
             .w_full()
             .flex_shrink_0()
             .relative()
-            .rounded(px(8.))
+            .rounded_row()
             .pl(px(8.))
             .pr(px(10.))
             .flex()
@@ -715,7 +717,7 @@ impl SearchView {
                 div()
                     .size(px(26.))
                     .flex_shrink_0()
-                    .rounded(px(7.))
+                    .rounded_control()
                     .bg(content(if active { 0.08 } else { 0.045 }))
                     .flex()
                     .items_center()
@@ -786,7 +788,7 @@ impl SearchView {
                         .map(|logo| {
                             crate::image_memory::thumbnail(std::path::PathBuf::from(logo))
                                 .size(px(14.))
-                                .rounded_sm()
+                                .rounded_control()
                                 .into_any_element()
                         })
                         .unwrap_or_else(|| icon("folder", 14.).into_any_element()),
@@ -814,7 +816,7 @@ impl SearchView {
                     .h(px(32.))
                     .w_full()
                     .flex_shrink_0()
-                    .rounded_md()
+                    .rounded_row()
                     .px_2()
                     .flex()
                     .gap_2()
@@ -912,7 +914,7 @@ impl SearchView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(icon("search", 14.).text_color(content(0.5)))
+                    .child(icon("search", geometry::ICON).text_color(content(0.5)))
                     .child(
                         div()
                             .debug_selector(|| "app-search-field".into())
@@ -955,7 +957,7 @@ impl SearchView {
                                     .aria_label(label)
                                     .child(label)
                                     .aria_selected(self.scope == scope)
-                                    .rounded_md()
+                                    .rounded_row()
                                     .px_2()
                                     .py_1()
                                     .text_size(px(12.))
@@ -1158,7 +1160,7 @@ impl SearchView {
                                     .text_size(px(12.))
                                     .text_color(content(if selected { 1. } else { 0.55 }))
                                     .hover(|s| s.bg(content(0.05)).text_color(content(0.95)))
-                                    .child(icon(glyph, 12.).text_color(if selected {
+                                    .child(icon(glyph, geometry::ICON).text_color(if selected {
                                         primary_or_accent()
                                     } else {
                                         content(0.45)

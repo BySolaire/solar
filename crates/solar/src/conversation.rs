@@ -2861,14 +2861,14 @@ impl Conversation {
             .child(self.background_shelf(window, cx))
             .child(self.message_queue(window, cx))
             .children(if self.is_remote() { None } else { self.auth_notice(cx) })
-            .when(self.settings.worktree_removed,|d|d.child(div().mb_2().p_3().rounded_lg().border_1().border_color(content(0.1)).flex().items_center().gap_3().text_size(px(12.)).child(div().flex_1().child("Worktree deleted. Select a branch or worktree to continue this conversation.")).child(tool_pill("reattach-worktree","Select worktree").child("Select worktree").on_click(cx.listener(|this,_,window,cx|this.open_git(GitMode::Worktree,window,cx))))))
+            .when(self.settings.worktree_removed,|d|d.child(div().mb_2().p_3().rounded_popover().border_1().border_color(content(0.1)).flex().items_center().gap_3().text_size(px(12.)).child(div().flex_1().child("Worktree deleted. Select a branch or worktree to continue this conversation.")).child(tool_pill("reattach-worktree","Select worktree").child("Select worktree").on_click(cx.listener(|this,_,window,cx|this.open_git(GitMode::Worktree,window,cx))))))
             .when_some(self.settings.handoff.clone(), |d, handoff| {
                 d.child(
                     div()
                         .mb(px(6.))
                         .px(px(12.))
                         .py(px(8.))
-                        .rounded(px(10.))
+                        .rounded_popover()
                         .bg(content(0.05))
                         .flex()
                         .items_center()
@@ -2882,7 +2882,7 @@ impl Conversation {
                         )))
                         .child(
                             tool_pill("dismiss-handoff", "Dismiss handoff")
-                                .child(icon("close", 12.))
+                                .child(icon("close", geometry::ICON))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.settings.handoff = None;
                                     this.save_settings(cx);
@@ -2973,7 +2973,7 @@ impl Conversation {
                                     .justify_center()
                                     .text_color(content(0.5))
                                     .child(
-                                        icon("plus", 14.)
+                                        icon("plus", geometry::ICON)
                                             .text_color(content(0.5))
                                             .group_hover("composer-add", |s| {
                                                 s.text_color(content(1.))
@@ -3029,7 +3029,7 @@ impl Conversation {
                                             .when(trigger_fast, |d| {
                                                 d.child(fast_bolt())
                                             })
-                                            .child(icon("chevron-down", 12.)),
+                                            .child(icon("chevron-down", geometry::ICON)),
                                     )
                                     .children(controls)
                                     .child(
@@ -3053,7 +3053,7 @@ impl Conversation {
                                                         AccessMode::Auto => "sparkles",
                                                         _ => "square-lock",
                                                     },
-                                                    14.,
+                                                    geometry::ICON,
                                                 )
                                                 .text_color(
                                                     if self.settings.access
@@ -3066,7 +3066,7 @@ impl Conversation {
                                                 ),
                                             )
                                             .child(pill_label(self.settings.access.label()))
-                                            .child(icon("chevron-down", 12.)),
+                                            .child(icon("chevron-down", geometry::ICON)),
                                     ),
                             )
                             .child(self.action(has_value, window, cx)),
@@ -3132,8 +3132,11 @@ impl Conversation {
                 .text_size(px(12.))
                 .text_color(content(0.55 * 0.4))
                 .child(
-                    icon(if linked { "folder-tree" } else { "folder" }, 14.)
-                        .text_color(content(0.55 * 0.4)),
+                    icon(
+                        if linked { "folder-tree" } else { "folder" },
+                        geometry::ICON,
+                    )
+                    .text_color(content(0.55 * 0.4)),
                 )
                 .child(label)
                 .into_any_element()
@@ -3979,7 +3982,7 @@ fn tool_pill(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div>
         .flex_shrink_0()
         .h(px(26.))
         .px(px(5.))
-        .rounded_md()
+        .rounded_control()
         .flex()
         .items_center()
         .gap_1()
@@ -4041,8 +4044,9 @@ fn send_button(
         .aria_label(label)
         .cursor_pointer()
         .flex_shrink_0()
-        .size(px(26.))
-        .rounded_md()
+        // The one icon button, Send and Stop's blue kept (lot E, F02).
+        .size(px(geometry::ICON_BUTTON))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .flex()
         .items_center()
         .justify_center()
@@ -4057,13 +4061,15 @@ fn send_button(
         .map(|d| {
             let ink = accent.map_or(ink(if enabled { 1. } else { 0.4 }), |(_, ink)| ink);
             if busy {
-                d.child(div().size(px(10.)).rounded(px(2.)).bg(ink))
+                d.child(div().size(px(10.)).rounded(px(STOP_GLYPH_RADIUS)).bg(ink))
             } else {
-                d.child(icon(glyph, 14.).text_color(ink))
+                d.child(icon(glyph, geometry::ICON).text_color(ink))
             }
         })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
+/// The Stop square's corner: part of the glyph, not a container.
+const STOP_GLYPH_RADIUS: f32 = 2.;
 // GitPickerTrigger: the quiet `h-6` controls in the bar under the box.
 fn bar_trigger(
     id: &'static str,
@@ -4079,7 +4085,7 @@ fn bar_trigger(
         .h(px(24.))
         .ml(px(-6.))
         .px(px(6.))
-        .rounded_md()
+        .rounded_control()
         .flex()
         .items_center()
         .gap(px(6.))
@@ -4088,7 +4094,7 @@ fn bar_trigger(
         .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
-            icon(path, 14.)
+            icon(path, geometry::ICON)
                 .text_color(content(0.55))
                 .group_hover(id, |s| s.text_color(content(1.))),
         )

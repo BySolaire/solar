@@ -647,7 +647,7 @@ impl Monos {
                     .flex_shrink_0()
                     .flex()
                     .items_center()
-                    .rounded_md()
+                    .rounded_row()
                     .when(active, |d| d.bg(content(0.08)))
                     .text_size(px(12.))
                     .text_color(content(if active { 1. } else { 0.5 }))
@@ -664,7 +664,7 @@ impl Monos {
                             .items_center()
                             .gap_1p5()
                             .px_2()
-                            .rounded_md()
+                            .rounded_row()
                             .hover(|s| s.bg(content(0.05)))
                             .child(crate::project_settings::project_icon(
                                 &appearance,
@@ -685,15 +685,16 @@ impl Monos {
                                 .id(("mono-changes-checkouts", ix))
                                 .role(Role::Button)
                                 .aria_label("Switch project working copy")
-                                .size(px(18.))
+                                .size(px(geometry::ICON_BUTTON))
                                 .mr_1()
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded_sm()
-                                .hover(|s| s.bg(content(0.08)))
+                                .rounded(px(geometry::ICON_BUTTON_RADIUS))
+                                .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                                 .child(anchor.probe())
-                                .child(icon("chevron-down", 12.))
+                                .child(icon("chevron-down", geometry::ICON))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.pick_change_checkout(
                                         picker_mono.clone(),

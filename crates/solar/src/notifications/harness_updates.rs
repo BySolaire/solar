@@ -212,7 +212,7 @@ impl Render for HarnessUpdates {
                     .cursor_pointer()
                     .px(px(8.))
                     .py(px(4.))
-                    .rounded(px(6.))
+                    .rounded_control()
                     .text_size(px(11.))
                     .text_color(content(0.7))
                     .hover(|s| s.bg(content(0.1)))
@@ -225,18 +225,19 @@ impl Render for HarnessUpdates {
                 .id("dismiss-harness-updates")
                 .role(Role::Button)
                 .aria_label("Dismiss harness updates")
-                .size(px(24.))
+                .size(px(geometry::ICON_BUTTON))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(6.))
+                .rounded(px(geometry::ICON_BUTTON_RADIUS))
                 .text_color(content(if busy { 0.16 } else { 0.4 }))
                 .when(!busy, |el| {
                     el.cursor_pointer()
-                        .hover(|s| s.bg(content(0.1)))
+                        .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                         .on_click(cx.listener(|this, _, _, cx| this.dismiss(cx)))
                 })
-                .child(icon("x", 12.)),
+                .child(icon("x", geometry::ICON)),
         );
         let mut panel = div().relative().child(header);
         for update in &self.updates {
@@ -279,7 +280,7 @@ impl Render for HarnessUpdates {
                             )))
                             .px(px(8.))
                             .py(px(4.))
-                            .rounded(px(6.))
+                            .rounded_control()
                             .bg(content(0.1))
                             .text_size(px(11.))
                             .opacity(if updating { 0.6 } else { 1. })

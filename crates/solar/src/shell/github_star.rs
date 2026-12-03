@@ -110,7 +110,7 @@ impl Shell {
             .size_full()
             .pl_2()
             .pr(px(32.))
-            .rounded_md()
+            .rounded_row()
             .flex()
             .items_center()
             .gap_2()
@@ -141,7 +141,7 @@ impl Shell {
                         )
                         .into_any_element()
                     } else {
-                        icon("star-filled", 13.)
+                        icon("star-filled", geometry::ICON)
                             .text_color(orange(1.))
                             .into_any_element()
                     }),
@@ -165,15 +165,19 @@ impl Shell {
             .absolute()
             .right(px(4.))
             .top(px(4.))
-            .size(px(24.))
-            .rounded_md()
+            .size(px(geometry::ICON_BUTTON))
+            .rounded(px(geometry::ICON_BUTTON_RADIUS))
             .flex()
             .items_center()
             .justify_center()
             .cursor_pointer()
             .text_color(orange(0.6))
-            .hover(|s| s.bg(orange(0.15)).text_color(orange(1.)))
-            .child(icon("x", 12.))
+            .hover(|s| {
+                s.bg(content(geometry::ICON_BUTTON_HOVER))
+                    .text_color(orange(1.))
+            })
+            .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+            .child(icon("x", geometry::ICON))
             .on_click(cx.listener(|this, _, _, cx| this.dismiss_github_star(cx)));
         Some(
             div()

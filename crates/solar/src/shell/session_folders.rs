@@ -120,7 +120,7 @@ impl Render for Picker {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(icon("folder", 14.).text_color(content(0.5)))
+                    .child(icon("folder", geometry::ICON).text_color(content(0.5)))
                     .child(div().min_w_0().flex_1().child(self.input.clone()))
                     .child(
                         icon_button("cancel-session-folder", "Cancel", "x")
@@ -158,12 +158,15 @@ impl Render for Picker {
                             .gap_2()
                             .px_2()
                             .py_2()
-                            .rounded_md()
+                            .rounded_row()
                             .text_size(px(13.))
                             .when(ix == self.active, |d| d.bg(content(0.1)))
                             .child(
-                                icon(if count.is_some() { "folder" } else { "plus" }, 14.)
-                                    .text_color(content(0.5)),
+                                icon(
+                                    if count.is_some() { "folder" } else { "plus" },
+                                    geometry::ICON,
+                                )
+                                .text_color(content(0.5)),
                             )
                             .child(div().min_w_0().flex_1().truncate().child(label))
                             .when_some(count, |d, n| {

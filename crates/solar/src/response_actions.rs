@@ -56,18 +56,21 @@ pub(crate) fn button(
         .aria_label(label.into())
         .group("response-action")
         .flex_shrink_0()
-        .size(px(22.))
-        .p(px(4.))
-        .rounded(px(6.))
+        // The one icon button (lot E, F02).
+        .size(px(geometry::ICON_BUTTON))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .flex()
         .items_center()
         .justify_center()
         .text_color(content(if active { 0.7 } else { 0.4 }))
-        .when(active, |d| d.bg(content(0.08)))
-        .hover(|s| s.bg(content(0.08)).text_color(content(0.7)))
+        .when(active, |d| d.bg(content(geometry::ICON_BUTTON_PRESSED)))
+        .hover(|s| {
+            s.bg(content(geometry::ICON_BUTTON_HOVER))
+                .text_color(content(0.7))
+        })
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
-            icon(glyph, 14.)
+            icon(glyph, geometry::ICON)
                 .text_color(content(if active { 0.7 } else { 0.4 }))
                 .group_hover("response-action", |s| s.text_color(content(0.7))),
         )

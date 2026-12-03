@@ -10,7 +10,7 @@ type Props = {
   look: Look;
   /** Creates the first Mono and opens it. */
   onCreate: () => void;
-  /** Turns Monos off, as Settings › Monos › Show monos does. */
+  /** Turns Monos off, as Settings › Monos › Show Monos does. */
   onHide: () => void;
 };
 
@@ -49,7 +49,7 @@ export function MonoIntroCard({ look, onCreate, onHide }: Props) {
           type="button"
           role="switch"
           aria-checked
-          aria-label="Show monos"
+          aria-label="Show Monos"
           title="Hide monos from the rail. Turn them back on in Settings › Monos."
           onClick={() => {
             onHide();

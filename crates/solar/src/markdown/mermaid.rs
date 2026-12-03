@@ -313,7 +313,7 @@ impl RenderOnce for Diagram {
             .id(self.id)
             .w_full()
             .min_w_0()
-            .rounded(px(10.))
+            .rounded_popover()
             .overflow_hidden()
             .border_1()
             .border_color(content(0.1))

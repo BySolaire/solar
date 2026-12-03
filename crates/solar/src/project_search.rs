@@ -280,16 +280,24 @@ impl ProjectSearch {
             .role(Role::Button)
             .aria_label(label)
             .aria_selected(active)
-            .size(px(24.))
+            .size(px(geometry::ICON_BUTTON))
             .flex_shrink_0()
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(2.))
+            .rounded(px(geometry::ICON_BUTTON_RADIUS))
             .text_color(content(if active { 1. } else { 0.4 }))
-            .when(active, |d| d.bg(content(0.1)))
-            .hover(|s| s.bg(content(0.1)).text_color(content(0.7)))
-            .child(icon(path, 14.))
+            .when(active, |d| d.bg(content(geometry::ICON_BUTTON_PRESSED)))
+            .hover(move |s| {
+                s.bg(content(if active {
+                    geometry::ICON_BUTTON_PRESSED
+                } else {
+                    geometry::ICON_BUTTON_HOVER
+                }))
+                .text_color(content(0.7))
+            })
+            .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+            .child(icon(path, geometry::ICON))
     }
 
     fn filter(input: Entity<Input>) -> AnyElement {
@@ -298,7 +306,7 @@ impl ProjectSearch {
             .min_w_0()
             .flex_shrink_0()
             .flex()
-            .rounded(px(6.))
+            .rounded_control()
             .border_1()
             .border_color(content(0.1))
             .bg(content(0.05))
@@ -488,19 +496,7 @@ impl Render for ProjectSearch {
                     .border_b_1()
                     .border_color(stroke())
                     .child(
-                        div()
-                            .id("project-search-back")
-                            .role(Role::Button)
-                            .aria_label("Back to files")
-                            .size(px(28.))
-                            .flex_shrink_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(6.))
-                            .text_color(content(0.5))
-                            .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
-                            .child(icon("chevron-left", 16.))
+                        icon_button("project-search-back", "Back to files", "chevron-left")
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(SearchEvent::Close))),
                     )
                     .child(
@@ -529,7 +525,7 @@ impl Render for ProjectSearch {
                             .flex()
                             .items_center()
                             .gap_1()
-                            .rounded(px(6.))
+                            .rounded_control()
                             .border_1()
                             .border_color(content(0.1))
                             .bg(content(0.05))

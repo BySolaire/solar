@@ -252,7 +252,7 @@ impl RemoteProjectPicker {
             .role(Role::Button)
             .aria_label(format!("Browse {name}"))
             .w_full()
-            .rounded_md()
+            .rounded_row()
             .px_2()
             .py(px(6.))
             .flex()
@@ -272,13 +272,13 @@ impl RemoteProjectPicker {
 impl Render for RemoteProjectPicker {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let machine = self.machine().cloned();
-        let mut view = div().id("remote-project-picker").debug_selector(|| "remote-project-picker".into()).role(Role::Dialog).aria_label("Open folder on a machine")
+        let mut view = div().id("remote-project-picker").debug_selector(|| "remote-project-picker".into()).role(Role::Dialog).aria_label("Open remote folder")
             .track_focus(&self.focus)
             .p_4().flex().flex_col().gap_3().min_h_0().text_color(content(1.))
             .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" { cx.stop_propagation(); cx.emit(Picked::Cancel); }
             }))
-            .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child("Open folder on a machine"))
+            .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child("Open remote folder"))
             .child(div().text_size(px(12.)).line_height(px(17.)).text_color(content(0.55))
                 .child("Sessions in this project run on that machine, using its checkout and its Codex or Claude Code sign-in. They keep running when you close Solar here."));
         if !self.loaded {
@@ -311,7 +311,7 @@ impl Render for RemoteProjectPicker {
                                     false,
                                 )
                                 .when(entry.id == machine.id, |d| d.bg(content(0.12)))
-                                .child(icon("globe", 14.))
+                                .child(icon("globe", geometry::ICON))
                                 .child(entry.name.clone())
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| this.select_machine(id.clone(), cx),
@@ -342,7 +342,7 @@ impl Render for RemoteProjectPicker {
                             .h_8()
                             .min_w_0()
                             .flex_1()
-                            .rounded_md()
+                            .rounded_control()
                             .border_1()
                             .border_color(content(0.1))
                             .bg(content(0.03))
@@ -375,7 +375,7 @@ impl Render for RemoteProjectPicker {
                 .min_h(px(96.))
                 .max_h(px(280.))
                 .overflow_y_scroll()
-                .rounded_md()
+                .rounded_popover()
                 .border_1()
                 .border_color(content(0.1))
                 .p_1()

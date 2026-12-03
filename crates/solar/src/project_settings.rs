@@ -62,7 +62,7 @@ pub(crate) fn header_project_icon(appearance: &ProjectAppearance, project: &str)
             .relative()
             .left(px(-1.))
             .size(px(20.))
-            .rounded(px(5.))
+            .rounded_control()
             .object_fit(ObjectFit::Contain)
             .flex_shrink_0()
             .into_any_element(),
@@ -71,7 +71,7 @@ pub(crate) fn header_project_icon(appearance: &ProjectAppearance, project: &str)
             .left(px(-1.))
             .size(px(20.))
             .flex_shrink_0()
-            .rounded(px(5.))
+            .rounded_control()
             .bg(content(0.08))
             .flex()
             .items_center()
@@ -97,7 +97,7 @@ pub(crate) fn button(
         .items_center()
         .justify_center()
         .gap_1p5()
-        .rounded_md()
+        .rounded_control()
         .border_1()
         .border_color(content(0.1))
         .text_size(px(12.))
@@ -254,7 +254,7 @@ impl Render for AppearanceControls {
                     .flex()
                     .items_center()
                     .px_2p5()
-                    .rounded_lg()
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.05))
@@ -275,7 +275,7 @@ impl Render for AppearanceControls {
                                 .aria_label("Choose project logo")
                                 .size(px(36.))
                                 .flex_shrink_0()
-                                .rounded_lg()
+                                .rounded_control()
                                 .border_1()
                                 .border_color(content(0.1))
                                 .bg(content(0.05))
@@ -380,7 +380,7 @@ impl Render for AppearanceControls {
                         .px_2()
                         .flex()
                         .items_center()
-                        .rounded_md()
+                        .rounded_control()
                         .border_1()
                         .border_color(content(0.1))
                         .child(self.custom_color.clone()),
@@ -408,7 +408,7 @@ impl Render for AppearanceControls {
                                     .aria_label(format!("Mascot {name}"))
                                     .aria_selected(ix == shown)
                                     .size(px(20.))
-                                    .rounded_md()
+                                    .rounded_control()
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -460,6 +460,8 @@ impl Focusable for BackgroundDialog {
         self.focus.clone()
     }
 }
+/// From the scope control's hairline to its selected segment.
+const SEGMENT_INSET: f32 = 2.;
 impl BackgroundDialog {
     pub(crate) fn new(
         project: String,
@@ -636,7 +638,7 @@ impl BackgroundDialog {
                             .h(px(32.))
                             .flex_shrink_0()
                             .px_2()
-                            .rounded_md()
+                            .rounded_row()
                             .flex()
                             .items_center()
                             .gap_2()
@@ -647,13 +649,15 @@ impl BackgroundDialog {
                             .hover(|s| s.bg(content(0.05)).text_color(content(1.)))
                             .child(
                                 div()
-                                    .size(px(14.))
+                                    .size(px(geometry::ICON))
                                     .flex_shrink_0()
                                     .flex()
                                     .items_center()
                                     .justify_center()
                                     .when(self.background.effect == effect, |d| {
-                                        d.child(icon("check", 12.).text_color(content(1.)))
+                                        d.child(
+                                            icon("check", geometry::ICON).text_color(content(1.)),
+                                        )
                                     }),
                             )
                             .child(effect.label())
@@ -868,7 +872,7 @@ impl BackgroundDialog {
                     .h(px(36.))
                     .flex_shrink_0()
                     .px(px(10.))
-                    .rounded_md()
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.1))
                     .flex()
@@ -886,7 +890,7 @@ impl BackgroundDialog {
                             .truncate()
                             .child(self.background.effect.label()),
                     )
-                    .child(icon("chevron-down", 14.).text_color(content(0.45)))
+                    .child(icon("chevron-down", geometry::ICON).text_color(content(0.45)))
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_effect(window, cx)))
                     .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                         if matches!(event.keystroke.key.as_str(), "enter" | "space" | "down") {
@@ -926,8 +930,8 @@ impl BackgroundDialog {
                     .flex()
                     .items_center()
                     .gap(px(2.))
-                    .p(px(2.))
-                    .rounded_md()
+                    .p(px(SEGMENT_INSET))
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.1))
                     .role(Role::RadioGroup)
@@ -950,7 +954,10 @@ impl BackgroundDialog {
                                     .items_center()
                                     .justify_center()
                                     .px(px(6.))
-                                    .rounded(px(5.))
+                                    .rounded_inside(
+                                        geometry::RADIUS_CONTROL,
+                                        SEGMENT_INSET + geometry::HAIRLINE,
+                                    )
                                     .text_size(px(12.))
                                     .line_height(px(18.))
                                     .text_color(content(if self.background.scope == scope {
@@ -998,11 +1005,11 @@ impl Render for BackgroundDialog {
                 .child(div().min_w_0().flex_1().pt(px(2.)).flex().flex_col()
                     .child(div().debug_selector(||"background-dialog-title".into()).text_size(px(16.)).line_height(px(20.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Background Image"))
                     .child(div().mt(px(2.)).min_w_0().truncate().text_size(px(12.)).line_height(px(16.5)).text_color(content(0.5)).child(format!("Choose a background image for {}",self.appearance.label(&self.project)))))
-                .child(icon_button("close-project-background","Close background settings","close").size(px(28.)).on_click(cx.listener(|_,_,_,cx|cx.emit(Event::Close)))))
+                .child(icon_button("close-project-background","Close background settings","close").on_click(cx.listener(|_,_,_,cx|cx.emit(Event::Close)))))
             .child(div().id("background-dialog-body").debug_selector(||"background-dialog-body".into())
                 .min_h_0().overflow_y_scroll().flex().flex_col().gap_5().p_4()
                 .child(div().flex_shrink_0().flex().flex_col()
-                    .child(div().debug_selector(||"background-dialog-preview".into()).h(px(162.)).flex_shrink_0().overflow_hidden().rounded(px(12.)).border_1().border_color(content(0.1))
+                    .child(div().debug_selector(||"background-dialog-preview".into()).h(px(162.)).flex_shrink_0().overflow_hidden().rounded_popover().border_1().border_color(content(0.1))
                         .bg(if self.background.effect==Effect::GradientBlur {rgb(0x171717).into()} else {content(0.05)})
                         .child(div().relative().h(px(160.)).child(self.preview.clone()).when(!has_image,|d|d.flex().items_center().justify_center().child(div().text_size(px(12.)).text_color(content(0.4)).child("No background selected")))))
                     .child(button("choose-project-background",if self.busy{"Saving image…"}else if has_image{"Change image"}else{"Choose image"})

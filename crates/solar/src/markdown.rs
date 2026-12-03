@@ -573,7 +573,7 @@ fn rich_inline(
                     .min_h(px(inline_line_height(font_size).max(21.)))
                     .max_w_full()
                     .px(px(6.))
-                    .rounded(px(6.))
+                    .rounded_control()
                     .bg(style
                         .search
                         .map(search::search_background)
@@ -865,8 +865,8 @@ pub(crate) fn body_selected(
         } => body
             .id(id.clone())
             .overflow_x_scroll()
-            .rounded_t(px(if *header { 10. } else { 0. }))
-            .rounded_b(px(if *last { 10. } else { 0. }))
+            .when(*header, |d| d.rounded_t(px(geometry::RADIUS_POPOVER)))
+            .when(*last, |d| d.rounded_b(px(geometry::RADIUS_POPOVER)))
             .border_1()
             .border_color(content(0.1))
             .bg(content(0.06))

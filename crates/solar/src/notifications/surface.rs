@@ -34,12 +34,12 @@ pub(crate) fn glass_frame() -> Div {
         .w(px(340.))
         .max_w_full()
         .overflow_hidden()
-        .rounded(px(12.))
+        .rounded_popover()
         .border_1()
         .border_color(content(0.1))
         .text_color(content(1.))
         .shadow_lg()
-        .child(backdrop(12.))
+        .child(backdrop(geometry::RADIUS_POPOVER))
 }
 
 /// Shared shell for the compact cards in the top-right notification stack.

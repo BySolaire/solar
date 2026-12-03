@@ -921,17 +921,20 @@ impl ModelList {
             .cursor_pointer()
             .flex_shrink_0()
             .size(px(32.))
-            .rounded(px(6.))
+            .rounded_row()
             .flex()
             .items_center()
             .justify_center()
             .when(selected, |d| d.bg(content(0.12)))
             .when(!selected, |d| d.hover(|s| s.bg(content(0.08))))
             .child(match tab {
-                ModelTab::Favorites => icon(if selected { "star-filled" } else { "star" }, 16.)
-                    .text_color(content(if selected { 1. } else { 0.45 }))
-                    .group_hover(id, |s| s.text_color(content(1.)))
-                    .into_any_element(),
+                ModelTab::Favorites => icon(
+                    if selected { "star-filled" } else { "star" },
+                    geometry::ICON,
+                )
+                .text_color(content(if selected { 1. } else { 0.45 }))
+                .group_hover(id, |s| s.text_color(content(1.)))
+                .into_any_element(),
                 ModelTab::Harness(kind) => provider_icon(kind.id(), 16.).into_any_element(),
             })
             // Hovering an unselected provider selects it, as in the rail.
@@ -984,7 +987,7 @@ impl Render for ModelList {
                     .group(row_group.clone())
                     .flex_shrink_0()
                     .h(px(32.))
-                    .rounded(px(8.))
+                    .rounded_row()
                     .flex()
                     .items_center()
                     .text_size(px(13.))
@@ -1048,7 +1051,7 @@ impl Render for ModelList {
                                     .group_hover(row_group.clone(), |s| s.opacity(1.))
                             })
                             .child(
-                                icon(if starred { "star-filled" } else { "star" }, 14.)
+                                icon(if starred { "star-filled" } else { "star" }, geometry::ICON)
                                     .text_color(content(if starred { 0.6 } else { 0.35 })),
                             )
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -1063,7 +1066,7 @@ impl Render for ModelList {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(icon("check-2", 14.).text_color(content(0.55))),
+                                .child(icon("check-2", geometry::ICON).text_color(content(0.55))),
                         )
                     })
                     .into_any()
@@ -1141,7 +1144,7 @@ impl Render for ModelList {
                             .border_b_1()
                             .border_color(content(0.07))
                             .text_color(content(1.))
-                            .child(icon("search", 14.).text_color(content(0.5)))
+                            .child(icon("search", geometry::ICON).text_color(content(0.5)))
                             .child(div().flex_1().min_w_0().child(self.search.clone())),
                     )
                     .child(
@@ -1240,7 +1243,7 @@ impl ModelList {
                     .group("quick-model-row")
                     .flex_shrink_0()
                     .h(px(32.))
-                    .rounded(px(8.))
+                    .rounded_row()
                     .flex()
                     .items_center()
                     .when(highlighted, |d| d.bg(content(0.1)))
@@ -1273,7 +1276,7 @@ impl ModelList {
                             .child(div().min_w_0().truncate().child(entry.name.clone()))
                             .when(current, |d| {
                                 d.child(
-                                    icon("check-2", 14.)
+                                    icon("check-2", geometry::ICON)
                                         .ml_auto()
                                         .text_color(primary_or_accent()),
                                 )
@@ -1293,7 +1296,7 @@ impl ModelList {
                             .items_center()
                             .justify_center()
                             .child(
-                                icon(if starred { "star-filled" } else { "star" }, 14.)
+                                icon(if starred { "star-filled" } else { "star" }, geometry::ICON)
                                     .text_color(content(0.35))
                                     .group_hover("quick-model-star", |s| s.text_color(content(1.))),
                             )
@@ -1368,7 +1371,7 @@ impl ModelList {
                             .flex_1()
                             .min_w_0()
                             .h(px(32.))
-                            .rounded(px(8.))
+                            .rounded_row()
                             .flex()
                             .items_center()
                             .justify_center()
@@ -1377,11 +1380,12 @@ impl ModelList {
                                 d.opacity(0.4).hover(|s| s.opacity(1.).bg(content(0.06)))
                             })
                             .child(match tab {
-                                ModelTab::Favorites => {
-                                    icon(if selected { "star-filled" } else { "star" }, 16.)
-                                        .text_color(content(1.))
-                                        .into_any_element()
-                                }
+                                ModelTab::Favorites => icon(
+                                    if selected { "star-filled" } else { "star" },
+                                    geometry::ICON,
+                                )
+                                .text_color(content(1.))
+                                .into_any_element(),
                                 ModelTab::Harness(kind) => {
                                     provider_icon(kind.id(), 16.).into_any_element()
                                 }
@@ -1403,7 +1407,7 @@ impl ModelList {
                     .border_color(content(0.08))
                     .text_size(px(13.))
                     .text_color(content(1.))
-                    .child(icon("search", 14.).text_color(content(0.4)))
+                    .child(icon("search", geometry::ICON).text_color(content(0.4)))
                     .child(div().flex_1().min_w_0().child(self.search.clone())),
             )
             .child(
@@ -1514,7 +1518,7 @@ impl ProjectPicker {
         self.active_mono = active.filter(|id| monos.iter().any(|mono| &mono.id == id));
         if !monos.is_empty() {
             self.search.update(cx, |search, cx| {
-                search.set_placeholder("Search monos and projects...", cx)
+                search.set_placeholder("Search Monos and projects...", cx)
             });
         }
         self.monos = monos;
@@ -1605,7 +1609,7 @@ impl Render for ProjectPicker {
                     .h(px(36.))
                     .px(px(10.))
                     .gap(px(10.))
-                    .rounded(px(8.))
+                    .rounded_row()
                     .flex()
                     .items_center()
                     .text_color(content(if active { 1. } else { 0.75 }))
@@ -1621,7 +1625,7 @@ impl Render for ProjectPicker {
                             .items_center()
                             .justify_center()
                             .child(if current {
-                                icon("check-2", 14.)
+                                icon("check-2", geometry::ICON)
                                     .text_color(content(1.))
                                     .into_any_element()
                             } else {
@@ -1677,7 +1681,7 @@ impl Render for ProjectPicker {
                 .h(px(36.))
                 .px(px(10.))
                 .gap(px(10.))
-                .rounded(px(8.))
+                .rounded_row()
                 .flex()
                 .items_center()
                 .text_color(content(if active { 1. } else { 0.75 }))
@@ -1693,7 +1697,7 @@ impl Render for ProjectPicker {
                         .items_center()
                         .justify_center()
                         .child(if current {
-                            icon("check-2", 14.)
+                            icon("check-2", geometry::ICON)
                                 .text_color(content(1.))
                                 .into_any_element()
                         } else {
@@ -1774,11 +1778,13 @@ impl Render for ProjectPicker {
                     .border_b_1()
                     .border_color(content(0.07))
                     .text_color(content(1.))
-                    .child(icon("search", 16.).text_color(content(if focused {
-                        0.7
-                    } else {
-                        0.45
-                    })))
+                    .child(
+                        icon("search", geometry::ICON).text_color(content(if focused {
+                            0.7
+                        } else {
+                            0.45
+                        })),
+                    )
                     .child(div().flex_1().min_w_0().child(self.search.clone())),
             )
             .child(
@@ -1808,7 +1814,7 @@ impl Render for ProjectPicker {
                                 .child(if self.monos.is_empty() {
                                     "No projects found"
                                 } else {
-                                    "No monos or projects found"
+                                    "No Monos or projects found"
                                 }),
                         )
                     })
@@ -1830,14 +1836,14 @@ impl Render for ProjectPicker {
                             .h(px(36.))
                             .px(px(10.))
                             .gap(px(10.))
-                            .rounded(px(8.))
+                            .rounded_row()
                             .flex()
                             .items_center()
                             .text_size(px(13.))
                             .text_color(content(0.75))
                             .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
                             .child(
-                                icon("plus", 16.)
+                                icon("plus", geometry::ICON)
                                     .text_color(content(0.75))
                                     .group_hover("project-new", |s| s.text_color(content(1.))),
                             )
@@ -1849,19 +1855,19 @@ impl Render for ProjectPicker {
                             div()
                                 .id("project-remote")
                                 .role(Role::Button)
-                                .aria_label("Open folder on a machine")
+                                .aria_label("Open remote folder")
                                 .cursor_pointer()
                                 .h(px(36.))
                                 .px(px(10.))
                                 .gap(px(10.))
-                                .rounded(px(8.))
+                                .rounded_row()
                                 .flex()
                                 .items_center()
                                 .text_size(px(13.))
                                 .text_color(content(0.75))
                                 .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
-                                .child(icon("globe", 16.).text_color(content(0.75)))
-                                .child("Open folder on a machine…")
+                                .child(icon("globe", geometry::ICON).text_color(content(0.75)))
+                                .child("Open remote folder…")
                                 .on_click(
                                     cx.listener(|_, _, _, cx| cx.emit(ProjectPicked::Remote)),
                                 ),

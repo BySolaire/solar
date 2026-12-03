@@ -61,7 +61,7 @@ impl SettingsView {
                                 false,
                                 false,
                             )
-                            .child(icon("filter", 14.))
+                            .child(icon("filter", geometry::ICON))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.mcp_show_all = !this.mcp_show_all;
                                 cx.notify();
@@ -70,7 +70,7 @@ impl SettingsView {
                         .child(
                             secondary_button("add-mcp", "Add MCP server", false, busy)
                                 .debug_selector(|| "settings-add-mcp".into())
-                                .child(icon("plus", 14.))
+                                .child(icon("plus", geometry::ICON))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     if !busy {
                                         this.open_management(Target::Mcp, window, cx);
@@ -155,7 +155,7 @@ impl SettingsView {
                 div()
                     .mt_6()
                     .overflow_hidden()
-                    .rounded_xl()
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.03))

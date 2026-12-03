@@ -51,7 +51,7 @@ const button = (label: string) =>
 it("shows the intro card in place of the list while there is no mono", () => {
   const onCreate = render();
   expect(intro()).not.toBeNull();
-  expect(container.querySelector('[aria-label="New mono"]')).toBeNull();
+  expect(container.querySelector('[aria-label="New Mono"]')).toBeNull();
 
   act(() => button("Create mono").click());
   expect(onCreate).toHaveBeenCalledOnce();
@@ -67,7 +67,7 @@ it("lists monos once there are some, with the plus in the header", () => {
   createMono();
   render();
   expect(intro()).toBeNull();
-  expect(container.querySelectorAll('[aria-label="New mono"]')).toHaveLength(1);
+  expect(container.querySelectorAll('[aria-label="New Mono"]')).toHaveLength(1);
 });
 
 it("counts a mono's unread replies, except the one open", () => {

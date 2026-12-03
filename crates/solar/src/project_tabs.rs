@@ -93,7 +93,7 @@ pub(crate) fn tab_button(
     let ink = content(if selected { 1. } else { 0.5 });
     div()
         .h(px(24.))
-        .rounded_md()
+        .rounded_row()
         .flex()
         .items_center()
         .bg(content(if selected { 0.1 } else { 0. }))
@@ -169,7 +169,7 @@ pub(crate) fn tab_button(
                                         .min_w(px(16.))
                                         .h(px(16.))
                                         .px(px(4.))
-                                        .rounded(px(4.))
+                                        .rounded_control()
                                         .bg(solar_count_badge().map_or_else(accent_color, |b| b.0))
                                         .text_color(
                                             solar_count_badge().map_or(gpui::white(), |b| b.1),

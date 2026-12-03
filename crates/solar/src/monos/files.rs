@@ -252,7 +252,7 @@ impl Monos {
     pub(super) fn delete_mono(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let prompt = window.prompt(
             gpui::PromptLevel::Warning,
-            "Delete mono?",
+            "Delete Mono?",
             Some("Its scheduled habits stop. Sessions and notes it created stay saved."),
             &["Cancel", "Delete"],
             cx,

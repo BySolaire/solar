@@ -516,7 +516,7 @@ impl Shell {
             .w_full()
             .border_1()
             .border_color(content(0.))
-            .rounded_md()
+            .rounded_row()
             .px(px(if nested { 6. } else { 10. }))
             .pt(px(if compact { 6. } else { 8. }))
             .pb(px(if orchestration {
@@ -805,7 +805,7 @@ impl Shell {
                             .items_center()
                             .gap(px(6.))
                             .px(px(if classic { 8. } else { 6. }))
-                            .rounded_md()
+                            .rounded_row()
                             .cursor_pointer()
                             .when(open && !classic, |d| d.bg(content(0.1)))
                             .when(!open, |d| d.hover(|s| s.bg(content(0.1))))
@@ -915,7 +915,7 @@ impl Shell {
                                 .id((id, (lead as usize) << 8 | ix))
                                 .role(Role::Button)
                                 .aria_label(label)
-                                .rounded(px(4.))
+                                .rounded_control()
                                 .bg(content(0.15))
                                 .px(px(6.))
                                 .py(px(2.))
@@ -981,7 +981,7 @@ impl Shell {
                             .flex()
                             .flex_col()
                             .when(classic, |d| {
-                                d.rounded_md().when(open, |d| d.bg(content(0.1)))
+                                d.rounded_row().when(open, |d| d.bg(content(0.1)))
                             })
                             .child(header)
                             .when(open, |d| d.child(details));

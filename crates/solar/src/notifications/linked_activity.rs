@@ -126,7 +126,10 @@ impl Render for LinkedActivity {
                     .role(Role::Button)
                     .aria_label(format!("Dismiss updates for {kind} {number}"))
                     .cursor_pointer()
-                    .size(px(24.))
+                    .size(px(geometry::ICON_BUTTON))
+                    .rounded(px(geometry::ICON_BUTTON_RADIUS))
+                    .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                    .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -134,7 +137,7 @@ impl Render for LinkedActivity {
                         cx.emit(LinkedActivityEvent::Acknowledge(session));
                         cx.emit(LinkedActivityEvent::Dismiss(session));
                     }))
-                    .child(icon("x", 12.)),
+                    .child(icon("x", geometry::ICON)),
             );
         let mut body = div().relative().child(header).child(
             div()
@@ -262,7 +265,7 @@ impl Render for LinkedActivity {
                                 div()
                                     .id("archive-linked-session")
                                     .role(Role::Button)
-                                    .rounded(px(6.))
+                                    .rounded_control()
                                     .px(px(8.))
                                     .py(px(4.))
                                     .bg(content(0.1))
@@ -287,7 +290,7 @@ impl Render for LinkedActivity {
                                 div()
                                     .id("delete-linked-session")
                                     .role(Role::Button)
-                                    .rounded(px(6.))
+                                    .rounded_control()
                                     .px(px(8.))
                                     .py(px(4.))
                                     .text_size(px(11.))
@@ -333,7 +336,7 @@ impl Render for LinkedActivity {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(6.))
+                        .rounded_control()
                         .px(px(8.))
                         .py(px(4.))
                         .bg(content(1.))
@@ -354,7 +357,7 @@ impl Render for LinkedActivity {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(6.))
+                        .rounded_control()
                         .px(px(8.))
                         .py(px(4.))
                         .bg(content(0.1))

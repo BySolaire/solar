@@ -106,7 +106,7 @@ impl Render for Preview {
                                 .aria_label(alt.clone())
                                 .max_w_full()
                                 .max_h(px(640.))
-                                .rounded_md()
+                                .rounded_row()
                                 .object_fit(gpui::ObjectFit::Contain),
                         )
                         .into_any_element(),
@@ -122,7 +122,7 @@ impl Render for Preview {
                             Part::Code { fence, lines } => div()
                                 .id(id.clone())
                                 .overflow_x_scroll()
-                                .rounded_lg()
+                                .rounded_popover()
                                 .border_1()
                                 .border_color(content(0.1))
                                 .bg(content(0.03))

@@ -184,7 +184,7 @@ fn text_button(id: &'static str, label: &'static str, enabled: bool) -> gpui::St
     .px(px(10.))
     .flex()
     .items_center()
-    .rounded(px(6.))
+    .rounded_control()
     .text_size(px(11.))
     .text_color(content(0.5))
     .when(!enabled, |d| d.opacity(0.35))
@@ -220,7 +220,7 @@ fn counts(additions: i64, deletions: i64, gap: f32) -> gpui::Div {
 fn card() -> gpui::Div {
     div()
         .w_full()
-        .rounded(px(12.))
+        .rounded_popover()
         .border_1()
         .border_color(content(0.06))
         .bg(content(0.03))
@@ -307,7 +307,7 @@ impl SessionReview {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(8.))
+                    .rounded_row()
                     .bg(content(0.08))
                     .child(icon("file-diff", 16.).text_color(content(0.55))),
             )
@@ -368,7 +368,7 @@ impl SessionReview {
                             .px(px(10.))
                             .flex()
                             .items_center()
-                            .rounded(px(6.))
+                            .rounded_control()
                             .bg(content(0.08))
                             .text_size(px(11.))
                             .font_weight(FontWeight::MEDIUM)
@@ -483,7 +483,7 @@ impl SessionReview {
                                 } else {
                                     "chevron-right"
                                 },
-                                14.,
+                                geometry::ICON,
                             )
                             .text_color(content(0.45))
                             .group_hover("session-review-more", |s| s.text_color(content(0.7))),

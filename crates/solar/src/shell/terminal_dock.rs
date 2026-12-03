@@ -743,7 +743,7 @@ impl Shell {
                                             .gap(px(crate::tab_tile::TAB_TILE_GAP))
                                             .pl(px(crate::tab_tile::tab_tile_inset()))
                                             .pr(px(28.))
-                                            .rounded_md()
+                                            .rounded_row()
                                             .text_size(px(13.))
                                             .map(|d| {
                                                 if active {
@@ -780,9 +780,9 @@ impl Shell {
                                             .group("terminal-tab-close")
                                             .absolute()
                                             .right_1()
-                                            .top(px(8.))
-                                            .size(px(20.))
-                                            .rounded(px(4.))
+                                            .top(px(6.)) // Centred in the 36 pt strip.
+                                            .size(px(geometry::ICON_BUTTON))
+                                            .rounded(px(geometry::ICON_BUTTON_RADIUS))
                                             .flex()
                                             .items_center()
                                             .justify_center()
@@ -791,9 +791,12 @@ impl Shell {
                                             } else {
                                                 0.
                                             })
-                                            .hover(|s| s.bg(content(0.1)))
+                                            .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                            .active(|s| {
+                                                s.bg(content(geometry::ICON_BUTTON_PRESSED))
+                                            })
                                             .child(
-                                                icon("x", 12.)
+                                                icon("x", geometry::ICON)
                                                     .text_color(content(0.5))
                                                     .group_hover("terminal-tab-close", |s| {
                                                         s.text_color(content(1.))
@@ -853,7 +856,7 @@ impl Shell {
                                                         .gap(px(crate::tab_tile::TAB_TILE_GAP))
                                                         .pl(px(crate::tab_tile::tab_tile_inset()))
                                                         .pr_2()
-                                                        .rounded_md()
+                                                        .rounded_row()
                                                         .text_size(px(13.))
                                                         .text_color(content(0.5))
                                                         .child(crate::tab_tile::terminal_tile(
@@ -879,18 +882,18 @@ impl Shell {
                                 .role(Role::Button)
                                 .aria_label(NEW_TERMINAL_LABEL)
                                 .cursor_pointer()
-                                .size(px(TAB_PLATE_HEIGHT))
+                                .size(px(geometry::ICON_BUTTON))
                                 .flex_shrink_0()
                                 .ml(px(2.))
-                                .rounded_md()
-                                .bg(content(0.04))
+                                .rounded(px(geometry::ICON_BUTTON_RADIUS))
                                 .opacity(0.65)
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .hover(|s| s.opacity(1.).bg(content(0.07)))
+                                .hover(|s| s.opacity(1.).bg(content(geometry::ICON_BUTTON_HOVER)))
+                                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                                 .child(
-                                    icon("plus", 14.)
+                                    icon("plus", geometry::ICON)
                                         .group_hover("new-terminal", |s| s.text_color(content(1.))),
                                 )
                                 .on_click(
@@ -997,7 +1000,7 @@ impl Shell {
                             .h(px(20.))
                             .map(|d| {
                                 if classic {
-                                    d.px(px(6.)).rounded_md()
+                                    d.px(px(6.)).rounded_control()
                                 } else {
                                     d.px_2().rounded_full()
                                 }
@@ -1016,7 +1019,7 @@ impl Shell {
                                         .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
                                 }
                             })
-                            .child(icon("terminal", 14.))
+                            .child(icon("terminal", geometry::ICON))
                             .child("Terminal")
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.toggle_terminal(window, cx)),
@@ -1064,7 +1067,7 @@ impl Shell {
                             // `-mx-1` pulls the hover wash to the footer's edge;
                             // the left pull would close the gap after Actions.
                             if classic {
-                                d.mr(px(-4.)).px(px(4.)).rounded_md()
+                                d.mr(px(-4.)).px(px(4.)).rounded_control()
                             } else {
                                 d.h(px(20.)).px_2().rounded_full()
                             }

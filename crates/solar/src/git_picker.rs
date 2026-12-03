@@ -356,7 +356,7 @@ impl gpui::Render for GitPicker {
                     .min_h(px(32.))
                     .px(px(8.))
                     .py(px(6.))
-                    .rounded(px(6.))
+                    .rounded_row()
                     .flex()
                     .items_center()
                     .gap(px(8.))
@@ -366,7 +366,7 @@ impl gpui::Render for GitPicker {
                         content(0.9)
                     })
                     .when(ix == self.active, |d| d.bg(content(0.08)))
-                    .child(icon(path, 14.).text_color(content(0.5)))
+                    .child(icon(path, geometry::ICON).text_color(content(0.5)))
                     .child(
                         div()
                             .min_w_0()
@@ -384,7 +384,7 @@ impl gpui::Render for GitPicker {
                                 )
                             }),
                     )
-                    .when(selected, |d| d.child(icon("check-2", 14.)))
+                    .when(selected, |d| d.child(icon("check-2", geometry::ICON)))
                     .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                         if *hovered {
                             this.active = ix;
@@ -461,7 +461,7 @@ impl gpui::Render for GitPicker {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(icon("search", 14.).text_color(content(0.4)))
+                    .child(icon("search", geometry::ICON).text_color(content(0.4)))
                     .child(div().flex_1().min_w_0().child(self.search.clone())),
             )
             .child(

@@ -606,9 +606,9 @@ impl SettingsView {
                 )
                 .relative()
                 .child(anchor.probe())
-                .child(icon("bell-off", 14.))
+                .child(icon("bell-off", geometry::ICON))
                 .child(if muted.is_empty() { "Mute" } else { "Muted" })
-                .child(icon("chevron-down", 12.))
+                .child(icon("chevron-down", geometry::ICON))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_notification_mute(ids.clone(), trigger.clone(), window, cx)
                 })),
@@ -852,7 +852,7 @@ impl SettingsView {
                                         } else {
                                             "chevron-right"
                                         },
-                                        14.,
+                                        geometry::ICON,
                                     ))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.notification_state.expanded = if expanded {
@@ -918,7 +918,7 @@ impl SettingsView {
                         .aria_label("Mute project notifications")
                         .w(px(280.))
                         .p_3()
-                        .rounded_lg()
+                        .rounded_popover()
                         .border_1()
                         .border_color(content(0.15))
                         .bg(pane_fill())
@@ -944,7 +944,7 @@ impl SettingsView {
                                 .px_2()
                                 .border_1()
                                 .border_color(content(0.15))
-                                .rounded_md()
+                                .rounded_control()
                                 .child(custom.input.clone()),
                         )
                         .when(custom.error.is_some(), |d| {
@@ -1089,7 +1089,7 @@ impl SettingsView {
                                 .aria_label(date.to_string())
                                 .aria_selected(selected)
                                 .size(px(32.))
-                                .rounded_md()
+                                .rounded_control()
                                 .flex()
                                 .items_center()
                                 .justify_center()
@@ -1148,7 +1148,7 @@ impl SettingsView {
                                     false,
                                     previous_disabled,
                                 )
-                                .child(icon("chevron-left", 14.))
+                                .child(icon("chevron-left", geometry::ICON))
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         if !previous_disabled {
@@ -1164,7 +1164,7 @@ impl SettingsView {
                             )
                             .child(
                                 secondary_button("mute-next-month", "Next month", false, false)
-                                    .child(icon("chevron-right", 14.))
+                                    .child(icon("chevron-right", geometry::ICON))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if let Some(custom) = &mut this.notification_state.custom {
                                             custom.month = next;

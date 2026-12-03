@@ -1080,7 +1080,7 @@ impl DiffView {
                             } else {
                                 "chevron-right"
                             },
-                            14.,
+                            geometry::ICON,
                         )
                         .text_color(content(0.4)),
                     )
@@ -1351,10 +1351,14 @@ impl DiffView {
                                         .flex()
                                         .items_center()
                                         .justify_center()
-                                        .rounded(px(3.))
-                                        .hover(|s| s.bg(content(0.12)))
+                                        .rounded(px(geometry::ICON_BUTTON_RADIUS))
+                                        .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                                         .child(slot.probe())
-                                        .child(icon("comment-add", 12.).text_color(content(1.)))
+                                        .child(
+                                            icon("comment-add", geometry::ICON)
+                                                .text_color(content(1.)),
+                                        )
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             this.open_comment(
                                                 file_ix,
@@ -1387,10 +1391,20 @@ impl DiffView {
                                             .flex()
                                             .items_center()
                                             .justify_center()
-                                            .rounded(px(3.))
+                                            .rounded(px(geometry::ICON_BUTTON_RADIUS))
                                             .when(busy, |d| d.opacity(0.35))
-                                            .when(!busy, |d| d.hover(|s| s.bg(content(0.12))))
-                                            .child(icon("check", 12.).text_color(content(1.)))
+                                            .when(!busy, |d| {
+                                                d.hover(|s| {
+                                                    s.bg(content(geometry::ICON_BUTTON_HOVER))
+                                                })
+                                                .active(|s| {
+                                                    s.bg(content(geometry::ICON_BUTTON_PRESSED))
+                                                })
+                                            })
+                                            .child(
+                                                icon("check", geometry::ICON)
+                                                    .text_color(content(1.)),
+                                            )
                                             .when(!busy, |d| {
                                                 d.on_click(cx.listener(move |_, _, _, cx| {
                                                     cx.emit(DiffEvent::StageHunk(
@@ -1430,7 +1444,7 @@ impl DiffView {
                             div()
                                 .absolute()
                                 .inset_0()
-                                .rounded(px(2.))
+                                .rounded_control()
                                 .border_1()
                                 .border_color(focus_ring()),
                         )
@@ -1569,7 +1583,8 @@ pub(crate) fn diff_counts(additions: u32, deletions: u32) -> AnyElement {
         .into_any_element()
 }
 
-/// UnifiedDiffView's IconButton: 24px, 45% ink, 30% when disabled.
+/// UnifiedDiffView's IconButton: the one icon button (lot E, F02), 45% ink,
+/// 30% when disabled.
 fn tool_button(
     id: impl Into<gpui::ElementId>,
     label: &'static str,
@@ -1583,16 +1598,19 @@ fn tool_button(
         .role(Role::Button)
         .aria_label(label)
         .group(group.clone())
-        .size(px(24.))
+        .size(px(geometry::ICON_BUTTON))
         .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .when(!enabled, |d| d.opacity(0.3))
-        .when(enabled, |d| d.hover(|s| s.bg(content(0.05))))
+        .when(enabled, |d| {
+            d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+        })
         .child(
-            icon(path, 14.)
+            icon(path, geometry::ICON)
                 .text_color(content(0.45))
                 .when(enabled, |i| {
                     i.group_hover(group, |s| s.text_color(content(1.)))
@@ -1674,7 +1692,6 @@ impl Render for DiffView {
                             )
                             .child(
                                 tool_button("cancel-comment", "Cancel comment", "x", true)
-                                    .size(px(20.))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.dismiss_comment(window, cx)
                                     })),
@@ -1683,7 +1700,7 @@ impl Render for DiffView {
                     .child(
                         div()
                             .min_h(px(72.))
-                            .rounded_lg()
+                            .rounded_control()
                             .border_1()
                             .border_color(content(0.1))
                             .bg(crate::theme::background_base().opacity(0.7))
@@ -1717,7 +1734,7 @@ impl Render for DiffView {
                                     .items_center()
                                     .gap(px(6.))
                                     .px(px(10.))
-                                    .rounded_md()
+                                    .rounded_control()
                                     .bg(content(1.))
                                     .text_size(px(12.))
                                     .font_weight(FontWeight::MEDIUM)
@@ -1725,7 +1742,7 @@ impl Render for DiffView {
                                     .when(!can_add, |d| d.opacity(0.4))
                                     .when(can_add, |d| d.hover(|s| s.opacity(0.8)))
                                     .child(
-                                        icon("comment-add", 14.)
+                                        icon("comment-add", geometry::ICON)
                                             .text_color(crate::theme::background_base()),
                                     )
                                     .child("Add to chat")

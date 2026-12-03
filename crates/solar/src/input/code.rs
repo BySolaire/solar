@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     editor_analysis::Analysis,
     editor_scrollbar::{Metrics, WIDTH},
+    geometry::Rounding,
 };
 use gpui::{AnyElement, Task};
 use std::{cell::Cell, sync::Arc};
@@ -432,7 +433,7 @@ impl Input {
                 .left(px(left))
                 .top(px(top))
                 .w(px(width))
-                .rounded(px(6.))
+                .rounded_popover()
                 .border_1()
                 .border_color(crate::theme::content(0.12))
                 .bg(crate::theme::shell_fill().opacity(1.))
@@ -1117,7 +1118,7 @@ impl Input {
                 .flex()
                 .flex_col()
                 .overflow_hidden()
-                .rounded(px(4.))
+                .rounded_control()
                 .border_1()
                 .border_color(crate::theme::content(0.14))
                 .bg(crate::theme::shell_fill().opacity(0.92))
@@ -1164,7 +1165,7 @@ impl Input {
                 .max_w(px(360.))
                 .px_2()
                 .py_1()
-                .rounded_md()
+                .rounded_control()
                 .bg(crate::theme::pane_fill())
                 .border_1()
                 .border_color(crate::theme::content(0.14))

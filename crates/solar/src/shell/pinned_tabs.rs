@@ -124,7 +124,7 @@ impl Shell {
     /// only draw in one place a frame.
     fn pin_card(&self, tab: &TitleTab, live: bool, cx: &mut Context<Self>) -> PinCard {
         let neutral = |name: &'static str| {
-            icon(name, 14.)
+            icon(name, crate::tab_tile::TILE_GLYPH)
                 .text_color(crate::tab_tile::tile_ink())
                 .into_any_element()
         };
@@ -361,12 +361,12 @@ impl Shell {
             .top(px(plate_top))
             .w(px(width))
             .h(px(TAB_PLATE_HEIGHT))
-            .rounded_md()
+            .rounded_row()
             .child(
                 div()
                     .absolute()
                     .size_full()
-                    .rounded_md()
+                    .rounded_row()
                     .bg(title_tab_fill(front.is_some(), hovered_card.is_some())),
             )
             .children(card_elements)
@@ -394,7 +394,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .opacity(shown)
-                    .rounded_md()
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(pane_fill())

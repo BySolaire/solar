@@ -1,0 +1,417 @@
+{
+  "$description": "Solar desktop visual system drawn from the client's design and logo boards. CSS custom properties use the --solar- prefix.",
+  "color": {
+    "$description": "Use equal red, green and blue channels for UI neutrals. Solar Blue, Primary, status accents and decorative gradients retain their approved colors.",
+    "void": {
+      "$type": "color",
+      "$value": "#000000"
+    },
+    "space": {
+      "$type": "color",
+      "$value": "#111111",
+      "$description": "Recessed neutral surface. Use Void for the continuous app background."
+    },
+    "surface": {
+      "$type": "color",
+      "$value": "#171717",
+      "$description": "Graphite fill for inputs, menus and raised surfaces."
+    },
+    "border": {
+      "$type": "color",
+      "$value": "#353535",
+      "$description": "Decorative separators and boundaries only."
+    },
+    "white": {
+      "$type": "color",
+      "$value": "#FFFFFF"
+    },
+    "muted": {
+      "$type": "color",
+      "$value": "#9F9F9F",
+      "$description": "Secondary text on dark surfaces. Matches the luminance of white at about 62% over Void."
+    },
+    "orbit-gray": {
+      "$type": "color",
+      "$value": "#7B7B7B",
+      "$description": "Keep for graphics, icons on dark surfaces, or large text. Use Muted for small text."
+    },
+    "primary": {
+      "$type": "color",
+      "$value": "#EAF2FF"
+    },
+    "solar-blue": {
+      "$type": "color",
+      "$value": "#A9C9FF"
+    },
+    "success": {
+      "$type": "color",
+      "$value": "#2CCF85"
+    },
+    "control-border": {
+      "$type": "color",
+      "$value": "#7C7C7C",
+      "$description": "Visible boundary for inputs, buttons and controls. Use Focus for the focus ring."
+    },
+    "on-solar-blue": {
+      "$type": "color",
+      "$value": "{color.void}"
+    },
+    "on-primary": {
+      "$type": "color",
+      "$value": "{color.void}"
+    },
+    "focus": {
+      "$type": "color",
+      "$value": "#FFFFFF73",
+      "$description": "Neutral white at 45% opacity, rounded to 8-bit alpha. Composite over the adjacent dark surface."
+    },
+    "control-hover": {
+      "$type": "color",
+      "$value": "#262626",
+      "$description": "Neutral hover fill for controls."
+    },
+    "control-pressed": {
+      "$type": "color",
+      "$value": "#313131",
+      "$description": "Neutral pressed fill for controls."
+    },
+    "primary-hover": {
+      "$type": "color",
+      "$value": "{color.white}"
+    },
+    "primary-pressed": {
+      "$type": "color",
+      "$value": "{color.solar-blue}"
+    }
+  },
+  "status": {
+    "running": {
+      "$type": "color",
+      "$value": "{color.muted}",
+      "$description": "Neutral icon and label for Running. The avatar keeps the Mono's own color."
+    },
+    "question": {
+      "$type": "color",
+      "$value": "#B3E5FA",
+      "$description": "Question-mark icon and the label Question."
+    },
+    "waiting-marker": {
+      "size": {
+        "$type": "dimension",
+        "$value": "16px",
+        "$description": "16 pt artboard in the native app."
+      },
+      "fill": {
+        "$type": "color",
+        "$value": "#E0E0E0"
+      },
+      "ink": {
+        "$type": "color",
+        "$value": "{color.surface}",
+        "$description": "Question mark and outer stroke."
+      }
+    },
+    "needs-review": {
+      "$type": "color",
+      "$value": "{color.primary}",
+      "$description": "Review icon and the label Needs review."
+    },
+    "failed": {
+      "$type": "color",
+      "$value": "#FFB4C1",
+      "$description": "Cross icon and the label Failed."
+    },
+    "done": {
+      "$type": "color",
+      "$value": "{color.success}",
+      "$description": "Checkmark icon and the label Done."
+    },
+    "background": {
+      "$type": "color",
+      "$value": "{color.space}",
+      "$description": "Common badge fill. Use status colors for icon and label."
+    }
+  },
+  "font": {
+    "display": {
+      "$type": "string",
+      "$value": "\"Space Grotesk\", Inter, system-ui, sans-serif"
+    },
+    "ui": {
+      "$type": "string",
+      "$value": "Inter, system-ui, sans-serif"
+    },
+    "mono": {
+      "$type": "string",
+      "$value": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Consolas, monospace"
+    },
+    "regular": {
+      "$type": "number",
+      "$value": 400
+    },
+    "medium": {
+      "$type": "number",
+      "$value": 500
+    },
+    "semibold": {
+      "$type": "number",
+      "$value": 600
+    },
+    "bold": {
+      "$type": "number",
+      "$value": 700
+    }
+  },
+  "type": {
+    "label": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "caption": {
+      "$type": "dimension",
+      "$value": "13px"
+    },
+    "body": {
+      "$type": "dimension",
+      "$value": "14px"
+    },
+    "lead": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "title": {
+      "$type": "dimension",
+      "$value": "20px"
+    },
+    "heading": {
+      "$type": "dimension",
+      "$value": "28px"
+    },
+    "display": {
+      "$type": "dimension",
+      "$value": "56px"
+    },
+    "line-tight": {
+      "$type": "number",
+      "$value": 1.05
+    },
+    "line-heading": {
+      "$type": "number",
+      "$value": 1.2
+    },
+    "line-body": {
+      "$type": "number",
+      "$value": 1.5
+    }
+  },
+  "space": {
+    "4": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "8": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "16": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "24": {
+      "$type": "dimension",
+      "$value": "24px"
+    },
+    "32": {
+      "$type": "dimension",
+      "$value": "32px"
+    },
+    "40": {
+      "$type": "dimension",
+      "$value": "40px"
+    },
+    "48": {
+      "$type": "dimension",
+      "$value": "48px"
+    },
+    "64": {
+      "$type": "dimension",
+      "$value": "64px"
+    }
+  },
+  "radius": {
+    "4": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "8": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "12": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "16": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "24": {
+      "$type": "dimension",
+      "$value": "24px"
+    },
+    "32": {
+      "$type": "dimension",
+      "$value": "32px"
+    },
+    "pill": {
+      "$type": "dimension",
+      "$value": "999px"
+    },
+    "window": {
+      "$type": "dimension",
+      "$value": "{radius.16}",
+      "$description": "Reference radius for app-owned window geometry. Native window corners follow the platform."
+    },
+    "popover": {
+      "$type": "dimension",
+      "$value": "{radius.12}",
+      "$description": "Keeps a 4-unit step below the app window and above a menu row."
+    },
+    "row": {
+      "$type": "dimension",
+      "$value": "{radius.8}",
+      "$description": "Common corner for hover and selection in sidebars, menus, lists and the command palette."
+    },
+    "control": {
+      "$type": "dimension",
+      "$value": "{radius.4}",
+      "$description": "Keeps compact interactive surfaces distinctly squared off."
+    },
+    "card": {
+      "$type": "dimension",
+      "$value": "{radius.16}",
+      "$description": "Separates card surfaces from the tighter radius of their contents."
+    }
+  },
+  "control": {
+    "minimum": {
+      "$type": "dimension",
+      "$value": "24px"
+    },
+    "compact": {
+      "$type": "dimension",
+      "$value": "32px"
+    },
+    "standard": {
+      "$type": "dimension",
+      "$value": "40px"
+    },
+    "composer": {
+      "$type": "dimension",
+      "$value": "48px"
+    }
+  },
+  "popover": {
+    "corner-inset": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Equal clearance on both edges in the reference corner, so both arcs share a center."
+    }
+  },
+  "menu": {
+    "padding": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Total inset from the outer card edge to the row, including any border."
+    },
+    "inset-right": {
+      "$type": "dimension",
+      "$value": "12px",
+      "$description": "One trailing alignment line for shortcuts, chevrons and badges, measured from the outer card edge."
+    }
+  },
+  "row": {
+    "padding-x": {
+      "$type": "dimension",
+      "$value": "{space.8}",
+      "$description": "Horizontal inset between the row boundary and its content."
+    }
+  },
+  "card": {
+    "control-inset": {
+      "$type": "dimension",
+      "$value": "12px",
+      "$description": "Equal clearance to a radius.control surface when it runs into the card corner."
+    }
+  },
+  "icon-button": {
+    "size": {
+      "$type": "dimension",
+      "$value": "{control.minimum}",
+      "$description": "One 24 × 24 hit area for standalone app icon buttons on desktop."
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.control}",
+      "$description": "One rounded-square silhouette for hover, pressed and selected states."
+    }
+  },
+  "icon": {
+    "family": {
+      "$type": "string",
+      "$value": "Hugeicons Stroke Rounded",
+      "$description": "The baseline for app action and navigation glyphs."
+    },
+    "size": {
+      "$type": "dimension",
+      "$value": "{space.16}",
+      "$description": "One displayed box for app action and navigation glyphs."
+    },
+    "viewbox": {
+      "$type": "number",
+      "$value": 24,
+      "$description": "Square SVG artwork grid for the Hugeicons family."
+    },
+    "stroke": {
+      "$type": "dimension",
+      "$value": "1.75px",
+      "$description": "The existing Hugeicons stroke in artwork units on the 24-unit SVG grid."
+    }
+  },
+  "stroke": {
+    "default": {
+      "$type": "dimension",
+      "$value": "1px"
+    },
+    "icon": {
+      "$type": "dimension",
+      "$value": "{icon.stroke}",
+      "$description": "Compatibility alias for icon.stroke."
+    },
+    "focus": {
+      "$type": "dimension",
+      "$value": "2px"
+    },
+    "focus-offset": {
+      "$type": "dimension",
+      "$value": "3px"
+    }
+  },
+  "gradient": {
+    "solar-horizon": {
+      "$type": "string",
+      "$value": "radial-gradient(ellipse 82% 80% at 50% 121%, #0B111A 69%, #193254 76%, #6398E5 78.2%, #EAF2FF 79.1%, #A9C9FF 79.7%, #345B91 82.5%, #101D33 91%, #000000 100%)",
+      "$description": "Core / Light. Decorative atmosphere for the Launchpad or onboarding."
+    },
+    "agent-flux": {
+      "$type": "string",
+      "$value": "url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20416%2072%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%3E%3Cstop%20stop-color%3D%22%23759DD2%22%20stop-opacity%3D%22.25%22%2F%3E%3Cstop%20offset%3D%22.23%22%20stop-color%3D%22%23A9C9FF%22%2F%3E%3Cstop%20offset%3D%22.51%22%20stop-color%3D%22%23517AAF%22%20stop-opacity%3D%22.3%22%2F%3E%3Cstop%20offset%3D%22.84%22%20stop-color%3D%22%23EAF2FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23759DD2%22%20stop-opacity%3D%22.16%22%2F%3E%3C%2FlinearGradient%3E%3Cpath%20id%3D%22w%22%20d%3D%22M-8%2028C62-9%20106%201%20168%2029S251%2069%20307%2043C345%2025%20375%208%20424%205%22%2F%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22url(%23g)%22%3E%3Cuse%20href%3D%22%23w%22%20stroke-width%3D%2212%22%20opacity%3D%22.11%22%2F%3E%3Cuse%20href%3D%22%23w%22%20stroke-width%3D%226%22%20opacity%3D%22.22%22%2F%3E%3Cuse%20href%3D%22%23w%22%20stroke-width%3D%222%22%2F%3E%3Cg%20stroke-width%3D%22.7%22%3E%3Cuse%20href%3D%22%23w%22%20y%3D%224%22%20opacity%3D%22.65%22%2F%3E%3Cuse%20href%3D%22%23w%22%20y%3D%228%22%20opacity%3D%22.53%22%2F%3E%3Cuse%20href%3D%22%23w%22%20y%3D%2212%22%20opacity%3D%22.42%22%2F%3E%3Cuse%20href%3D%22%23w%22%20y%3D%2216%22%20opacity%3D%22.34%22%2F%3E%3Cuse%20href%3D%22%23w%22%20y%3D%2220%22%20opacity%3D%22.25%22%2F%3E%3Cuse%20href%3D%22%23w%22%20y%3D%2224%22%20opacity%3D%22.17%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E\") center / 100% 100% no-repeat, linear-gradient(180deg, #0B111A, #101D33 55%, #000000)",
+      "$description": "Reason / Flow. Decorative wave for Solar Core and agent cards."
+    },
+    "launch": {
+      "$type": "string",
+      "$value": "radial-gradient(ellipse 21% 37% at 66% 23%, #EAF2FF 0%, #A9C9FF66 9%, transparent 66%), linear-gradient(161deg, #000000 20%, #0B111A 44%, #29466E 53%, #A9C9FF 54%, #EAF2FF 54.4%, #3F679D 55.5%, #101925 62%, #000000 83%)",
+      "$description": "Execution / Speed. Decorative light trail for launch and deploy moments."
+    }
+  }
+}

@@ -570,8 +570,8 @@ impl Shell {
     }
 }
 
-/// The navigation rows' trailing column: centred 7px in from the row's
-/// padding, on the same axis as the section headers' 24px icon buttons.
+/// The navigation rows' trailing column: hints, counts and the unread dot
+/// end on the row's padding, the sidebar's one right axis (lot E, F06).
 const TRAILING_SLOT: f32 = 14.;
 
 impl Shell {
@@ -604,7 +604,7 @@ impl Shell {
                 .disabled(!self.workspace.preferences.working_agents)
                 .into(),
             MenuItem::Separator,
-            MenuAction::new("sidebar-icon-rail", "Keep icons when collapsed")
+            MenuAction::new("sidebar-icon-rail", "Collapse to icons")
                 .icon("sidebar")
                 .toggle(self.workspace.sidebar_icon_rail)
                 .into(),
@@ -674,7 +674,7 @@ impl Shell {
                             4.
                         }))
                         .px_1p5()
-                        .rounded_md()
+                        .rounded_row()
                         .border_1()
                         .border_color(content(0.08))
                         // RailSearch's Tailwind shadow-sm, including
@@ -710,7 +710,7 @@ impl Shell {
                         .gap_2()
                         .text_size(px(14.))
                         .child(
-                            icon("search", 16.)
+                            icon("search", geometry::ICON)
                                 .text_color(content(0.35))
                                 .group_hover("rail-search", |s| s.text_color(content(0.7))),
                         )
@@ -784,7 +784,7 @@ impl Shell {
                         .group("rail-action")
                         .h(px(32.))
                         .px_2()
-                        .rounded_md()
+                        .rounded_row()
                         .flex()
                         .items_center()
                         .gap_2()
@@ -797,7 +797,7 @@ impl Shell {
                         }))
                         .when(selected, |d| d.bg(content(0.1)))
                         .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
-                        .child(icon(glyph, 16.).text_color(content(if selected {
+                        .child(icon(glyph, geometry::ICON).text_color(content(if selected {
                             0.7
                         } else {
                             0.35
@@ -843,17 +843,17 @@ impl Shell {
                                 _ => None,
                             },
                             // One column for hints, counts and the unread dot,
-                            // centred under the section buttons' icons below.
+                            // ending on the right axis.
                             |row, trailing| {
                                 row.child(
                                     div()
                                         .debug_selector(move || {
                                             format!("sidebar-navigation-trailing-{label}")
                                         })
-                                        .w(px(TRAILING_SLOT))
+                                        .min_w(px(TRAILING_SLOT))
                                         .flex_shrink_0()
                                         .flex()
-                                        .justify_center()
+                                        .justify_end()
                                         .text_size(px(11.))
                                         .font_weight(FontWeight::NORMAL)
                                         .text_color(content(0.35))
@@ -912,15 +912,15 @@ impl Shell {
                 .aria_expanded(self.menu_open(&MenuTarget::SessionFilter))
                 .cursor_pointer()
                 .group("classic-filter")
-                .size(px(24.))
+                .size(px(geometry::ICON_BUTTON))
                 .flex_shrink_0()
-                .rounded_md()
+                .rounded(px(geometry::ICON_BUTTON_RADIUS))
                 .flex()
                 .items_center()
                 .justify_center()
-                .hover(|s| s.bg(content(0.1)))
+                .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
                 .child(
-                    icon("filter", 12.)
+                    icon("filter", geometry::ICON)
                         .text_color(content(if active { 1. } else { 0.5 }))
                         .group_hover("classic-filter", |s| s.text_color(content(1.))),
                 )
@@ -929,10 +929,11 @@ impl Shell {
         };
         button
             .debug_selector(|| "sidebar-filter-button".into())
+            // Its glyph, not its frame, ends on the sidebar's right axis (F06).
             .mr(px(if self.workspace.classic_layout {
                 0.
             } else {
-                -5.
+                -(geometry::ICON_BUTTON - geometry::ICON) / 2.
             }))
             .when(active, |d| d.bg(content(0.1)))
             .relative()
@@ -971,18 +972,27 @@ mod tests {
                 })
                 .unwrap();
             visual.run_until_parked();
+            // The sidebar's one right axis (lot E, F06): hints and counts
+            // end where the section buttons' glyphs end.
+            let glyph_inset = px((geometry::ICON_BUTTON - geometry::ICON) / 2.);
             let axis = visual
                 .debug_bounds("sidebar-filter-button")
                 .unwrap()
-                .center()
-                .x;
+                .right()
+                - glyph_inset;
             for selector in [
                 "sidebar-navigation-trailing-New",
                 "sidebar-navigation-trailing-Notes",
             ] {
                 let trailing = visual.debug_bounds(selector).unwrap();
-                assert_eq!(trailing.center().x, axis, "{selector} with {count} notes");
+                assert_eq!(trailing.right(), axis, "{selector} with {count} notes");
             }
+            let options = visual.debug_bounds("sidebar-options").unwrap();
+            assert_eq!(
+                options.right() - glyph_inset,
+                axis,
+                "··· with {count} notes"
+            );
         }
     }
     #[gpui::test]
@@ -1146,14 +1156,18 @@ mod tests {
         let visual = &mut gpui::VisualTestContext::from_window(window.into(), cx);
         visual.run_until_parked();
         let options = visual.debug_bounds("sidebar-options").unwrap();
+        let row = visual.debug_bounds("sidebar-navigation-Inbox").unwrap();
         visual.simulate_click(options.center(), Default::default());
         visual.run_until_parked();
         window
             .update(visual, |shell, _, cx| {
                 let menu = shell.menu.as_ref().unwrap().menu.read(cx);
                 let bounds = menu.surface_region().get().unwrap();
-                assert_eq!(bounds.left(), options.left());
-                assert_eq!(bounds.size.width, px(184.));
+                // Inside the sidebar's column, on its rows' edges (lot E, F07),
+                // as wide as its longest label.
+                assert_eq!(bounds.left(), row.left());
+                assert!(bounds.right() <= row.right());
+                assert!(bounds.size.width <= px(geometry::MENU_MAX_WIDTH));
             })
             .unwrap();
         let search = visual.debug_bounds("menu-action-sidebar-search").unwrap();

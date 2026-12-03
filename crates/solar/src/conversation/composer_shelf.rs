@@ -1,7 +1,7 @@
 //! Queued messages, tool approvals and the session's changes share the
 //! ledge above the composer.
 //! Entrances grow upward from its edge without scaling the clipped contents.
-use crate::{pane_motion::PaneSlide, reveal::Disclosure, theme::content};
+use crate::{geometry, pane_motion::PaneSlide, reveal::Disclosure, theme::content};
 use gpui::{AnyElement, Div, IntoElement, Pixels, Stateful, Window, div, prelude::*, px};
 use std::{
     cell::RefCell,
@@ -37,7 +37,7 @@ pub(super) fn frame(classic_layout: bool) -> Div {
         0.08
     };
     div()
-        .rounded_t(px(10.))
+        .rounded_t(px(geometry::RADIUS_POPOVER))
         .border_1()
         .border_b_0()
         .border_color(content(border_alpha))

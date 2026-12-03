@@ -29,7 +29,7 @@ impl Render for SearchHeader {
             .flex()
             .items_center()
             .gap(px(10.))
-            .child(icon("search", 14.).text_color(content(0.45)))
+            .child(icon("search", geometry::ICON).text_color(content(0.45)))
             .child(div().flex_1().min_w_0().child(self.input.clone()))
     }
 }

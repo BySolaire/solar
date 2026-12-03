@@ -179,7 +179,7 @@ impl AssetSource for Assets {
    "hermes.svg"=>include_bytes!("../assets/hermes.svg"),
    "devin.svg"=>include_bytes!("../assets/devin.svg"),
    _ if path.starts_with("mi/")=>return Ok(crate::file_icons::svg(path).map(Cow::Borrowed)),
-   _=>return Ok(icon_body(path).map(|body|Cow::Owned(format!("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>{body}</svg>").into_bytes())))
+   _=>return Ok(icon_body(path).map(|body|Cow::Owned(format!("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='{}' stroke-linecap='round' stroke-linejoin='round'>{body}</svg>", crate::geometry::ICON_STROKE).into_bytes())))
   };
         Ok(Some(Cow::Borrowed(bytes)))
     }
@@ -207,6 +207,9 @@ fn icon_body(path: &str) -> Option<&'static str> {
         }
         "chevron-down" => "<path d='m7 10 5 5 5-5'/>",
         "chevron-right" => "<path d='m10 7 5 5-5 5'/>",
+        // Hugeicons' chevron-right moved to the right edge of its box, so a
+        // menu's chevron ends on the shortcuts' axis (lot E, F05).
+        "menu-chevron" => "<path d='M17.125 6s6 4.419 6 6-6 6-6 6' stroke-width='1.75'/>",
         "chat" => {
             "<path d='M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-1 1v-9.5A8.5 8.5 0 0 1 11.5 3h1A8.5 8.5 0 0 1 21 11.5Z'/><path d='M8 10h8M8 14h5'/>"
         }
@@ -220,7 +223,7 @@ fn icon_body(path: &str) -> Option<&'static str> {
             "<path d='M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v3M3 8v10a2 2 0 0 0 2 2h13l4-8H7l-4 8'/>"
         }
         // Hugeicons ArrowUp01 at the composer submit's 2.25 stroke.
-        "send" => "<path d='M18 15s-4.42-6-6-6-6 6-6 6' stroke-width='2.25'/>",
+        "send" => "<path d='M18 15s-4.42-6-6-6-6 6-6 6'/>",
         "git-branch" => {
             "<path d='M7 19h6c2.83 0 4.24 0 5.12-.88C19 17.24 19 15.83 19 13v-3m0 0c.7 0 2.01 1.99 2.5 2.5M19 10c-.7 0-2.01 1.99-2.5 2.5M5 7v10' stroke-width='1.75'/><circle cx='5' cy='5' r='2' stroke-width='1.75'/><circle cx='19' cy='5' r='2' stroke-width='1.75'/><circle cx='5' cy='19' r='2' stroke-width='1.75'/>"
         }

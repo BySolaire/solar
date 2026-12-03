@@ -271,7 +271,7 @@ impl SettingsView {
                 let mut ink = shell_fill();
                 ink.a = 1.;
                 primary_button("check-updates", label.clone(), false)
-                    .child(icon("arrow-down-circle", 14.).text_color(ink))
+                    .child(icon("arrow-down-circle", geometry::ICON).text_color(ink))
                     .child(label)
                     .on_click(move |_, _, cx| {
                         if let Some(updater) = &updater {
@@ -282,13 +282,13 @@ impl SettingsView {
             }
             Some(Action::Busy(label)) => {
                 secondary_button("check-updates", label.clone(), false, true)
-                    .child(icon("loader", 14.).text_color(content(0.7)))
+                    .child(icon("loader", geometry::ICON).text_color(content(0.7)))
                     .child(label)
                     .into_any_element()
             }
             Some(Action::Check) | None => {
                 secondary_button("check-updates", "Check for updates", false, false)
-                    .child(icon("refresh-cw", 14.).text_color(content(0.7)))
+                    .child(icon("refresh-cw", geometry::ICON).text_color(content(0.7)))
                     .child("Check for updates")
                     .on_click(cx.listener(|_, _, _, cx| {
                         cx.emit(crate::settings::SettingsEvent::CheckAppUpdates)

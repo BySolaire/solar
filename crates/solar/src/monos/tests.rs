@@ -1667,16 +1667,20 @@ fn chat_composer_matches_the_session_box_and_opens_the_model_list(cx: &mut TestA
             "a click at {point:?} focuses the composer"
         );
     }
-    // One line: the session composer's 84px box; send sits 10px above the border.
+    // One line: the session composer's 84px box; send (24, centred on the
+    // toolbar's 26 row) sits 11px above the border.
     assert_eq!(field.size.height, px(84.));
-    assert_eq!(field.bottom() - send.bottom(), px(11.));
+    assert_eq!(field.bottom() - send.bottom(), px(12.));
     // The session composer's box: the model picker and send inside it,
     // attach underneath on the left.
     assert!(field.contains(&send.center()));
     assert!(field.contains(&model.center()));
     assert!(model.right() < send.left());
     assert!(attach.top() >= field.bottom());
-    assert_eq!(attach.size, gpui::size(px(26.), px(26.)));
+    assert_eq!(
+        attach.size,
+        gpui::size(px(geometry::ICON_BUTTON), px(geometry::ICON_BUTTON))
+    );
     let meter = visual.debug_bounds("mono-context-meter").unwrap();
     assert!(
         (f32::from(meter.center().x) - f32::from(send.center().x)).abs() < 0.5,

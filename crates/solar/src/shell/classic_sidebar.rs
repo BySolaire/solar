@@ -422,7 +422,7 @@ impl Shell {
                     .px_1p5()
                     .max_w_full()
                     .min_w_0()
-                    .rounded_md()
+                    .rounded_row()
                     .flex()
                     .items_center()
                     .gap_2()
@@ -434,7 +434,7 @@ impl Shell {
                         d.bg(content(0.08))
                     })
                     .child(div().min_w_0().truncate().child(title))
-                    .child(icon("chevrons-up-down", 14.).text_color(content(0.45)))
+                    .child(icon("chevrons-up-down", geometry::ICON).text_color(content(0.45)))
                     .child(self.project_anchor.probe())
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -533,7 +533,7 @@ impl Shell {
                                     .w_full()
                                     .min_w_0()
                                     .px_2()
-                                    .rounded_md()
+                                    .rounded_row()
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -577,6 +577,8 @@ impl Shell {
     }
 
     fn classic_conversation_search(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        /// The field's height; its leading glyph is centred in it.
+        const SEARCH_HEIGHT: f32 = 28.;
         div()
             .id("classic-conversation-search")
             .debug_selector(|| "classic-conversation-search".into())
@@ -591,7 +593,7 @@ impl Shell {
             .child(
                 div()
                     .relative()
-                    .h(px(28.))
+                    .h(px(SEARCH_HEIGHT))
                     .flex_1()
                     .min_w_0()
                     .pl(px(28.))
@@ -599,10 +601,10 @@ impl Shell {
                     .flex()
                     .items_center()
                     .child(
-                        icon("search", 12.)
+                        icon("search", geometry::ICON)
                             .absolute()
                             .left_2()
-                            .top_2()
+                            .top(px((SEARCH_HEIGHT - geometry::ICON) / 2.))
                             .text_color(content(0.5)),
                     )
                     .child(self.classic_session_search.clone())

@@ -248,7 +248,7 @@ fn habit_field(field: Entity<Input>) -> gpui::Div {
     div()
         .px_2()
         .py_1()
-        .rounded_md()
+        .rounded_control()
         .hover(|s| s.bg(content(0.05)))
         .w_full()
         .min_w_0()
@@ -261,19 +261,10 @@ fn habit_icon_button(
     label: &'static str,
     glyph: &'static str,
 ) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .role(Role::Button)
+    icon_button_frame(id)
         .aria_label(label)
-        .flex_shrink_0()
-        .size(px(24.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_md()
         .text_color(content(0.5))
-        .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
-        .child(icon(glyph, 14.))
+        .child(icon(glyph, geometry::ICON))
 }
 impl Monos {
     pub(super) fn attention_views(&self, id: &str, cx: &App) -> Vec<Entity<Conversation>> {
@@ -404,7 +395,7 @@ impl Monos {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded_md()
+                            .rounded_control()
                             .bg(content(0.06))
                             .child(if since.is_some() {
                                 div()
@@ -717,7 +708,7 @@ impl Monos {
             .w_full()
             .min_w_0()
             .flex_shrink_0()
-            .rounded_md()
+            .rounded_row()
             .when(expanded && detail, |d| d.bg(content(0.05)))
             .child(
                 div()
@@ -1019,7 +1010,7 @@ impl Monos {
             .max_w_full()
             .flex_shrink_0()
             .px_2()
-            .rounded_md()
+            .rounded_control()
             .bg(content(0.1))
             .hover(|s| s.bg(content(0.14)))
             .flex()
@@ -1029,7 +1020,7 @@ impl Monos {
             .line_height(px(16.))
             .child(anchor.probe())
             .child(div().min_w_0().truncate().child(selected))
-            .child(icon("chevron-down", 12.))
+            .child(icon("chevron-down", geometry::ICON))
             .on_key_down(
                 cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
                     if matches!(

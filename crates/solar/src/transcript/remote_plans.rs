@@ -14,7 +14,7 @@ impl TranscriptView {
             .w_full()
             .my_2()
             .p_3()
-            .rounded(px(12.))
+            .rounded_popover()
             .border_1()
             .border_color(content(0.1))
             .bg(content(0.06))

@@ -529,7 +529,7 @@ impl Conversation {
                 div().id(SharedString::from(format!("queued-{id}"))).role(Role::Group).aria_label(format!("Queued message: {}", message.label())).min_h(px(32.)).flex().items_center().gap(px(10.)).when(index > 0, |d| d.border_t_1().border_color(content(0.05)))
                     .child(icon("queue-list", 14.).text_color(content(0.35)))
                     .map(|row| if let Some(edit) = editing {
-                        row.child(div().flex_1().min_w_0().px(px(6.)).py(px(2.)).rounded_md().border_1().border_color(content(0.3)).bg(content(0.05)).on_action(cx.listener(|this, _: &crate::shell::DismissMenu, window, cx| { this.finish_queue_edit(false, window, cx); cx.stop_propagation(); })).child(edit.input.clone()))
+                        row.child(div().flex_1().min_w_0().px(px(6.)).py(px(2.)).rounded_control().border_1().border_color(content(0.3)).bg(content(0.05)).on_action(cx.listener(|this, _: &crate::shell::DismissMenu, window, cx| { this.finish_queue_edit(false, window, cx); cx.stop_propagation(); })).child(edit.input.clone()))
                             .child(queue_button("queue-save", "Save queued message", "check").on_click(cx.listener(|this, _, window, cx| this.finish_queue_edit(true, window, cx))))
                             .child(queue_button("queue-cancel", "Cancel queued message edit", "close").on_click(cx.listener(|this, _, window, cx| this.finish_queue_edit(false, window, cx))))
                     } else {
@@ -571,16 +571,20 @@ fn queue_button(
         .id(id)
         .role(Role::Button)
         .aria_label(label)
-        .size(px(24.))
+        .size(px(geometry::ICON_BUTTON))
         .flex_shrink_0()
-        .rounded_md()
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .flex()
         .items_center()
         .justify_center()
         .text_color(content(0.5))
-        .hover(|s| s.bg(content(0.08)).text_color(content(0.9)))
+        .hover(|s| {
+            s.bg(content(geometry::ICON_BUTTON_HOVER))
+                .text_color(content(0.9))
+        })
+        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(icon(glyph, 14.))
+        .child(icon(glyph, geometry::ICON))
 }
 
 #[cfg(test)]
@@ -633,7 +637,13 @@ mod tests {
                         .painted_quads()
                         .into_iter()
                         .find(|quad| {
-                            (quad.corner_radii.top_left.0 / window.scale_factor() - 12.).abs() < 0.1
+                            // All four corners: the queue's shelf above it
+                            // shares only the top ones.
+                            let r = |c: gpui::ScaledPixels| c.0 / window.scale_factor();
+                            (r(quad.corner_radii.top_left) - geometry::RADIUS_POPOVER).abs() < 0.1
+                                && (r(quad.corner_radii.bottom_left) - geometry::RADIUS_POPOVER)
+                                    .abs()
+                                    < 0.1
                                 && quad.bounds.size.width.0 / window.scale_factor() > 300.
                         })
                         .expect("the composer surface must be painted");

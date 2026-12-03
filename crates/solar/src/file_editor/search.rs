@@ -25,7 +25,7 @@ impl FileEditor {
             .flex()
             .items_center()
             .px_2()
-            .rounded_md()
+            .rounded_control()
             .border_1()
             .border_color(if bad {
                 rgb(0xf87171).opacity(0.55).into()
@@ -60,7 +60,7 @@ impl FileEditor {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_md()
+                .rounded_control()
                 .text_size(px(11.))
                 .font_weight(gpui::FontWeight::SEMIBOLD)
                 .text_color(content(if on { 1. } else { 0.6 }))
@@ -149,7 +149,7 @@ impl FileEditor {
                                         .px_2()
                                         .flex()
                                         .items_center()
-                                        .rounded_md()
+                                        .rounded_control()
                                         .border_1()
                                         .border_color(content(0.1))
                                         .bg(content(0.06))
@@ -162,7 +162,7 @@ impl FileEditor {
                                         .aria_label("Replace")
                                         .px_2()
                                         .py_1()
-                                        .rounded_md()
+                                        .rounded_control()
                                         .text_size(px(11.))
                                         .text_color(content(0.6))
                                         .hover(|s| s.bg(content(0.1)))
@@ -178,7 +178,7 @@ impl FileEditor {
                                         .aria_label("Replace All")
                                         .px_2()
                                         .py_1()
-                                        .rounded_md()
+                                        .rounded_control()
                                         .text_size(px(11.))
                                         .text_color(content(0.6))
                                         .hover(|s| s.bg(content(0.1)))
@@ -216,7 +216,7 @@ impl FileEditor {
                     )
                     .child(
                         icon_action("close-find", "Close", "x", true)
-                            .size(px(24.))
+                            .size(px(geometry::ICON_BUTTON))
                             .on_click(cx.listener(|this, _, w, cx| this.dismiss_search(w, cx))),
                     ),
             )

@@ -347,7 +347,7 @@ impl SettingsView {
                     rows.push(
                         div()
                             .p_2()
-                            .rounded_md()
+                            .rounded_control()
                             .border_1()
                             .border_color(content(0.1))
                             .bg(content(0.03))
@@ -571,7 +571,7 @@ impl SettingsView {
                     "This permanently deletes the working copy and everything inside it.",
                 ));
                 let mut consequences = div()
-                    .rounded_lg()
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.1))
                     .bg(content(0.05))
@@ -617,7 +617,7 @@ impl SettingsView {
                             .items_center()
                             .gap_3()
                             .p_3()
-                            .rounded_lg()
+                            .rounded_popover()
                             .border_1()
                             .border_color(content(0.1))
                             .text_size(px(12.5))
@@ -849,22 +849,15 @@ impl SettingsView {
                             .justify_between()
                             .gap_3()
                             .child(title)
-                            .child(
-                                secondary_button(
-                                    "close-management",
-                                    "Close dialog",
-                                    false,
-                                    self.management.as_ref().is_some_and(|e| e.busy),
-                                )
-                                .border_0()
-                                .size_6()
-                                .p_0()
-                                .justify_center()
-                                .child(icon("x", 14.))
-                                .on_click(cx.listener(
-                                    |this, _, window, cx| this.close_management(window, cx),
-                                )),
-                            ),
+                            .child({
+                                let busy = self.management.as_ref().is_some_and(|e| e.busy);
+                                icon_button_enabled("close-management", "Close dialog", "x", !busy)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        if !busy {
+                                            this.close_management(window, cx)
+                                        }
+                                    }))
+                            }),
                     )
                     .child(div().p_4().child(form)),
             );
@@ -891,7 +884,7 @@ fn form_field(label: &str, input: Entity<Input>, height: f32) -> AnyElement {
                 .h(px(height))
                 .px(px(10.))
                 .py_1()
-                .rounded_md()
+                .rounded_control()
                 .border_1()
                 .border_color(content(0.1))
                 .bg(content(0.04))

@@ -236,14 +236,14 @@ impl Render for Photo {
                 .w(px(width))
                 .h(px(height))
                 .flex_shrink_0()
-                .rounded(px(16.))
+                .rounded_card()
                 .overflow_hidden();
             return match &self.source {
                 Some(source) => frame
                     .child(
                         gpui::img(source.clone())
                             .size_full()
-                            .rounded(px(16.))
+                            .rounded_card()
                             .object_fit(gpui::ObjectFit::Cover),
                     )
                     .into_any_element(),
@@ -257,7 +257,7 @@ impl Render for Photo {
             div()
                 .size(px(36.))
                 .flex_shrink_0()
-                .rounded_lg()
+                .rounded_row()
                 .bg(content(0.04))
                 .flex()
                 .items_center()
@@ -292,7 +292,7 @@ impl TranscriptView {
                         .gap_1p5()
                         .px_1()
                         .py_1()
-                        .rounded_md()
+                        .rounded_control()
                         .bg(content(0.06))
                         .child(crate::file_icons::file_type_icon(
                             &file.name, false, false, 16.,
@@ -326,7 +326,7 @@ impl TranscriptView {
             .gap_1p5()
             .children(files.iter().enumerate().map(|(ix, file)| {
                 self.image_tile(file, &format!("photo-{key}"), ix, true, cx)
-                    .rounded(px(16.))
+                    .rounded_card()
                     .into_any_element()
             }))
             .into_any_element()

@@ -23,11 +23,11 @@ impl Shell {
         if path.starts_with("remote://") {
             return item
                 .disabled(true)
-                .submenu(none("Remote folders stay on their host"));
+                .submenu(none("No editor for remote folders"));
         }
         match &self.external_editors {
             None => item.disabled(true).submenu(none("Looking for editors…")),
-            Some(editors) if editors.is_empty() => item.submenu(none("No supported editors found")),
+            Some(editors) if editors.is_empty() => item.submenu(none("No editor found")),
             Some(editors) => item.submenu(
                 editors
                     .iter()

@@ -14,14 +14,18 @@ fn account_button(
         .id(id)
         .role(Role::Button)
         .aria_label(label)
-        .size_7()
-        .rounded_md()
+        .size(px(geometry::ICON_BUTTON))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
         .flex()
         .items_center()
         .justify_center()
         .text_color(content(0.4))
-        .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
-        .child(icon(path, 14.))
+        .hover(|s| {
+            s.bg(content(geometry::ICON_BUTTON_HOVER))
+                .text_color(content(1.))
+        })
+        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+        .child(icon(path, geometry::ICON))
 }
 
 impl Accounts {
@@ -74,7 +78,7 @@ impl Accounts {
                         .px(px(10.))
                         .flex()
                         .items_center()
-                        .rounded_lg()
+                        .rounded_control()
                         .bg(content(0.04))
                         .border_1()
                         .border_color(content(0.1))
@@ -91,7 +95,7 @@ impl Accounts {
                     .mt_3()
                     .h_8()
                     .w_full()
-                    .rounded_lg()
+                    .rounded_control()
                     .justify_center()
                     .gap(px(6.))
                     .text_size(px(11.))
@@ -139,7 +143,7 @@ impl Accounts {
                     .min_w_0()
                     .flex_1()
                     .pr_1()
-                    .rounded_md()
+                    .rounded_control()
                     .overflow_hidden()
                     .border_1()
                     .border_color(content(0.1))
@@ -159,7 +163,7 @@ impl Accounts {
                             .h_6()
                             .border_0()
                             .px(px(10.))
-                            .rounded(px(4.5))
+                            .rounded_control()
                             .bg(content(0.05))
                             .text_size(px(11.))
                             .text_color(content(0.45))
@@ -191,7 +195,7 @@ impl Accounts {
                         .ml_1()
                         .h_6()
                         .px(px(10.))
-                        .rounded(px(4.5))
+                        .rounded_control()
                         .gap(px(6.))
                         .text_size(px(11.))
                         .when(self.working, |d| {
@@ -245,7 +249,7 @@ impl Accounts {
                         .child(
                             div()
                                 .size_7()
-                                .rounded_lg()
+                                .rounded_row()
                                 .bg(content(0.05))
                                 .border_1()
                                 .border_color(content(0.06))
@@ -282,7 +286,7 @@ impl Accounts {
                             false,
                             self.working,
                         )
-                        .child(icon("plus", 14.))
+                        .child(icon("plus", geometry::ICON))
                         .child("Add account")
                         .on_click(cx.listener(
                             move |this, _, window, cx| {
@@ -347,7 +351,6 @@ impl Accounts {
                         SharedString::from(format!("Rename {}", account.label)),
                         "pencil-edit-02",
                     )
-                    .size_7()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.start_edit(
                             kind,
@@ -366,7 +369,6 @@ impl Accounts {
                             SharedString::from(format!("Remove {}", account.label)),
                             "delete-02",
                         )
-                        .size_7()
                         .on_click(cx.listener(
                             move |this, _, window, cx| this.remove(remove.clone(), window, cx),
                         )),
@@ -399,7 +401,7 @@ impl Accounts {
                                     .children(org.map(|org| {
                                         div()
                                             .px_1()
-                                            .rounded_sm()
+                                            .rounded_control()
                                             .bg(content(0.07))
                                             .text_size(px(9.))
                                             .text_color(content(0.5))
@@ -636,7 +638,7 @@ impl Accounts {
                     .aria_label(account.label.clone())
                     .px(px(10.))
                     .py_2()
-                    .rounded_lg()
+                    .rounded_row()
                     .border_1()
                     .border_color(if active {
                         solar_wash(0.2).unwrap_or_else(|| accent(0.2))
@@ -680,7 +682,7 @@ impl Accounts {
                                             .flex_shrink_0()
                                             .truncate()
                                             .px_1()
-                                            .rounded_sm()
+                                            .rounded_control()
                                             .bg(content(0.07))
                                             .text_size(px(9.))
                                             .line_height(px(16.))
@@ -730,7 +732,7 @@ impl Accounts {
                 .h_8()
                 .w_full()
                 .px(px(10.))
-                .rounded_lg()
+                .rounded_row()
                 .flex()
                 .items_center()
                 .gap_2()
@@ -763,7 +765,7 @@ impl Accounts {
                     list_row("footer-add-account", "Add account", 0.55)
                         .mt_2()
                         .when(self.working, |d| d.opacity(0.4))
-                        .child(icon("plus", 14.))
+                        .child(icon("plus", geometry::ICON))
                         .child("Add account")
                         .on_click(cx.listener(move |this, _, window, cx| {
                             if !this.working {
@@ -799,14 +801,15 @@ fn back_header(
                 .id(id)
                 .role(Role::Button)
                 .aria_label(label)
-                .size_6()
-                .rounded_md()
+                .size(px(geometry::ICON_BUTTON))
+                .rounded(px(geometry::ICON_BUTTON_RADIUS))
                 .flex()
                 .items_center()
                 .justify_center()
                 .cursor_pointer()
-                .hover(|s| s.bg(content(0.1)))
-                .child(icon("arrow-left", 14.).text_color(content(0.45)))
+                .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                .child(icon("arrow-left", geometry::ICON).text_color(content(0.45)))
                 .on_click(move |_, window, cx| on_back(window, cx)),
         )
         .child(
@@ -1033,7 +1036,7 @@ impl Render for Accounts {
                     .child(
                         div()
                             .size_16()
-                            .rounded(px(16.))
+                            .rounded_card()
                             .bg(content(0.06))
                             .flex()
                             .items_center()

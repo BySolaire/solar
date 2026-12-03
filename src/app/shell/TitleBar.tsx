@@ -939,7 +939,7 @@ function TitleBarComponent({
         {
           kind: "item",
           id: "close",
-          label: "Close Tab",
+          label: "Close tab",
           shortcut: `${MOD}W`,
           disabled: !titleTabClosable(contextTab, tabs.length),
         },
@@ -947,19 +947,19 @@ function TitleBarComponent({
         {
           kind: "item",
           id: "others",
-          label: "Close Other Tabs",
+          label: "Close other tabs",
           disabled: contextCloseIds?.others.length === 0,
         },
         {
           kind: "item",
           id: "right",
-          label: "Close Tabs to the Right",
+          label: "Close tabs to the right",
           disabled: contextCloseIds?.right.length === 0,
         },
         {
           kind: "item",
           id: "left",
-          label: "Close Tabs to the Left",
+          label: "Close tabs to the left",
           disabled: contextCloseIds?.left.length === 0,
         },
         ...(onCloseAll
@@ -967,7 +967,7 @@ function TitleBarComponent({
               {
                 kind: "item" as const,
                 id: "all",
-                label: "Close All Tabs",
+                label: "Close all tabs",
                 shortcut: `${MOD}${SHIFT}W`,
                 disabled: !titleTabsCanCloseAll(tabs),
               },

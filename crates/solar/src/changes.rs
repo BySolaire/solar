@@ -1031,20 +1031,23 @@ impl Changes {
                         .aria_expanded(menu_open)
                         .group("branch-actions")
                         .relative()
-                        .size(px(24.))
+                        .size(px(geometry::ICON_BUTTON))
                         .flex_shrink_0()
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded_md()
+                        .rounded(px(geometry::ICON_BUTTON_RADIUS))
                         .child(self.branch_anchor.probe())
                         .when(busy, |d| d.opacity(0.4))
-                        .when(menu_open, |d| d.bg(content(0.1)))
-                        .when(!busy && !menu_open, |d| d.hover(|s| s.bg(content(0.05))))
+                        .when(menu_open, |d| d.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                        .when(!busy && !menu_open, |d| {
+                            d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                        })
                         .child(if self.busy.as_deref() == Some("pull") {
                             spinner("pull-spin", "loader", 14.)
                         } else {
-                            icon("more-horizontal", 16.)
+                            icon("more-horizontal", geometry::ICON)
                                 .text_color(content(if menu_open { 1. } else { 0.5 }))
                                 .group_hover("branch-actions", |s| s.text_color(content(1.)))
                                 .into_any_element()
@@ -1098,7 +1101,7 @@ impl Changes {
                     .child(
                         div()
                             .w_full()
-                            .rounded_md()
+                            .rounded_control()
                             .bg(content(0.1))
                             .py_1()
                             .pl_2()
@@ -1118,28 +1121,32 @@ impl Changes {
                             .absolute()
                             .top_1()
                             .right_1()
-                            .size(px(20.))
+                            .size(px(geometry::ICON_BUTTON))
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded_md()
-                            .bg(content(0.1))
+                            .rounded(px(geometry::ICON_BUTTON_RADIUS))
                             .when(!generating && !can_generate, |d| d.opacity(0.4))
                             .when(generating || can_generate, |d| {
-                                d.hover(|s| s.bg(content(0.2)))
+                                d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                    .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                             })
                             .child(if generating {
                                 div()
                                     .relative()
-                                    .size(px(14.))
+                                    .size(px(geometry::ICON))
                                     .child(
                                         div()
                                             .absolute()
+                                            .inset_0()
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
                                             .group_hover("generate", |s| s.opacity(0.))
                                             .child(spinner("generate-spin", "loader", 14.)),
                                     )
                                     .child(
-                                        icon("x", 14.)
+                                        icon("x", geometry::ICON)
                                             .absolute()
                                             .text_color(content(1.))
                                             .opacity(0.)
@@ -1147,7 +1154,9 @@ impl Changes {
                                     )
                                     .into_any_element()
                             } else {
-                                icon("wand", 12.).text_color(content(1.)).into_any_element()
+                                icon("wand", geometry::ICON)
+                                    .text_color(content(1.))
+                                    .into_any_element()
                             })
                             .when(generating || can_generate, |d| {
                                 d.on_click(cx.listener(move |this, _, window, cx| {
@@ -1187,12 +1196,12 @@ impl Changes {
                         .items_center()
                         .justify_center()
                         .gap(px(6.))
-                        .rounded_l_md()
+                        .rounded_l(px(geometry::RADIUS_CONTROL))
                         .text_size(px(12.))
                         .font_weight(FontWeight::MEDIUM)
                         .bg(face)
                         .text_color(ink)
-                        .child(icon("check-2", 14.).text_color(ink))
+                        .child(icon("check-2", geometry::ICON).text_color(ink))
                         .child(if amend { "Amend Commit" } else { "Commit" })
                         .when(can_commit, |d| {
                             d.on_click(cx.listener(|this, _, window, cx| {
@@ -1210,7 +1219,7 @@ impl Changes {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded_r_md()
+                            .rounded_r(px(geometry::RADIUS_CONTROL))
                             .border_l_1()
                             .border_color(ink.opacity(0.1))
                             .bg(if menu_open { solid } else { face })
@@ -1219,7 +1228,7 @@ impl Changes {
                                     s.bg(if can_commit { content(0.8) } else { solid })
                                 })
                             })
-                            .child(icon("chevron-down-2", 14.).text_color(ink))
+                            .child(icon("chevron-down-2", geometry::ICON).text_color(ink))
                             .when(can_open_menu, |d| {
                                 d.on_click(cx.listener(|this, _, window, cx| {
                                     this.open_menu(MenuKind::Commit, window, cx)
@@ -1290,7 +1299,7 @@ impl Changes {
                 .justify_center()
                 .gap(px(6.))
                 .px_2()
-                .rounded_md()
+                .rounded_control()
                 .text_size(px(12.))
                 .font_weight(FontWeight::MEDIUM)
                 .bg(content(0.1))
@@ -1298,7 +1307,11 @@ impl Changes {
                 .when(!enabled, |d| d.opacity(0.4))
                 .when(enabled, |d| d.hover(|s| s.bg(content(0.15))))
         };
-        let glyph = |path: &'static str| icon(path, 14.).text_color(content(1.)).into_any_element();
+        let glyph = |path: &'static str| {
+            icon(path, geometry::ICON)
+                .text_color(content(1.))
+                .into_any_element()
+        };
         div()
             .mt(px(6.))
             .flex()
@@ -1468,7 +1481,7 @@ impl Changes {
                                     } else {
                                         "chevron-right"
                                     },
-                                    14.,
+                                    geometry::ICON,
                                 )
                                 .text_color(content(0.5)),
                             )
@@ -1588,7 +1601,7 @@ impl Changes {
                                             } else {
                                                 "chevron-right"
                                             },
-                                            14.,
+                                            geometry::ICON,
                                         )
                                         .text_color(content(0.5)),
                                     ),

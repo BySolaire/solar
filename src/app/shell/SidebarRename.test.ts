@@ -1598,7 +1598,7 @@ describe("sidebar session GitHub links", () => {
     );
     const link = Array.from(
       document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
-    ).find((item) => item.textContent === "Link GitHub issue or PR…")!;
+    ).find((item) => item.textContent === "Link issue or PR…")!;
     expect(link).toBeDefined();
     act(() => link.click());
     return document.querySelector<HTMLInputElement>(
@@ -1663,7 +1663,7 @@ describe("sidebar session GitHub links", () => {
     );
     const edit = Array.from(
       document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
-    ).find((item) => item.textContent === "Edit GitHub issue or PR link…")!;
+    ).find((item) => item.textContent === "Edit issue or PR link…")!;
     act(() => edit.click());
 
     expect(

@@ -57,22 +57,27 @@ pub(crate) fn parse_hex(text: &str) -> Option<u32> {
 
 /// Preview the palette's neutral tones and accent at a menu icon's 16px.
 pub(crate) fn swatch(surface: u32, panel: u32, solid: u32, accent: u32) -> AnyElement {
+    // The panel stands this far inside the swatch's top and bottom edges.
+    const PANEL_INSET: f32 = 2.;
     div()
         .relative()
         .size_4()
         .overflow_hidden()
-        .rounded(px(4.))
+        .rounded_control()
         .border_1()
         .border_color(content(0.15))
         .bg(rgb(surface))
         .child(
             div()
                 .absolute()
-                .top(px(2.))
-                .bottom(px(2.))
+                .top(px(PANEL_INSET))
+                .bottom(px(PANEL_INSET))
                 .left(px(4.))
                 .right(px(-1.))
-                .rounded_l(px(2.))
+                .rounded_l(px(geometry::inner_radius(
+                    geometry::RADIUS_CONTROL,
+                    PANEL_INSET,
+                )))
                 .border_1()
                 .border_color(rgb(solid))
                 .bg(rgb(panel)),
@@ -517,7 +522,7 @@ impl SettingsView {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .rounded_md()
+                            .rounded_control()
                             .border_1()
                             .border_color(content(0.1))
                             .child(
@@ -548,7 +553,7 @@ impl SettingsView {
             .child(
                 div()
                     .overflow_hidden()
-                    .rounded_lg()
+                    .rounded_row()
                     .border_1()
                     .border_color(content(0.1))
                     .map(|d| match &image {

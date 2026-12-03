@@ -27,7 +27,7 @@ pub(crate) const INITIAL_HEIGHT: f32 = 128.;
 pub(crate) const TOP_FRACTION: f32 = 0.22;
 const MAX_HEIGHT: f32 = 520.;
 /// Must match the window's corners so the blur and border share one outline.
-const RADIUS: f32 = 16.;
+const RADIUS: f32 = geometry::RADIUS_WINDOW;
 /// Tallest the prompt grows before it scrolls.
 const PROMPT_MAX_HEIGHT: f32 = 220.;
 /// useQuickPickerMotion: the card's height tween, and the picker's fade-in.
@@ -896,7 +896,7 @@ impl Focusable for QuickComposer {
 fn kbd(text: &'static str) -> impl IntoElement {
     div()
         .px_1()
-        .rounded(px(4.))
+        .rounded_control()
         .border_1()
         .border_color(content(0.12))
         .text_size(px(10.))
@@ -920,12 +920,17 @@ fn pill(
         .flex()
         .items_center()
         .gap(px(6.))
-        .rounded(px(6.))
+        .rounded_control()
         .text_size(px(12.))
-        .when(open, |d| d.bg(content(0.12)).text_color(content(1.)))
+        .when(open, |d| {
+            d.bg(content(geometry::ICON_BUTTON_PRESSED))
+                .text_color(content(1.))
+        })
         .when(!open, |d| {
-            d.text_color(content(ink))
-                .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
+            d.text_color(content(ink)).hover(|s| {
+                s.bg(content(geometry::ICON_BUTTON_HOVER))
+                    .text_color(content(1.))
+            })
         })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
@@ -1005,7 +1010,7 @@ impl QuickComposer {
                         } else {
                             "folder"
                         },
-                        14.,
+                        geometry::ICON,
                     )
                     .text_color(content(0.55)),
                 )
@@ -1033,8 +1038,11 @@ impl QuickComposer {
                 .max_w(px(256.))
                 .when(!enabled, |d| d.opacity(0.4))
                 .child(
-                    icon(if tree { "folder-tree" } else { "git-branch" }, 14.)
-                        .text_color(content(0.55)),
+                    icon(
+                        if tree { "folder-tree" } else { "git-branch" },
+                        geometry::ICON,
+                    )
+                    .text_color(content(0.55)),
                 )
                 .child(div().relative().min_w_0().truncate().map(|d| {
                     if loading {
@@ -1058,7 +1066,7 @@ impl QuickComposer {
                         div()
                             .flex_shrink_0()
                             .px_1()
-                            .rounded(px(4.))
+                            .rounded_control()
                             .bg(content(0.08))
                             .text_size(px(10.))
                             .text_color(content(0.45))
@@ -1091,7 +1099,7 @@ impl QuickComposer {
                     ))
                 })
                 .child(div().truncate().child(project))
-                .child(icon("chevron-down", 12.).text_color(content(0.4)))
+                .child(icon("chevron-down", geometry::ICON).text_color(content(0.4)))
                 .on_click(cx.listener(|this, _, window, cx| {
                     if !this.projects.is_empty() {
                         this.open(Picker::Project, window, cx)
@@ -1143,14 +1151,18 @@ impl QuickComposer {
                         .aria_label(format!("Remove {label}"))
                         .cursor_pointer()
                         .flex_shrink_0()
-                        .size(px(16.))
-                        .rounded_full()
+                        .size(px(geometry::ICON_BUTTON))
+                        .rounded(px(geometry::ICON_BUTTON_RADIUS))
                         .flex()
                         .items_center()
                         .justify_center()
                         .text_color(content(0.6))
-                        .hover(|s| s.bg(content(0.15)).text_color(content(1.)))
-                        .child(icon("close", 10.))
+                        .hover(|s| {
+                            s.bg(content(geometry::ICON_BUTTON_HOVER))
+                                .text_color(content(1.))
+                        })
+                        .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                        .child(icon("close", geometry::ICON))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if ix < this.attachments.len() {
                                 let path = this.attachments.remove(ix);
@@ -1166,13 +1178,13 @@ impl QuickComposer {
                         .gap(px(6.))
                         .pl_1()
                         .pr_1()
-                        .rounded(px(6.))
+                        .rounded_control()
                         .bg(content(0.06))
                         .text_size(px(11.))
                         .child(match photo {
                             Some(photo) => div()
                                 .size(px(20.))
-                                .rounded(px(4.))
+                                .rounded_control()
                                 .overflow_hidden()
                                 .child(photo)
                                 .into_any_element(),
@@ -1218,14 +1230,15 @@ impl QuickComposer {
                     0.7,
                 )
                 .relative()
-                .size(px(26.))
+                .size(px(geometry::ICON_BUTTON))
+                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                 .flex_shrink_0()
                 .justify_center()
                 .when(!supported || self.attaching || self.busy, |d| {
                     d.opacity(0.4)
                 })
                 .child(self.plus.probe())
-                .child(icon("plus", 14.).text_color(content(0.7)))
+                .child(icon("plus", geometry::ICON).text_color(content(0.7)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     if supported && !this.attaching && !this.busy {
                         this.open(Picker::Attachments, window, cx)
@@ -1245,7 +1258,7 @@ impl QuickComposer {
                 .child(provider_icon(self.kind.id(), 14.))
                 .child(div().truncate().child(name))
                 .when(fast, |d| d.child(crate::conversation::fast_bolt()))
-                .child(icon("chevron-down", 12.).text_color(content(0.4)))
+                .child(icon("chevron-down", geometry::ICON).text_color(content(0.4)))
                 .on_click(cx.listener(|this, _, window, cx| this.open(Picker::Model, window, cx))),
             )
             .when(self.kind != Kind::Fx, |d| {
@@ -1262,7 +1275,7 @@ impl QuickComposer {
                     )
                     .px_2()
                     .py_1()
-                    .child(icon(permission, 14.).text_color(
+                    .child(icon(permission, geometry::ICON).text_color(
                         if self.access == AccessMode::FullAccess {
                             amber(0.9)
                         } else {
@@ -1270,7 +1283,7 @@ impl QuickComposer {
                         },
                     ))
                     .child(div().truncate().child(self.access.label()))
-                    .child(icon("chevron-down", 12.).text_color(content(0.4)))
+                    .child(icon("chevron-down", geometry::ICON).text_color(content(0.4)))
                     .on_click(
                         cx.listener(|this, _, window, cx| {
                             this.open(Picker::Permissions, window, cx)
@@ -1331,7 +1344,7 @@ impl QuickComposer {
                             .aria_label(if draft { "Save draft" } else { "Start" })
                             .px(px(10.))
                             .py_1()
-                            .rounded(px(6.))
+                            .rounded_control()
                             // Start and Save draft are not Send: Primary
                             // with inverse ink in Solar.
                             .bg(solar_primary().unwrap_or_else(accent_color))
@@ -1358,7 +1371,7 @@ impl QuickComposer {
             .aria_selected(active)
             .cursor_pointer()
             .w_full()
-            .rounded(px(8.))
+            .rounded_row()
             .px_2()
             .py(px(6.))
             .text_size(px(13.))
@@ -1413,7 +1426,10 @@ impl QuickComposer {
                                     .flex()
                                     .items_center()
                                     .gap(px(6.))
-                                    .child(icon(command.icon(), 14.).text_color(command.color()))
+                                    .child(
+                                        icon(command.icon(), geometry::ICON)
+                                            .text_color(command.color()),
+                                    )
                                     .child(label),
                             )
                             .child(
@@ -1464,13 +1480,13 @@ impl QuickComposer {
                             .flex()
                             .items_center()
                             .gap_3()
-                            .child(
-                                icon(glyph, 16.).text_color(if mode == AccessMode::FullAccess {
+                            .child(icon(glyph, geometry::ICON).text_color(
+                                if mode == AccessMode::FullAccess {
                                     amber(0.9)
                                 } else {
                                     content(0.75)
-                                }),
-                            )
+                                },
+                            ))
                             .child(
                                 div()
                                     .flex_1()
@@ -1490,7 +1506,9 @@ impl QuickComposer {
                                     ),
                             )
                             .when(selected, |d| {
-                                d.child(icon("check-2", 14.).text_color(primary_or_accent()))
+                                d.child(
+                                    icon("check-2", geometry::ICON).text_color(primary_or_accent()),
+                                )
                             })
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.choose_permission(ix, window, cx)
@@ -1530,11 +1548,13 @@ impl QuickComposer {
                     .px_4()
                     .py_2()
                     .text_color(content(1.))
-                    .child(icon("search", 14.).text_color(content(if focused {
-                        0.6
-                    } else {
-                        0.45
-                    })))
+                    .child(
+                        icon("search", geometry::ICON).text_color(content(if focused {
+                            0.6
+                        } else {
+                            0.45
+                        })),
+                    )
                     .child(div().flex_1().min_w_0().child(self.query.clone())),
             )
             .child(
@@ -1597,17 +1617,17 @@ impl QuickComposer {
                 .cursor_pointer()
                 .h(px(32.))
                 .px_2()
-                .rounded(px(8.))
+                .rounded_row()
                 .flex()
                 .items_center()
                 .gap_2()
                 .text_size(px(13.))
                 .text_color(content(0.85))
                 .hover(|s| s.bg(content(0.08)).text_color(content(1.)))
-                .child(icon(glyph, 14.).text_color(content(0.6)))
+                .child(icon(glyph, geometry::ICON).text_color(content(0.6)))
                 .child(div().flex_1().child(label))
                 .when(checked, |d| {
-                    d.child(icon("check-2", 14.).text_color(primary_or_accent()))
+                    d.child(icon("check-2", geometry::ICON).text_color(primary_or_accent()))
                 })
         };
         div()
@@ -1709,7 +1729,7 @@ impl QuickComposer {
                         .mb_1()
                         .flex()
                         .items_center()
-                        .child(div().size(px(28.)).map(|d| {
+                        .child(div().size(px(geometry::ICON_BUTTON)).map(|d| {
                             if !model.fast {
                                 return d;
                             }
@@ -1724,14 +1744,17 @@ impl QuickComposer {
                                         gpui::Toggled::False
                                     })
                                     .cursor_pointer()
-                                    .size(px(28.))
-                                    .rounded(px(6.))
+                                    .size(px(geometry::ICON_BUTTON))
+                                    .rounded(px(geometry::ICON_BUTTON_RADIUS))
                                     .flex()
                                     .items_center()
                                     .justify_center()
                                     .when(fast, |d| d.bg(amber(0.2)).hover(|s| s.bg(amber(0.3))))
-                                    .when(!fast, |d| d.hover(|s| s.bg(content(0.08))))
-                                    .child(icon("zap", 16.).text_color(if fast {
+                                    .when(!fast, |d| {
+                                        d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                    })
+                                    .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
+                                    .child(icon("zap", geometry::ICON).text_color(if fast {
                                         amber(1.)
                                     } else {
                                         content(0.4)
@@ -1759,14 +1782,15 @@ impl QuickComposer {
                                 .aria_label("Reset to saved defaults")
                                 .group("quick-effort-reset")
                                 .cursor_pointer()
-                                .size(px(28.))
-                                .rounded(px(6.))
+                                .size(px(geometry::ICON_BUTTON))
+                                .rounded(px(geometry::ICON_BUTTON_RADIUS))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .hover(|s| s.bg(content(0.08)))
+                                .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                                .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                                 .child(
-                                    icon("rotate-ccw", 16.)
+                                    icon("rotate-ccw", geometry::ICON)
                                         .text_color(content(0.4))
                                         .group_hover("quick-effort-reset", |s| {
                                             s.text_color(content(1.))
@@ -2017,15 +2041,16 @@ impl Render for QuickComposer {
                             .absolute()
                             .right_2()
                             .top(px(14.))
-                            .size(px(20.))
-                            .rounded(px(4.))
+                            .size(px(geometry::ICON_BUTTON))
+                            .rounded(px(geometry::ICON_BUTTON_RADIUS))
                             .flex()
                             .items_center()
                             .justify_center()
-                            .hover(|s| s.bg(content(0.08)))
+                            .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+                            .active(|s| s.bg(content(geometry::ICON_BUTTON_PRESSED)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .child(
-                                icon("close", 12.)
+                                icon("close", geometry::ICON)
                                     .text_color(content(0.35))
                                     .group_hover("quick-close", |s| s.text_color(content(1.))),
                             )
@@ -2132,10 +2157,12 @@ impl Render for QuickComposer {
                                     .gap_2()
                                     .px_2()
                                     .py(px(6.))
-                                    .rounded(px(6.))
+                                    .rounded_row()
                                     .text_size(px(12.))
                                     .hover(|s| s.bg(content(0.08)))
-                                    .child(icon("image-add", 14.).text_color(content(0.75)))
+                                    .child(
+                                        icon("image-add", geometry::ICON).text_color(content(0.75)),
+                                    )
                                     .child("Choose files…")
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.choose_files(window, cx)
@@ -2152,10 +2179,13 @@ impl Render for QuickComposer {
                                     .gap_2()
                                     .px_2()
                                     .py(px(6.))
-                                    .rounded(px(6.))
+                                    .rounded_row()
                                     .text_size(px(12.))
                                     .hover(|s| s.bg(content(0.08)))
-                                    .child(icon("maximize-2", 14.).text_color(content(0.75)))
+                                    .child(
+                                        icon("maximize-2", geometry::ICON)
+                                            .text_color(content(0.75)),
+                                    )
                                     .child("Take screenshot…")
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.take_screenshot(window, cx)

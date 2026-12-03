@@ -155,7 +155,7 @@ function projectMenuExtraItems(
                 {
                   kind: "item",
                   id: "external-editor:none",
-                  label: "No supported editors found",
+                  label: "No editor found",
                   disabled: true,
                 },
               ],
@@ -526,7 +526,7 @@ export function useProjectMenu({
           {
             id: "delete-project-group",
             label: "Delete group",
-            description: "Projects will become ungrouped",
+            description: "Projects stay, ungrouped",
             icon: Trash2,
             danger: true,
           },

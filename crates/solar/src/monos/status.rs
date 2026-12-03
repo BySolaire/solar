@@ -88,7 +88,7 @@ impl Status {
         menu.addItem(&NSMenuItem::separatorItem(mtm));
         if monos.is_empty() {
             let title = NSMenuItem::new(mtm);
-            title.setTitle(&NSString::from_str("No monos yet"));
+            title.setTitle(&NSString::from_str("No Monos yet"));
             title.setEnabled(false);
             menu.addItem(&title);
         }

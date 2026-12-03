@@ -1,6 +1,7 @@
 //! Session visuals are a bounded native component tree, with no browser surface.
 use crate::theme::{
-    content, focus_or_accent, primary_or_accent, secondary_or_accent, solar_wash, toggle_on_fill,
+    Rounding, content, focus_or_accent, primary_or_accent, secondary_or_accent, solar_wash,
+    toggle_on_fill,
 };
 use gpui::{
     AnyElement, Bounds, Context, Div, EventEmitter, FontWeight, Hsla, IntoElement, MouseButton,
@@ -121,7 +122,7 @@ fn control(id: impl Into<SharedString>) -> Stateful<Div> {
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
+        .rounded_control()
         .text_size(px(12.))
         .line_height(px(16.))
         .cursor_pointer()
@@ -286,7 +287,7 @@ impl VisualView {
                 if matches!(node, Node::Card { .. }) {
                     layout = layout
                         .p_4()
-                        .rounded_xl()
+                        .rounded_popover()
                         .bg(content(0.03))
                         .border_1()
                         .border_color(content(0.08));
@@ -744,7 +745,7 @@ impl VisualView {
                     .min_w_0()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded_control()
                     .border_1()
                     .border_color(content(0.14))
                     .child(slot.input.clone())
@@ -909,7 +910,7 @@ impl VisualView {
                     )
                     .h(px(height))
                     .overflow_hidden()
-                    .rounded_lg()
+                    .rounded_popover()
                     .border_1()
                     .border_color(content(0.08))
                     .cursor(gpui::CursorStyle::OpenHand)
@@ -1108,7 +1109,7 @@ impl Render for VisualView {
                 div()
                     .px_3()
                     .py_2()
-                    .rounded_md()
+                    .rounded_popover()
                     .border_1()
                     .border_color(color(&ThemeColor::Negative))
                     .text_size(px(12.))

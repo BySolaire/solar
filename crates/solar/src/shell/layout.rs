@@ -16,7 +16,11 @@ use gpui::{
 };
 use std::collections::HashMap;
 
-const CARD_RADIUS: f32 = 10.;
+/// The main pane: a panel, on the popover radius like the composer inside
+/// it (lot E). It faces no window corner, so no concentric relation applies.
+const CARD_RADIUS: f32 = crate::geometry::RADIUS_POPOVER;
+/// `space.3`: the question cards' zone, from the main card's edges.
+const NOTICE_ZONE_INSET: f32 = 12.;
 
 // GPUI overflow clips rectangles. Capture outside the bordered frame so the
 // final mask includes its background, border and children at the outer radius.
@@ -114,20 +118,22 @@ fn panel_button(enabled: bool, dot: bool) -> gpui::Stateful<gpui::Div> {
         .aria_label(super::TOGGLE_RIGHT_PANEL_LABEL)
         .group(id)
         .cursor_pointer()
-        .size(px(24.))
+        .size(px(geometry::ICON_BUTTON))
         .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
-        .when(enabled, |d| d.hover(|s| s.bg(content(0.1))))
+        .rounded(px(geometry::ICON_BUTTON_RADIUS))
+        .when(enabled, |d| {
+            d.hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+        })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             div()
                 .relative()
-                .size(px(14.))
+                .size(px(geometry::ICON))
                 .child(
-                    icon("sidebar-right", 14.)
+                    icon("sidebar-right", geometry::ICON)
                         .text_color(if enabled {
                             content(0.5)
                         } else {
@@ -737,7 +743,42 @@ impl Shell {
         })
     }
     /// The workspace body, its error banner and the right panel beside them.
+    /// The view, below a reserved zone for question and approval cards:
+    /// they sit `space.3` inside the main card, under the title bar, and
+    /// push the view down instead of covering its header (lot E, F01).
     fn workspace_content(
+        &mut self,
+        right_shown: bool,
+        right_width: f32,
+        full: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let view = self.workspace_view(right_shown, right_width, full, window, cx);
+        let approvals = self.notification_state.approvals.clone();
+        if approvals.read(cx).is_empty() {
+            return view;
+        }
+        div()
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .id("notice-zone")
+                    .debug_selector(|| "notice-zone".into())
+                    .flex_shrink_0()
+                    .flex()
+                    .justify_end()
+                    .px(px(NOTICE_ZONE_INSET))
+                    .pt(px(NOTICE_ZONE_INSET))
+                    .child(div().w(px(360.)).max_w_full().child(approvals)),
+            )
+            .child(view)
+    }
+    fn workspace_view(
         &mut self,
         right_shown: bool,
         right_width: f32,

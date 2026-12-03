@@ -134,7 +134,7 @@ impl Render for ProjectTooltip {
         div()
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded_control()
             .bg(pane_fill())
             .border_1()
             .border_color(content(0.15))
@@ -539,7 +539,7 @@ impl Shell {
                         .h(px(32.))
                         .mb(px(2.))
                         .px(px(6.))
-                        .rounded_md()
+                        .rounded_row()
                         .border_1()
                         .border_color(content(0.08))
                         .shadow(vec![
@@ -556,7 +556,7 @@ impl Shell {
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(content(0.5))
                         .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
-                        .child(icon("search", 16.).text_color(content(0.35)))
+                        .child(icon("search", geometry::ICON).text_color(content(0.35)))
                         .child(div().flex_1().min_w_0().child("Search"))
                         .child(
                             div()
@@ -603,7 +603,7 @@ impl Shell {
                         .cursor_pointer()
                         .h(px(32.))
                         .px_2()
-                        .rounded_md()
+                        .rounded_row()
                         .flex()
                         .items_center()
                         .gap_2()
@@ -612,7 +612,7 @@ impl Shell {
                         .text_color(content(if selected { 1. } else { 0.5 }))
                         .when(selected, |d| d.bg(content(0.1)))
                         .hover(|s| s.bg(content(0.1)).text_color(content(1.)))
-                        .child(icon(glyph, 16.).text_color(content(if selected {
+                        .child(icon(glyph, geometry::ICON).text_color(content(if selected {
                             0.7
                         } else {
                             0.35
@@ -686,7 +686,7 @@ impl Shell {
                     self.project_mark(&self.workspace.project, 16.),
                 )
             },
-            |(name, mark)| (format!("Switch project, current mono {name}"), mark),
+            |(name, mark)| (format!("Switch project, current Mono {name}"), mark),
         );
         div()
             .w_full()
@@ -706,8 +706,8 @@ impl Shell {
                     .role(Role::Button)
                     .aria_label(picker_label)
                     .aria_expanded(self.menu_open(&MenuTarget::CompactProjectPicker))
-                    .size(px(32.))
-                    .rounded_md()
+                    .size(px(geometry::RAIL_TILE))
+                    .rounded_row()
                     .flex()
                     .items_center()
                     .justify_center()
@@ -754,7 +754,7 @@ impl Shell {
                 .debug_selector(move || format!("rail-workspace-{}", tab.id()))
                 .role(Role::Tab)
                 .aria_selected(selected)
-                .size(px(32.))
+                .size(px(geometry::RAIL_TILE))
                 .relative()
                 .when(selected, |d| d.bg(content(0.1)))
                 .when(changed, |d| {
@@ -780,7 +780,7 @@ impl Shell {
             }))
             .child(
                 icon_button("rail-global-search", "Search", "search")
-                    .size(px(32.))
+                    .size(px(geometry::RAIL_TILE))
                     .when(self.app_search.is_some(), |d| d.bg(content(0.1)))
                     .on_click(cx.listener(|this, _, w, cx| {
                         if this.app_search.is_some() {
@@ -825,7 +825,7 @@ impl Shell {
                         view.label(),
                         glyph,
                     )
-                    .size(px(32.))
+                    .size(px(geometry::RAIL_TILE))
                     .relative()
                     .when(selected, |d| d.bg(content(0.1)))
                     .when(view == workspace::AppView::Inbox && inbox_unread, |d| {
@@ -907,7 +907,7 @@ impl Shell {
                     .aria_expanded(!collapsed)
                     .h(px(32.))
                     .px_2()
-                    .rounded_md()
+                    .rounded_row()
                     .relative()
                     .top(px(offset))
                     .flex()
@@ -921,7 +921,7 @@ impl Shell {
                     .hover(|s| s.bg(content(0.08)).opacity(1.))
                     .child(
                         div()
-                            .size(px(16.))
+                            .size(px(geometry::ICON))
                             .flex_shrink_0()
                             .relative()
                             .flex()
@@ -945,15 +945,16 @@ impl Shell {
                                     } else {
                                         "chevron-down"
                                     },
-                                    14.,
+                                    geometry::ICON,
                                 )
                                 .when(collapsed, |d| {
                                     d.invisible()
                                         .group_hover("project-rail-group", |s| s.visible())
                                 })
+                                // The chevron fills its box.
                                 .absolute()
-                                .left(px(1.))
-                                .top(px(1.)),
+                                .left_0()
+                                .top_0(),
                             ),
                     )
                     .child(
@@ -1173,7 +1174,7 @@ impl Shell {
                     .relative()
                     .top(px(offset))
                     .px_2()
-                    .rounded_md()
+                    .rounded_row()
                     .flex()
                     .items_center()
                     .gap_2()
