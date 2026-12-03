@@ -295,6 +295,11 @@ pub(crate) struct DiffView {
     viewport: Rc<Cell<Option<Bounds<Pixels>>>>,
     char_width: Cell<Option<f32>>,
     hovered: Option<usize>,
+    /// The line the arrow keys are on (QA audit M6): it shows the pointer's
+    /// Comment and Stage hunk, which Tab then reaches.
+    cursor: Option<usize>,
+    comment_focus: FocusHandle,
+    stage_focus: FocusHandle,
     pending: Option<usize>,
     focus_id: Option<SharedString>,
     pub(crate) busy_id: Option<SharedString>,
@@ -348,6 +353,9 @@ impl DiffView {
             viewport: Rc::default(),
             char_width: Cell::new(None),
             hovered: None,
+            cursor: None,
+            comment_focus: cx.focus_handle(),
+            stage_focus: cx.focus_handle(),
             pending: None,
             focus_id: None,
             busy_id: None,
@@ -483,6 +491,7 @@ impl DiffView {
         self.max_columns = columns;
         self.number_width = (digits as f32 * 8. + 12.).max(36.);
         self.hovered = None;
+        self.cursor = None;
         self.list.reset(self.rows.len());
         if self.pending.is_some() {
             self.apply_pending(cx);
@@ -660,6 +669,72 @@ impl DiffView {
             self.scroll_to_px(self.offsets[*row] - FILE_HEADER - 8.);
         }
         cx.notify();
+    }
+    /// Moves the keyboard's line to the next (or previous) diff line and
+    /// keeps it in view.
+    fn step_line(&mut self, direction: isize, cx: &mut Context<Self>) {
+        let is_line = |ix: usize| matches!(self.rows[ix].kind, RowKind::Line { .. });
+        let count = self.rows.len() as isize;
+        let mut ix = self
+            .cursor
+            .map_or(if direction > 0 { -1 } else { count }, |ix| ix as isize);
+        loop {
+            ix += direction;
+            if !(0..count).contains(&ix) {
+                return;
+            }
+            if is_line(ix as usize) {
+                break;
+            }
+        }
+        self.cursor = Some(ix as usize);
+        self.pending = None;
+        self.list.scroll_to_reveal_item(ix as usize);
+        cx.notify();
+    }
+    /// Arrow keys on the focused diff pick a line; Tab then goes to its
+    /// Comment, then its Stage hunk (QA audit M6).
+    fn line_key(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let stroke = &event.keystroke;
+        if stroke.modifiers.modified() && !(stroke.key == "tab" && stroke.modifiers.shift) {
+            return;
+        }
+        let on_diff = self.focus.is_focused(window);
+        let on_comment = self.comment_focus.is_focused(window);
+        let on_stage = self.stage_focus.is_focused(window);
+        let shift = stroke.modifiers.shift;
+        match stroke.key.as_str() {
+            "down" | "up" if on_diff => {
+                self.step_line(if stroke.key == "down" { 1 } else { -1 }, cx)
+            }
+            "escape" if on_diff && self.cursor.is_some() => {
+                self.cursor = None;
+                cx.notify();
+            }
+            "tab" if on_diff && !shift && self.cursor.is_some() => {
+                window.focus(&self.comment_focus, cx)
+            }
+            "tab" if on_comment && !shift && self.cursor_stage().is_some() => {
+                window.focus(&self.stage_focus, cx)
+            }
+            "tab" if on_comment && shift => window.focus(&self.focus, cx),
+            "tab" if on_stage && shift => window.focus(&self.comment_focus, cx),
+            "escape" if on_comment || on_stage => window.focus(&self.focus, cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+    }
+    /// The hunk the keyboard's line can stage, if any.
+    fn cursor_stage(&self) -> Option<usize> {
+        match self.rows.get(self.cursor?)?.kind {
+            RowKind::Line { stage, .. } => stage,
+            _ => None,
+        }
     }
     fn toggle(&mut self, file: usize, cx: &mut Context<Self>) {
         let id = self.files[file].id.clone();
@@ -1131,7 +1206,15 @@ impl DiffView {
                 } else {
                     None
                 };
-                let hovered = self.hovered == Some(ix);
+                // The pointer's line, or the keyboard's after a key: the
+                // last input wins, so only one line shows its actions.
+                let keyboard = window.last_input_was_keyboard() && self.cursor.is_some();
+                let keyed = self.cursor == Some(ix);
+                let hovered = if keyboard {
+                    keyed
+                } else {
+                    self.hovered == Some(ix)
+                };
                 let busy = self.busy_id.as_ref() == Some(&file.id);
                 let text = expand_tabs(&l.text).into_owned();
                 let styles: Vec<_> = self
@@ -1167,7 +1250,8 @@ impl DiffView {
                         .child(n.map(|n| n.to_string()).unwrap_or_default())
                 };
                 let scroll_x = self.scroll_x;
-                let _ = window;
+                let (comment_focus, stage_focus) =
+                    (self.comment_focus.clone(), self.stage_focus.clone());
                 // Each line reads as its change, number and text: the
                 // drawn + / − and colours say nothing to VoiceOver (QA
                 // audit B4).
@@ -1176,6 +1260,9 @@ impl DiffView {
                     .id(("diff-line", ix))
                     .role(Role::Label)
                     .aria_label(SharedString::from(spoken))
+                    // Read as the arrow keys reach it.
+                    .when(keyed, |d| d.aria_active_descendant())
+                    .relative()
                     .h(px(LINE))
                     .w_full()
                     .flex()
@@ -1228,6 +1315,13 @@ impl DiffView {
                                 d.child(
                                     div()
                                         .id(("diff-comment", ix))
+                                        .when(keyed, |d| {
+                                            d.track_focus(&comment_focus)
+                                                .debug_selector(|| "diff-line-comment".into())
+                                        })
+                                        .border_1()
+                                        .border_color(gpui::transparent_black())
+                                        .focus_visible(|s| s.border_color(focus_ring()))
                                         .role(Role::Button)
                                         .aria_label(SharedString::from(format!(
                                             "Comment on line {}",
@@ -1259,6 +1353,14 @@ impl DiffView {
                                     d.child(
                                         div()
                                             .id(("diff-stage-hunk", ix))
+                                            .when(keyed, |d| {
+                                                d.track_focus(&stage_focus).debug_selector(|| {
+                                                    "diff-line-stage-hunk".into()
+                                                })
+                                            })
+                                            .border_1()
+                                            .border_color(gpui::transparent_black())
+                                            .focus_visible(|s| s.border_color(focus_ring()))
                                             .role(Role::Button)
                                             .aria_label("Stage hunk")
                                             .absolute()
@@ -1306,6 +1408,17 @@ impl DiffView {
                                     .child(StyledText::new(text).with_highlights(styles)),
                             ),
                     )
+                    // The keyboard's line wears the shared outline.
+                    .when(keyed && keyboard, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .rounded(px(2.))
+                                .border_1()
+                                .border_color(focus_ring()),
+                        )
+                    })
                     .into_any_element()
             }
         }
@@ -1619,6 +1732,7 @@ impl Render for DiffView {
             .flex()
             .flex_col()
             .overflow_hidden()
+            .on_key_down(cx.listener(Self::line_key))
             .on_action(cx.listener(|this, _: &PreviousHunk, _, cx| this.navigate(-1, cx)))
             .on_action(cx.listener(|this, _: &NextHunk, _, cx| this.navigate(1, cx)))
             .on_mouse_down(
@@ -1971,6 +2085,82 @@ mod tests {
                     offset_in_item: px(10.),
                 });
                 assert!(view.sticky_header(cx).is_none());
+            })
+            .unwrap();
+    }
+    /// QA audit M6: with the diff focused, ↓ picks a line, which shows its
+    /// Comment and Stage hunk with no pointer; Tab reaches each and Enter
+    /// acts.
+    #[gpui::test]
+    fn the_keyboard_reaches_comment_and_stage_hunk(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            input::bind(cx);
+            cx.set_reduce_motion(true);
+        });
+        let window = cx.update(|cx| {
+            cx.open_window(Default::default(), |_, cx| cx.new(DiffView::new))
+                .unwrap()
+        });
+        let staged = Rc::new(Cell::new(None));
+        let seen = staged.clone();
+        let _events = window
+            .update(cx, |view, w, cx| {
+                view.set_files(
+                    vec![file("a.rs", "one\ntwo\nthree\n", "one\nTWO\nthree\n")],
+                    cx,
+                );
+                w.focus(&view.focus, cx);
+                cx.subscribe(&cx.entity(), move |_, _, event: &DiffEvent, _| {
+                    if let DiffEvent::StageHunk(_, chunk) = event {
+                        seen.set(Some(*chunk));
+                    }
+                })
+            })
+            .unwrap();
+        let visual = &mut gpui::VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("diff-line-comment").is_none());
+        // The first line is context; the second is the first change.
+        visual.simulate_keystrokes("down down");
+        visual.run_until_parked();
+        let line = window
+            .update(visual, |view, _, _| view.cursor.unwrap())
+            .unwrap();
+        assert!(matches!(
+            window
+                .update(visual, |view, _, _| view.rows[line].kind.clone())
+                .unwrap(),
+            RowKind::Line { stage: Some(0), .. }
+        ));
+        assert!(visual.debug_bounds("diff-line-comment").is_some(), "shown");
+        assert!(visual.debug_bounds("diff-line-stage-hunk").is_some());
+        let press = |visual: &mut gpui::VisualTestContext, key: &str| {
+            let stroke = gpui::Keystroke::parse(key).unwrap();
+            visual.simulate_event(gpui::KeyDownEvent {
+                keystroke: stroke.clone(),
+                is_held: false,
+                prefer_character_input: false,
+            });
+            visual.simulate_event(gpui::KeyUpEvent { keystroke: stroke });
+            visual.run_until_parked();
+        };
+        press(visual, "tab");
+        press(visual, "tab");
+        window
+            .update(visual, |view, w, _| assert!(view.stage_focus.is_focused(w)))
+            .unwrap();
+        press(visual, "enter");
+        assert_eq!(staged.get(), Some(0), "Enter stages the hunk");
+        press(visual, "shift-tab");
+        window
+            .update(visual, |view, w, _| {
+                assert!(view.comment_focus.is_focused(w))
+            })
+            .unwrap();
+        press(visual, "enter");
+        window
+            .update(visual, |view, _, _| {
+                assert!(view.comment.is_some(), "Enter opens the comment")
             })
             .unwrap();
     }
