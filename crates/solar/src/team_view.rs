@@ -200,6 +200,33 @@ fn away_for(since: u64, until: u64) -> String {
     }
 }
 
+/// The summary as VoiceOver reads it, with each list's count (QA grid):
+/// "While you were away, 1 h 40: 2 need your decision, 1 failed, 3 done".
+fn summary_label(away: &crate::monos::team::Away) -> String {
+    let count = |kind| away.facts.iter().filter(|f| f.kind == kind).count();
+    let lists: Vec<String> = [
+        (
+            FactKind::Decision,
+            "need your decision",
+            "needs your decision",
+        ),
+        (FactKind::Failed, "failed", "failed"),
+        (FactKind::Done, "done", "done"),
+    ]
+    .into_iter()
+    .filter_map(|(kind, many, one)| match count(kind) {
+        0 => None,
+        1 => Some(format!("1 {one}")),
+        n => Some(format!("{n} {many}")),
+    })
+    .collect();
+    format!(
+        "While you were away, {}: {}",
+        away_for(away.since, away.until),
+        lists.join(", ")
+    )
+}
+
 /// A Team row as VoiceOver reads it: "{Mono}, {state}, {what}, {duration}".
 pub(crate) fn spoken_row(name: &str, entry: &TeamEntry, time: &str) -> String {
     let mut parts = vec![name.to_string(), entry.state.label().to_lowercase()];
@@ -275,6 +302,7 @@ impl Render for TeamView {
                 div()
                     .id("team-title")
                     .role(Role::Heading)
+                    .aria_label("Team")
                     .text_size(px(20.))
                     .line_height(px(26.))
                     .font_weight(FontWeight::SEMIBOLD)
@@ -307,6 +335,7 @@ impl Render for TeamView {
                 div()
                     .id("team-calm")
                     .role(Role::Status)
+                    .aria_label("Nothing needs you.")
                     .h(px(32.))
                     .flex()
                     .items_center()
@@ -332,6 +361,7 @@ impl Render for TeamView {
                         .id(SharedString::from(format!("team-group-{}", state.group())))
                         .debug_selector(move || format!("team-group-{}", state.group()))
                         .role(Role::Heading)
+                        .aria_label(format!("{}, {}", state.group(), group.len()))
                         .h(px(24.))
                         .mt(px(6.))
                         .flex()
@@ -735,11 +765,7 @@ impl TeamView {
             .id("team-summary")
             .debug_selector(|| "team-summary".into())
             .role(Role::Region)
-            .aria_label(format!(
-                "While you were away, {}: {} items",
-                away_for(away.since, away.until),
-                away.facts.len()
-            ))
+            .aria_label(summary_label(&away))
             .mb(px(14.))
             .p(px(4.))
             .rounded(px(12.))
@@ -805,6 +831,27 @@ mod tests {
         assert_eq!(duration(Some(0), 30 * 60 * min), "Yesterday");
         assert_eq!(duration(Some(0), 3 * 1440 * min), "3 days");
         assert_eq!(away_for(0, 100 * min), "1 h 40");
+        let fact = |kind| crate::monos::team::Fact {
+            mono: "a".into(),
+            kind,
+            text: String::new(),
+            files: 0,
+            at: 0,
+        };
+        let away = crate::monos::team::Away {
+            since: 0,
+            until: 100 * min,
+            facts: vec![
+                fact(FactKind::Decision),
+                fact(FactKind::Decision),
+                fact(FactKind::Done),
+            ],
+            new: true,
+        };
+        assert_eq!(
+            summary_label(&away),
+            "While you were away, 1 h 40: 2 need your decision, 1 done"
+        );
     }
 
     #[test]

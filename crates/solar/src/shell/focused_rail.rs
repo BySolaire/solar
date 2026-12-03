@@ -156,10 +156,15 @@ impl Shell {
         // tip at once); after the pointer moves, the one it rests on.
         let keyboard = window.last_input_was_keyboard();
         self.rail_shown = if keyboard {
-            self.rail_focus
+            let focused = self
+                .rail_focus
                 .iter()
                 .find(|(_, focus)| focus.is_focused(window))
-                .map(|(id, _)| *id)
+                .map(|(id, _)| *id);
+            if focused != self.rail_tip_dismissed {
+                self.rail_tip_dismissed = None;
+            }
+            focused.filter(|id| self.rail_tip_dismissed != Some(*id))
         } else {
             self.rail_tip.as_ref().map(|(id, _)| *id)
         };
@@ -186,6 +191,18 @@ impl Shell {
                     .debug_selector(|| "focused-rail".into())
                     .role(Role::Navigation)
                     .aria_label("Sidebar")
+                    // Esc closes the tip without moving focus (WCAG 1.4.13).
+                    // Esc is the workspace's DismissMenu: an open tip goes
+                    // first.
+                    .on_action(cx.listener(|this, _: &DismissMenu, _, cx| {
+                        if let Some(id) = this.rail_shown {
+                            this.rail_tip_dismissed = Some(id);
+                            this.rail_tip = None;
+                            cx.notify();
+                        } else {
+                            cx.propagate();
+                        }
+                    }))
                     .w(px(FOCUSED_RAIL_WIDTH))
                     .h_full()
                     .flex()
@@ -336,11 +353,14 @@ impl Shell {
                             _ => view.label().to_string(),
                         };
                         let tip = if view == AppView::Team {
-                            format!("Team  {}", team_shortcut())
+                            format!("Team ({})", team_shortcut())
                         } else {
                             view.label().to_string()
                         };
                         rail_button(id, label, selected, focus)
+                            .when(view == AppView::Team, |d| {
+                                d.aria_keyshortcuts(team_keyshortcuts())
+                            })
                             .map(|d| self.rail_tipped(d, id, tip, cx))
                             .child(rail_icon(glyph, selected))
                             .when(unread, |d| {
@@ -477,6 +497,15 @@ pub(super) fn team_shortcut() -> &'static str {
         "⇧⌘M"
     } else {
         "Ctrl+Shift+M"
+    }
+}
+
+/// ⇧⌘M as VoiceOver is told it (ARIA keyshortcuts syntax; QA grid).
+pub(super) fn team_keyshortcuts() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Shift+Meta+M"
+    } else {
+        "Control+Shift+M"
     }
 }
 

@@ -53,10 +53,15 @@ impl Monos {
         // As for the navigation's buttons: after a key, the focused Mono is
         // named at once; after the pointer moves, the one it rests on.
         let tip = if window.last_input_was_keyboard() {
-            self.icon_rail_focus
+            let focused = self
+                .icon_rail_focus
                 .iter()
                 .find(|(_, focus)| focus.is_focused(window))
-                .map(|(id, _)| id.clone())
+                .map(|(id, _)| id.clone());
+            if focused != self.icon_rail_tip_dismissed {
+                self.icon_rail_tip_dismissed = None;
+            }
+            focused.filter(|id| self.icon_rail_tip_dismissed.as_ref() != Some(id))
         } else {
             self.icon_rail_tip.clone()
         };
@@ -78,6 +83,20 @@ impl Monos {
                 .flex()
                 .flex_col()
                 .items_center()
+                // Esc closes the tip without moving focus (WCAG 1.4.13).
+                // (Esc is the workspace's DismissMenu: an open tip goes first.)
+                .on_action({
+                    let shown = tip.clone();
+                    cx.listener(move |this, _: &crate::shell::DismissMenu, _, cx| {
+                        if let Some(id) = shown.clone() {
+                            this.icon_rail_tip_dismissed = Some(id);
+                            this.icon_rail_tip = None;
+                            cx.notify();
+                        } else {
+                            cx.propagate();
+                        }
+                    })
+                })
                 .child(
                     div()
                         .h(px(28.))

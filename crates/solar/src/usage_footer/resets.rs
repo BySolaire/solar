@@ -88,6 +88,7 @@ impl UsageFooter {
                     div()
                         .id("banked-reset-result")
                         .role(Role::Status)
+                        .aria_label(message.to_owned())
                         .mt_2()
                         .text_size(px(10.))
                         .line_height(px(16.))

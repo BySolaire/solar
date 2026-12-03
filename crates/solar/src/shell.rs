@@ -673,6 +673,9 @@ pub(crate) struct Shell {
     rail_shown: Option<&'static str>,
     /// The keyboard-focused button's name, as its button gives it.
     rail_key_label: std::cell::Cell<Option<SharedString>>,
+    /// The button whose keyboard tip Esc closed, until focus moves on
+    /// (WCAG 1.4.13, QA grid r3).
+    rail_tip_dismissed: Option<&'static str>,
     rail_tip_anchor: AnchorSlot,
     peek_animating: bool,
     peek_close: Option<gpui::Task<()>>,
@@ -1079,6 +1082,7 @@ impl Shell {
             rail_tip: None,
             rail_shown: None,
             rail_key_label: std::cell::Cell::new(None),
+            rail_tip_dismissed: None,
             rail_tip_anchor: AnchorSlot::default(),
             peek_animating: false,
             peek_close: None,
@@ -11297,6 +11301,16 @@ mod tests {
             .unwrap();
         cx.run_until_parked();
         assert!(cx.debug_bounds("focused-rail-tip").is_some());
+        // Esc closes it and leaves focus where it was (WCAG 1.4.13).
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("focused-rail-tip").is_none(),
+            "Esc closes the tip"
+        );
+        window
+            .update(cx, |_, w, _| assert!(handles[space].is_focused(w)))
+            .unwrap();
         // The pointer moving takes over: the keyboard's tip goes, and
         // only one tip ever shows.
         cx.simulate_mouse_move(gpui::point(px(400.), px(400.)), None, Default::default());

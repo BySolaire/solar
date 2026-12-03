@@ -349,6 +349,8 @@ impl History {
                     div()
                         .id("history-error")
                         .role(Role::Alert)
+                        // Read by VoiceOver: plain text is not (QA B5).
+                        .aria_label(error.clone())
                         .border_b_1()
                         .border_color(stroke())
                         .px_3()

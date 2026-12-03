@@ -777,6 +777,9 @@ impl Shell {
                             label.to_string()
                         })
                         .aria_selected(selected)
+                        .when(label == "Team", |d| {
+                            d.aria_keyshortcuts(super::focused_rail::team_keyshortcuts())
+                        })
                         .cursor_pointer()
                         .group("rail-action")
                         .h(px(32.))

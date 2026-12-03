@@ -255,6 +255,7 @@ impl SessionReview {
             return frame
                 .id("session-review")
                 .role(Role::Status)
+                .aria_label(format!("Couldn’t record changes. {error}"))
                 .px_3()
                 .py(px(10.))
                 .child(

@@ -1012,6 +1012,8 @@ impl Changes {
                     div()
                         .id("changes-status")
                         .role(Role::Status)
+                        // Read by VoiceOver: plain text is not (QA B5).
+                        .aria_label(status.clone())
                         .min_w_0()
                         .truncate()
                         .text_size(px(11.))
