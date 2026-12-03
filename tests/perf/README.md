@@ -43,7 +43,9 @@ Team screen's branch:
 
 ## Reading a failure
 
-- The run's summary page has the table *Performance budgets*: this run's
+- The notice *Performance medians* (public, no sign-in needed) lists every
+  median of the run.
+- The run's summary page (signed-in users) has the table *Performance budgets*: this run's
   median, main's, the budget, and why a metric failed.
 - Each failure is an annotation on `tests/perf/budgets.json`.
 - Every run of every case is in `perf.json`, in the `screens-perf` artifact.

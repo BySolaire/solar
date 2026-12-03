@@ -62,6 +62,9 @@ def main():
             print(f"::error file=tests/perf/budgets.json,title=Performance budget::{failure}")
         for item in watched:
             print(f"::warning file=tests/perf/budgets.json,title=Performance budget (not enforced yet)::{item}")
+        # Job summaries are only shown to signed-in users; annotations are public.
+        medians = ", ".join(f"{key} {results[key]:.2f}" for key in budgets["metrics"] if key in results)
+        print(f"::notice title=Performance medians::{medians}")
         if not baseline:
             print("::notice file=tests/perf/budgets.json,title=Performance budget::"
                   "No main medians yet: only the budgets were checked.")

@@ -87,6 +87,10 @@ def main():
     if os.environ.get("GITHUB_ACTIONS"):
         for name, message in failures:
             print(f"::error file=tests/visual/linux/{name}.png,title=Screen {name}::{message}")
+        # Job summaries are only shown to signed-in users; annotations are public.
+        counts = ", ".join(f"{name} {pixels}" for name, pixels, _ in rows)
+        print(f"::notice title=Screen comparison::Pixels that differ: {counts} "
+              f"(fails over {MAX_PIXELS})")
     sys.exit(1 if failures else 0)
 
 

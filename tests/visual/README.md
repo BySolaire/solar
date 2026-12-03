@@ -30,7 +30,9 @@ Two runs on the same machine give identical pixels.
 
 The **Screens and performance (Linux)** job of *Solar Preview* fails, and:
 
-- the run's summary page has the table *Screen comparison*: each screen,
+- the notice *Screen comparison* (public, no sign-in needed) lists each
+  screen's count of differing pixels;
+- the run's summary page (signed-in users) has the table *Screen comparison*: each screen,
   how many pixels differ, and the box (`x,y width×height`) around the changes;
 - each failing screen is an annotation on `tests/visual/linux/NAME.png`;
 - the `screens-perf` artifact (visible to signed-in GitHub users) holds the
