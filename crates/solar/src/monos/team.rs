@@ -405,6 +405,22 @@ impl Monos {
         self.team.mark_seen();
         cx.notify();
     }
+    /// A Team row's menu (right click, the menu key, ⇧F10): the Mono's
+    /// menu, as in the sidebar (QA r4), painted by the Team screen.
+    pub(crate) fn team_options(
+        &mut self,
+        id: &str,
+        at: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_options(id, Some(at), window, cx);
+        self.menu_from_team = true;
+    }
+    /// The menu `team_options` opened, while it is open.
+    pub(crate) fn team_options_surface(&self, cx: &App) -> Option<AnyElement> {
+        self.menu_from_team.then(|| self.menu_surface(cx)).flatten()
+    }
     /// Opens where `id`'s Team row leads: its question or permission
     /// request, its changes, or its conversation (with the error).
     pub(crate) fn open_from_team(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {

@@ -500,7 +500,10 @@ mod tests {
         visual.run_until_parked();
         window
             .update(visual, |_, w, cx| {
-                assert!(!left.read(cx).approval_has_focus(w, cx), "a key was just pressed");
+                assert!(
+                    !left.read(cx).approval_has_focus(w, cx),
+                    "a key was just pressed"
+                );
                 assert!(w.focused(cx).is_none());
             })
             .unwrap();

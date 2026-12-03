@@ -14,7 +14,11 @@ use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, Role,
     SharedString, Subscription, Task, Window, canvas, div, prelude::*, px, rgb,
 };
-use std::{cell::Cell, collections::HashMap, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+};
 
 /// The list's rows (cadrage: at most 44 pt, so ten Monos and the summary fit
 /// in 1512 × 982 pt).
@@ -29,24 +33,38 @@ const FAILED: u32 = 0xf87171;
 /// (maquette `.narrow`: tighter name and state, no file count).
 const NARROW: f32 = 720.;
 
-/// The full subject of a row, shown when its text is cut (cadrage: « Le
-/// texte complet apparaît dans l'info-bulle »).
-/// The summary band's padding: its rows are concentric with it.
+/// From the summary band's outer edge to its rows, hairline included: its
+/// rows are concentric with it (R12 band, R8 rows).
 const SUMMARY_INSET: f32 = 4.;
+/// How far a row's hover reaches past the list's text, on each side. The
+/// summary band reaches as far, so both share their edges and columns.
+const ROW_BLEED: f32 = 10.;
+/// One chevron size on the screen (lot E: command glyphs at 16).
+const CHEVRON: f32 = geometry::ICON;
+/// Between a row's columns.
+fn column_gap(narrow: bool) -> f32 {
+    if narrow { 6. } else { 12. }
+}
+
+/// The full subject of a row (cadrage: « Le texte complet apparaît dans
+/// l'info-bulle »), on hover and on the keyboard's focus (QA D4).
+fn subject_tip(text: SharedString) -> gpui::Div {
+    div()
+        .max_w(px(420.))
+        .px(px(8.))
+        .py(px(4.))
+        .rounded_control()
+        .bg(pane_fill())
+        .border_1()
+        .border_color(content(0.15))
+        .text_size(px(12.))
+        .text_color(content(1.))
+        .child(text)
+}
 struct SubjectTip(SharedString);
 impl Render for SubjectTip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .max_w(px(420.))
-            .px(px(8.))
-            .py(px(4.))
-            .rounded_control()
-            .bg(pane_fill())
-            .border_1()
-            .border_color(content(0.15))
-            .text_size(px(12.))
-            .text_color(content(1.))
-            .child(self.0.clone())
+        subject_tip(self.0.clone())
     }
 }
 
@@ -71,6 +89,11 @@ pub(crate) struct TeamView {
     width: Rc<Cell<f32>>,
     /// Summary lists unfolded past their first five facts.
     unfolded: Vec<FactKind>,
+    /// The row whose keyboard tip Esc closed, until focus leaves it.
+    tip_dismissed: Option<String>,
+    /// Each row's bounds at the last paint: where its menu opens from the
+    /// keyboard.
+    row_bounds: Rc<RefCell<HashMap<String, gpui::Bounds<gpui::Pixels>>>>,
     _monos: Subscription,
     /// Durations move on every minute.
     _clock: Task<()>,
@@ -97,6 +120,8 @@ impl TeamView {
             list_hovered: false,
             width: Rc::new(Cell::new(f32::MAX)),
             unfolded: Vec::new(),
+            tip_dismissed: None,
+            row_bounds: Rc::default(),
             _monos: observe,
             _clock: clock,
         }
@@ -177,6 +202,15 @@ impl Focusable for TeamView {
 }
 
 /// "18 min", "1 h 05", "2 h", "Yesterday", "3 days": how long in the state.
+/// Whether the Monos work in more than one project: only then does each row
+/// name its project (DC arbitrage: restraint).
+fn several_projects<'a>(projects: impl Iterator<Item = &'a String>) -> bool {
+    let mut projects: Vec<&String> = projects.collect();
+    projects.sort_unstable();
+    projects.dedup();
+    projects.len() > 1
+}
+
 pub(crate) fn duration(since: Option<u64>, now: u64) -> String {
     let Some(since) = since else {
         return String::new();
@@ -320,7 +354,17 @@ impl Render for TeamView {
                         if count == 1 { "Mono" } else { "Monos" }
                     )),
             );
-        let banner = away.map(|away| self.summary(away, cx));
+        let banner = away.map(|away| self.summary(away, narrow, cx));
+        // « project » under each Mono only when they work in more than one
+        // (DC arbitrage: restraint).
+        let show_project = {
+            let monos = self.monos.read(cx);
+            several_projects(
+                entries
+                    .iter()
+                    .filter_map(|(e, _)| monos.roster.get(&e.id)?.projects.first()),
+            )
+        };
         let mut list = div()
             .id("team-list")
             .debug_selector(|| "team-list".into())
@@ -376,7 +420,7 @@ impl Render for TeamView {
                 );
             }
             for entry in group {
-                list = list.child(self.row(entry, single, narrow, now, cx));
+                list = list.child(self.row(entry, show_project, narrow, now, window, cx));
             }
         }
         let body = if count == 0 {
@@ -417,6 +461,7 @@ impl Render for TeamView {
             .key_context("Team")
             .role(Role::Main)
             .aria_label("Team")
+            .children(self.monos.read(cx).team_options_surface(cx))
             .size_full()
             .overflow_y_scroll()
             .flex()
@@ -461,9 +506,10 @@ impl TeamView {
     fn row(
         &mut self,
         entry: &TeamEntry,
-        single: bool,
+        show_project: bool,
         narrow: bool,
         now: u64,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let monos = self.monos.read(cx);
@@ -489,7 +535,22 @@ impl TeamView {
         let selector = format!("team-row-{id}");
         let open_id = id.clone();
         let review_id = id.clone();
+        let menu_id = id.clone();
+        let key_menu_id = id.clone();
+        let dismiss_id = id.clone();
         let state = entry.state;
+        let focused = focus.is_focused(window);
+        if !focused && self.tip_dismissed.as_deref() == Some(id.as_str()) {
+            self.tip_dismissed = None;
+        }
+        // The subject's tip also opens on the keyboard's focus (QA D4); Esc
+        // closes it (WCAG 1.4.13).
+        let keyboard_tip = focused
+            && window.last_input_was_keyboard()
+            && self.tip_dismissed.as_deref() != Some(id.as_str())
+            && !entry.subject.is_empty();
+        let bounds = self.row_bounds.clone();
+        let bounds_id = id.clone();
         div()
             .id(SharedString::from(selector.clone()))
             .debug_selector(move || selector.clone())
@@ -498,21 +559,75 @@ impl TeamView {
             .role(Role::Button)
             .aria_label(spoken)
             .group("team-row")
+            .relative()
             .h(px(ROW))
             .flex_shrink_0()
-            .px(px(10.))
-            .mx(px(-10.))
+            .px(px(ROW_BLEED))
+            .mx(px(-ROW_BLEED))
             .rounded_row()
             .flex()
             .items_center()
-            .gap(px(if narrow { 6. } else { 12. }))
+            .gap(px(column_gap(narrow)))
             .cursor_pointer()
+            // No resting outline, even alone: it read as a selection (QA).
             .border_1()
             .border_color(gpui::transparent_black())
-            .when(single, |d| d.border_color(content(0.12)))
             .hover(|s| s.bg(content(0.05)))
-            .focus_visible(|s| s.border_color(content(0.45)))
+            // The one focus grey (QA D3): #7E7E7E in light.
+            .focus_visible(|s| s.border_color(focus_ring()))
             .on_click(cx.listener(move |this, _, window, cx| this.open(&open_id, window, cx)))
+            // The Mono's menu, as in the sidebar (QA r4).
+            .on_mouse_down(
+                gpui::MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let id = menu_id.clone();
+                    this.monos
+                        .update(cx, |m, cx| m.team_options(&id, event.position, window, cx));
+                }),
+            )
+            .on_key_down(
+                cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
+                    let stroke = &event.keystroke;
+                    let menu_key = stroke.key == "menu" && !stroke.modifiers.modified()
+                        || stroke.key == "f10"
+                            && stroke.modifiers.shift
+                            && !stroke.modifiers.platform
+                            && !stroke.modifiers.control
+                            && !stroke.modifiers.alt;
+                    if !menu_key {
+                        return;
+                    }
+                    cx.stop_propagation();
+                    let at = this
+                        .row_bounds
+                        .borrow()
+                        .get(&key_menu_id)
+                        .map(|b| gpui::point(b.left() + px(ROW_BLEED + AVATAR), b.bottom()))
+                        .unwrap_or_default();
+                    let id = key_menu_id.clone();
+                    this.monos
+                        .update(cx, |m, cx| m.team_options(&id, at, window, cx));
+                }),
+            )
+            .when(keyboard_tip, |d| {
+                // Esc is the workspace's DismissMenu.
+                d.on_action(
+                    cx.listener(move |this, _: &crate::shell::DismissMenu, _, cx| {
+                        this.tip_dismissed = Some(dismiss_id.clone());
+                        cx.notify();
+                    }),
+                )
+            })
+            .child(
+                canvas(
+                    move |b, _, _| {
+                        bounds.borrow_mut().insert(bounds_id.clone(), b);
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
             .child(
                 // Avatar, 5 pt, the waiting mark, as on the signal board.
                 div()
@@ -542,14 +657,16 @@ impl TeamView {
                             .text_color(content(1.))
                             .child(name),
                     )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(11.))
-                            .line_height(px(14.))
-                            .text_color(content(0.55))
-                            .child(project),
-                    ),
+                    .when(show_project, |d| {
+                        d.child(
+                            div()
+                                .truncate()
+                                .text_size(px(11.))
+                                .line_height(px(14.))
+                                .text_color(content(0.55))
+                                .child(project),
+                        )
+                    }),
             )
             .child(
                 div()
@@ -572,20 +689,32 @@ impl TeamView {
                 // One line cut by « … », never gone: the minimum window
                 // keeps it (DC D8); the full text shows on hover.
                 let subject: SharedString = entry.subject.clone().into();
+                let shown = subject.clone();
                 div()
                     .id(SharedString::from(format!("team-subject-{id}")))
                     .debug_selector({
                         let id = id.clone();
                         move || format!("team-subject-{id}")
                     })
+                    .relative()
                     .flex_1()
                     .min_w(px(48.))
-                    .truncate()
                     .text_size(px(13.))
                     .text_color(content(0.85))
-                    .child(subject.clone())
+                    .child(div().w_full().truncate().child(subject.clone()))
                     .when(!subject.is_empty(), |d| {
                         d.tooltip(move |_, cx| cx.new(|_| SubjectTip(subject.clone())).into())
+                    })
+                    .when(keyboard_tip, |d| {
+                        let selector = format!("team-subject-tip-{id}");
+                        d.child(
+                            div().absolute().top_full().left_0().mt(px(6.)).child(
+                                gpui::deferred(gpui::anchored().child(
+                                    subject_tip(shown).debug_selector(move || selector.clone()),
+                                ))
+                                .with_priority(1),
+                            ),
+                        )
                     })
             })
             .when(entry.others > 0 && !narrow, |d| {
@@ -641,14 +770,38 @@ impl TeamView {
                     .font_features(crate::right_panel::tabular())
                     .text_size(px(11.))
                     .text_color(content(0.55))
+                    .debug_selector({
+                        let selector = format!("team-time-{id}");
+                        move || selector.clone()
+                    })
                     .child(time),
             )
-            .child(icon("chevron-right", 12.).text_color(content(0.4)))
+            .child({
+                let selector = format!("team-chevron-{id}");
+                div()
+                    .debug_selector(move || selector.clone())
+                    .flex_shrink_0()
+                    .child(icon("chevron-right", CHEVRON).text_color(content(0.4)))
+            })
             .into_any_element()
     }
 
     /// "While you were away · 1 h 40": what happened, three lists.
-    fn summary(&mut self, away: crate::monos::team::Away, cx: &mut Context<Self>) -> AnyElement {
+    fn summary(
+        &mut self,
+        away: crate::monos::team::Away,
+        narrow: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        // The band reaches as far as the rows' hover, and its rows' text
+        // starts and ends where the list's does: chevrons on one x, « Question »
+        // and « Error » ending where the durations end (DC, QA finition).
+        // Both the list's rows and the band's carry a hairline (the focus
+        // outline); the band's own hairline sits in SUMMARY_INSET. The
+        // header has none, so it takes one more.
+        let row_x = ROW_BLEED - SUMMARY_INSET;
+        let header_x = row_x + geometry::HAIRLINE;
+        let gap = column_gap(narrow);
         let mut lists = div().flex().flex_col();
         for (kind, label, tail) in [
             (FactKind::Decision, "Needs your decision", "Question"),
@@ -690,10 +843,10 @@ impl TeamView {
                         .role(Role::Button)
                         .aria_label(format!("{label}: {name}, {}", fact.text))
                         .h(px(32.))
-                        .px(px(12.))
+                        .px(px(row_x))
                         .flex()
                         .items_center()
-                        .gap(px(10.))
+                        .gap(px(gap))
                         .cursor_pointer()
                         .rounded_inside(geometry::RADIUS_POPOVER, SUMMARY_INSET)
                         .hover(|s| s.bg(content(0.05)))
@@ -727,14 +880,22 @@ impl TeamView {
                                 .text_color(content(0.6))
                                 .child(fact.text.clone()),
                         )
-                        .child(
+                        .child({
+                            let selector = format!("team-fact-tail-{label}-{ix}");
                             div()
+                                .debug_selector(move || selector.clone())
                                 .flex_shrink_0()
                                 .text_size(px(11.))
                                 .text_color(content(0.55))
-                                .child(right),
-                        )
-                        .child(icon("chevron-right", 11.).text_color(content(0.4)))
+                                .child(right)
+                        })
+                        .child({
+                            let selector = format!("team-fact-chevron-{label}-{ix}");
+                            div()
+                                .debug_selector(move || selector.clone())
+                                .flex_shrink_0()
+                                .child(icon("chevron-right", CHEVRON).text_color(content(0.4)))
+                        })
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.open(&id, window, cx)),
                         ),
@@ -748,8 +909,8 @@ impl TeamView {
                         .role(Role::Button)
                         .aria_label(format!("{more} more {label}"))
                         .h(px(24.))
-                        .px(px(12.))
-                        .ml(px(150.))
+                        .px(px(row_x))
+                        .ml(px(140. + gap))
                         .flex()
                         .items_center()
                         .cursor_pointer()
@@ -771,7 +932,8 @@ impl TeamView {
             .role(Role::Region)
             .aria_label(summary_label(&away))
             .mb(px(14.))
-            .p(px(SUMMARY_INSET))
+            .mx(px(-ROW_BLEED))
+            .p(px(SUMMARY_INSET - geometry::HAIRLINE))
             .rounded_popover()
             .bg(content(0.045))
             .border_1()
@@ -781,7 +943,7 @@ impl TeamView {
             .child(
                 div()
                     .h(px(34.))
-                    .px(px(12.))
+                    .px(px(header_x))
                     .flex()
                     .items_center()
                     .justify_between()
@@ -823,6 +985,14 @@ impl TeamView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_project_shows_only_when_the_monos_work_in_several() {
+        let (a, b) = ("/p/solar".to_string(), "/p/site".to_string());
+        assert!(!several_projects([&a, &a, &a].into_iter()));
+        assert!(!several_projects(std::iter::empty()));
+        assert!(several_projects([&a, &b, &a].into_iter()));
+    }
 
     #[test]
     fn durations_read_as_on_the_board() {

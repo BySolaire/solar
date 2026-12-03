@@ -2109,6 +2109,7 @@ impl Monos {
         let Some(mono) = self.roster.get(id).cloned() else {
             return;
         };
+        self.menu_from_team = false;
         let editor = cx.new(|cx| LookEditor::new(mono, cx));
         let focus = editor.read(cx).name.focus_handle(cx);
         let changed = cx.subscribe(&editor, |this, _, event: &LookChanged, cx| {
@@ -2170,6 +2171,12 @@ impl Monos {
         cx.notify();
     }
     pub(super) fn options_surface(&self, cx: &App) -> Option<AnyElement> {
+        if self.menu_from_team {
+            return None;
+        }
+        self.menu_surface(cx)
+    }
+    pub(super) fn menu_surface(&self, cx: &App) -> Option<AnyElement> {
         self.menu.as_ref().map(|(_, menu, _)| {
             menu_popover(menu, self.menu_anchor.clone(), cx)
                 .without_animation()

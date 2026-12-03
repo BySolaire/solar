@@ -134,6 +134,8 @@ pub(crate) struct Monos {
     access_anchor: AnchorSlot,
     menu: Option<(String, Entity<Menu>, Vec<Subscription>)>,
     menu_anchor: Anchor,
+    /// The menu was opened from a Team row: the Team screen paints it.
+    menu_from_team: bool,
     documents: HashMap<String, Entity<crate::transcript::TranscriptView>>,
     html_documents: HashMap<String, Entity<html::Html>>,
     /// Native visuals the Mono published in its chat, opened as documents.
@@ -412,6 +414,7 @@ impl Monos {
             access_anchor: AnchorSlot::default(),
             menu: None,
             menu_anchor: Anchor::Point(gpui::Point::default()),
+            menu_from_team: false,
             documents: HashMap::new(),
             html_documents: HashMap::new(),
             visual_documents: HashMap::new(),

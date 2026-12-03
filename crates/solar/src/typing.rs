@@ -5,7 +5,9 @@
 //! that has the keyboard (a composer, another session beside it, the
 //! terminal, a note, a search field), or a key pressed in the window less
 //! than [`RECENT`] ago.
-use gpui::{AnyWindowHandle, App, Entity, FocusHandle, Global, WeakEntity, WeakFocusHandle, Window};
+use gpui::{
+    AnyWindowHandle, App, Entity, FocusHandle, Global, WeakEntity, WeakFocusHandle, Window,
+};
 use std::time::{Duration, Instant};
 
 use crate::conversation::Conversation;
@@ -84,7 +86,13 @@ pub(crate) fn waits(conversation: WeakEntity<Conversation>, cx: &mut App) {
 pub(crate) fn answer_newest(window: &mut Window, cx: &mut App) -> bool {
     let waiting: Vec<Entity<Conversation>> = cx
         .try_global::<Typing>()
-        .map(|t| t.waiting.iter().rev().filter_map(WeakEntity::upgrade).collect())
+        .map(|t| {
+            t.waiting
+                .iter()
+                .rev()
+                .filter_map(WeakEntity::upgrade)
+                .collect()
+        })
         .unwrap_or_default();
     waiting
         .into_iter()

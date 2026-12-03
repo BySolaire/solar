@@ -3092,7 +3092,10 @@ fn team_rows_hold_still_under_the_pointer_and_resort_once_it_leaves(cx: &mut Tes
 
 #[gpui::test]
 fn a_failed_turn_is_failed_and_an_absence_summarizes_it(cx: &mut TestAppContext) {
-    cx.update(|cx| cx.set_reduce_motion(true));
+    cx.update(|cx| {
+        cx.set_reduce_motion(true);
+        crate::shell::bind_keys(cx);
+    });
     let s = setup(cx);
     cx.run_until_parked();
     let chat = s.manager.read_with(cx, |m, _| m.chats[&s.id].clone());
@@ -3128,6 +3131,50 @@ fn a_failed_turn_is_failed_and_an_absence_summarizes_it(cx: &mut TestAppContext)
     visual.run_until_parked();
     visual.refresh().unwrap();
     assert!(visual.debug_bounds("team-summary").is_some());
+    // One right column for the band and the list (QA finition): chevrons on
+    // one x, « Error » ending where the durations end.
+    let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+    let bounds = |visual: &mut gpui::VisualTestContext, s: &'static str| {
+        visual.debug_bounds(s).unwrap_or_else(|| panic!("{s}"))
+    };
+    let list_chevron = bounds(visual, leak(format!("team-chevron-{}", s.id)));
+    let band_chevron = bounds(visual, "team-fact-chevron-Failed-0");
+    assert_eq!(list_chevron.right(), band_chevron.right());
+    assert_eq!(list_chevron.size.width, px(16.), "one chevron size");
+    assert_eq!(band_chevron.size.width, px(16.));
+    assert_eq!(
+        bounds(visual, "team-fact-tail-Failed-0").right(),
+        bounds(visual, leak(format!("team-time-{}", s.id))).right()
+    );
+    // The keyboard's focus shows the subject's tip; Esc closes it.
+    let tip = leak(format!("team-subject-tip-{}", s.id));
+    s.window
+        .update(visual, |shell, w, cx| {
+            shell
+                .team
+                .as_ref()
+                .unwrap()
+                .update(cx, |t, cx| t.focus_first(w, cx))
+        })
+        .unwrap();
+    visual.simulate_keystrokes("shift");
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    assert!(visual.debug_bounds(tip).is_some(), "tip on keyboard focus");
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    assert!(visual.debug_bounds(tip).is_none(), "Esc closes it");
+    // ⇧F10 opens the Mono's menu, the sidebar's, from the row.
+    visual.simulate_keystrokes("shift-f10");
+    visual.run_until_parked();
+    s.manager.read_with(visual, |m, _| {
+        assert!(m.menu.is_some() && m.menu_from_team, "the Mono's menu")
+    });
+    s.manager.update(visual, |m, cx| {
+        m.menu = None;
+        cx.notify();
+    });
     s.manager.read_with(visual, |m, _| assert!(!m.team_new()));
     s.manager.update(visual, |m, cx| m.team_mark_seen(cx));
     visual.refresh().unwrap();
