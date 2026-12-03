@@ -659,7 +659,7 @@ pub(crate) struct Shell {
     /// Whether the user is away, for the Team screen's summary on return.
     presence: crate::presence::Presence,
     presence_clock: Option<gpui::Task<()>>,
-    team: Option<Entity<crate::team_view::TeamView>>,
+    pub(crate) team: Option<Entity<crate::team_view::TeamView>>,
     /// The folded sidebar's button under the pointer, and the one whose
     /// name shows once it has rested there, with its label.
     rail_hover: Option<&'static str>,

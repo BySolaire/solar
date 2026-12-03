@@ -2942,6 +2942,119 @@ fn the_team_screen_lists_a_waiting_mono_first_and_return_leads_to_its_request(
 }
 
 #[gpui::test]
+fn team_rows_hold_still_under_the_pointer_and_resort_once_it_leaves(cx: &mut TestAppContext) {
+    // Cadrage C7, QA A4.8: a Mono that changes group must not move the row
+    // under the pointer; the list re-sorts once the pointer leaves it.
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let s = setup(cx);
+    cx.run_until_parked();
+    let handle: gpui::AnyWindowHandle = s.window.into();
+    for _ in 0..2 {
+        handle
+            .update(cx, |_, w, cx| {
+                s.manager
+                    .update(cx, |m, cx| m.create(vec![s.project.clone()], w, cx))
+            })
+            .unwrap();
+        cx.run_until_parked();
+    }
+    let ids: Vec<String> = s.manager.read_with(cx, |m, _| {
+        m.roster.monos.iter().map(|m| m.id.clone()).collect()
+    });
+    assert_eq!(ids.len(), 3);
+    let visual = &mut gpui::VisualTestContext::from_window(s.window.into(), cx);
+    s.window
+        .update(visual, |shell, w, cx| shell.show_team(w, cx))
+        .unwrap();
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    let row = |id: &str| -> &'static str { Box::leak(format!("team-row-{id}").into_boxed_str()) };
+    // All three rest: the first row is B, the last one C.
+    let mut tops: Vec<(gpui::Pixels, String)> = ids
+        .iter()
+        .map(|id| (visual.debug_bounds(row(id)).unwrap().top(), id.clone()))
+        .collect();
+    tops.sort();
+    let (b, c) = (tops[0].1.clone(), tops[2].1.clone());
+    let held = visual.debug_bounds(row(&b)).unwrap();
+    visual.simulate_mouse_move(held.center(), None, Default::default());
+    visual.run_until_parked();
+    // C fails: it belongs above the resting Monos now.
+    let chat = s.manager.read_with(visual, |m, _| m.chats[&c].clone());
+    chat.update(visual, |chat, cx| {
+        chat.turn_failure = Some("Build failed.".into());
+        cx.notify();
+    });
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    s.manager.read_with(visual, |m, cx| {
+        assert_eq!(m.team_entry(&c, cx).unwrap().state, team::TeamState::Failed)
+    });
+    assert_eq!(
+        visual.debug_bounds(row(&b)).unwrap(),
+        held,
+        "the row under the pointer has not moved"
+    );
+    assert!(
+        visual.debug_bounds("team-group-Failed").is_none(),
+        "no group heading appears under the pointer"
+    );
+    // The pointer leaves the list: C goes to the top, under its heading.
+    let list = visual.debug_bounds("team-list").unwrap();
+    let away = gpui::point(list.center().x, list.bottom() + px(40.));
+    visual.simulate_mouse_move(away, None, Default::default());
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    assert!(visual.debug_bounds("team-group-Failed").is_some());
+    let c_top = visual.debug_bounds(row(&c)).unwrap().top();
+    let b_top = visual.debug_bounds(row(&b)).unwrap().top();
+    assert!(c_top < b_top, "the failed Mono now leads the list");
+    // The keyboard holds it too while its focus ring shows on a row (Team
+    // opens with the first row focused).
+    let focused = ids
+        .iter()
+        .find(|id| {
+            s.window
+                .update(visual, |shell, w, cx| {
+                    shell
+                        .team
+                        .as_ref()
+                        .is_some_and(|t| t.read(cx).row_focused(id, w))
+                })
+                .unwrap()
+        })
+        .cloned()
+        .expect("a row has the keyboard");
+    let key = gpui::Keystroke::parse("shift").unwrap();
+    visual.simulate_event(gpui::KeyDownEvent {
+        keystroke: key.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    visual.simulate_event(gpui::KeyUpEvent { keystroke: key });
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    let before = visual.debug_bounds(row(&focused)).unwrap();
+    let other = ids
+        .iter()
+        .find(|id| **id != c && **id != focused)
+        .unwrap()
+        .clone();
+    let chat = s.manager.read_with(visual, |m, _| m.chats[&other].clone());
+    chat.update(visual, |chat, cx| {
+        chat.turn_failure = Some("Tests failed.".into());
+        cx.notify();
+    });
+    visual.run_until_parked();
+    visual.refresh().unwrap();
+    assert_eq!(
+        visual.debug_bounds(row(&focused)).unwrap(),
+        before,
+        "the focused row has not moved"
+    );
+}
+
+#[gpui::test]
 fn a_failed_turn_is_failed_and_an_absence_summarizes_it(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_reduce_motion(true));
     let s = setup(cx);

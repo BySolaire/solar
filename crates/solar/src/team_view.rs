@@ -36,10 +36,12 @@ pub(crate) struct TeamView {
     monos: Entity<Monos>,
     focus: FocusHandle,
     rows: HashMap<String, FocusHandle>,
-    /// The order shown. It holds still while the pointer or the focus is on
-    /// a row, so a row never moves under them (cadrage C7).
-    order: Vec<String>,
-    hovered: Option<String>,
+    /// What the list shows: each Mono, in order, with the group it sits in.
+    /// Both hold still while the pointer is on the list or the keyboard on a
+    /// row, so a row never moves under them (cadrage C7); only the rows'
+    /// content follows the Monos then.
+    layout: Vec<(String, TeamState)>,
+    list_hovered: bool,
     /// Summary lists unfolded past their first five facts.
     unfolded: Vec<FactKind>,
     _monos: Subscription,
@@ -64,8 +66,8 @@ impl TeamView {
             monos,
             focus: cx.focus_handle(),
             rows: HashMap::new(),
-            order: Vec::new(),
-            hovered: None,
+            layout: Vec::new(),
+            list_hovered: false,
             unfolded: Vec::new(),
             _monos: observe,
             _clock: clock,
@@ -91,30 +93,46 @@ impl TeamView {
         window.focus(&focus, cx);
     }
 
-    /// The entries in the order to show, reordered only when no row holds
-    /// the pointer or the keyboard.
-    fn ordered(&mut self, window: &Window, cx: &mut Context<Self>) -> Vec<TeamEntry> {
+    /// The entries to show, each with the group it sits in. Order and groups
+    /// change only when neither the pointer (on the list) nor the keyboard
+    /// (focus ring on a row) holds it, or when a Mono comes or goes.
+    fn ordered(&mut self, window: &Window, cx: &mut Context<Self>) -> Vec<(TeamEntry, TeamState)> {
         let entries = self.monos.read(cx).team_entries(cx);
-        let held =
-            self.hovered.is_some() || self.rows.values().any(|focus| focus.is_focused(window));
-        let fresh: Vec<String> = entries.iter().map(|e| e.id.clone()).collect();
+        // The keyboard holds the list while it shows its focus ring on a row;
+        // once the mouse moves, only the pointer does.
+        let keyboard = window.last_input_was_keyboard()
+            && self.rows.values().any(|focus| focus.is_focused(window));
+        let held = self.list_hovered || keyboard;
         let same_monos = {
-            let mut a = fresh.clone();
-            let mut b = self.order.clone();
-            a.sort();
-            b.sort();
+            let mut a: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
+            let mut b: Vec<&str> = self.layout.iter().map(|(id, _)| id.as_str()).collect();
+            a.sort_unstable();
+            b.sort_unstable();
             a == b
         };
         if !held || !same_monos {
-            self.order = fresh;
-            return entries;
+            self.layout = entries.iter().map(|e| (e.id.clone(), e.state)).collect();
+            return entries
+                .into_iter()
+                .map(|e| {
+                    let group = e.state;
+                    (e, group)
+                })
+                .collect();
         }
         let mut by_id: HashMap<String, TeamEntry> =
             entries.into_iter().map(|e| (e.id.clone(), e)).collect();
-        self.order
+        self.layout
             .iter()
-            .filter_map(|id| by_id.remove(id))
+            .filter_map(|(id, group)| by_id.remove(id).map(|e| (e, *group)))
             .collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn row_focused(&self, id: &str, window: &Window) -> bool {
+        self.rows
+            .get(id)
+            .is_some_and(|focus| focus.is_focused(window))
     }
 
     fn open(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -211,9 +229,9 @@ impl Render for TeamView {
         let count = entries.len();
         let single = count == 1;
         let calm = count > 0
-            && !entries.iter().any(|e| {
+            && !entries.iter().any(|(_, group)| {
                 matches!(
-                    e.state,
+                    group,
                     TeamState::NeedsYou | TeamState::Failed | TeamState::Review
                 )
             });
@@ -243,7 +261,17 @@ impl Render for TeamView {
                     )),
             );
         let banner = away.map(|away| self.summary(away, cx));
-        let mut list = div().flex().flex_col();
+        let mut list = div()
+            .id("team-list")
+            .debug_selector(|| "team-list".into())
+            .flex()
+            .flex_col()
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                this.list_hovered = *hovered;
+                if !*hovered {
+                    cx.notify();
+                }
+            }));
         if calm {
             list = list.child(
                 div()
@@ -260,7 +288,11 @@ impl Render for TeamView {
             );
         }
         for state in TeamState::ALL {
-            let group: Vec<&TeamEntry> = entries.iter().filter(|e| e.state == state).collect();
+            let group: Vec<&TeamEntry> = entries
+                .iter()
+                .filter(|(_, group)| *group == state)
+                .map(|(entry, _)| entry)
+                .collect();
             if group.is_empty() {
                 continue;
             }
@@ -268,6 +300,7 @@ impl Render for TeamView {
                 list = list.child(
                     div()
                         .id(SharedString::from(format!("team-group-{}", state.group())))
+                        .debug_selector(move || format!("team-group-{}", state.group()))
                         .role(Role::Heading)
                         .h(px(24.))
                         .mt(px(6.))
@@ -355,7 +388,6 @@ impl TeamView {
         let id = entry.id.clone();
         let focus = self.row_focus(&id, cx);
         let selector = format!("team-row-{id}");
-        let hover_id = id.clone();
         let open_id = id.clone();
         let review_id = id.clone();
         let state = entry.state;
@@ -381,14 +413,6 @@ impl TeamView {
             .when(single, |d| d.border_color(content(0.12)))
             .hover(|s| s.bg(content(0.05)))
             .focus_visible(|s| s.border_color(content(0.45)))
-            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                if *hovered {
-                    this.hovered = Some(hover_id.clone());
-                } else if this.hovered.as_deref() == Some(hover_id.as_str()) {
-                    this.hovered = None;
-                    cx.notify();
-                }
-            }))
             .on_click(cx.listener(move |this, _, window, cx| this.open(&open_id, window, cx)))
             .child(
                 // Avatar, 5 pt, the waiting mark, as on the signal board.
