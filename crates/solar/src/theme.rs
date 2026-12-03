@@ -797,6 +797,28 @@ pub(crate) fn provider_icon(provider: &str, side: f32) -> Div {
         .justify_center()
         .child(mark)
 }
+/// The keyboard's outline: neutral ink at 55%, over 3:1 on every surface in
+/// both appearances (QA audit M2, M5, M12).
+pub(crate) fn focus_ring() -> Hsla {
+    content(0.55)
+}
+/// Contrast ratio (WCAG) of `fg`, blended over the opaque `bg`, against `bg`.
+#[cfg(test)]
+pub(crate) fn contrast_over(fg: Hsla, bg: Hsla) -> f32 {
+    let (f, b) = (fg.to_rgb(), bg.to_rgb());
+    let mix = |f: f32, b: f32| f * fg.a + b * (1. - fg.a);
+    let lin = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let lum = |r: f32, g: f32, b: f32| 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    let top = lum(mix(f.r, b.r), mix(f.g, b.g), mix(f.b, b.b));
+    let under = lum(b.r, b.g, b.b);
+    (top.max(under) + 0.05) / (top.min(under) + 0.05)
+}
 /// Makes `control` reachable from the keyboard (QA audit 2026-11-29, M2):
 /// a Tab stop that Enter and Space click, with a neutral outline while the
 /// keyboard has it. The outline is a 1 pt border, transparent until then, so
@@ -807,7 +829,7 @@ pub(crate) fn keyboard_control(control: Stateful<Div>) -> Stateful<Div> {
         .tab_stop(true)
         .border_1()
         .border_color(gpui::transparent_black())
-        .focus_visible(|s| s.border_color(content(0.55)))
+        .focus_visible(|s| s.border_color(focus_ring()))
 }
 /// `keyboard_control` for a control that already draws its own border:
 /// focus only brightens that border.

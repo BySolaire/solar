@@ -301,16 +301,22 @@ impl QuestionCard {
                             Role::RadioButton
                         })
                         .aria_label(label.clone())
-                        .aria_selected(selected)
+                        // Read "checked", not "selected" (QA audit M5).
+                        .aria_toggled(option_toggled(selected))
                         .group("question-option")
                         .flex()
                         .items_start()
                         .gap(px(12.))
-                        .px(px(10.))
-                        .py(px(9.))
+                        // The 1 pt outline takes a point of the padding, so
+                        // the keyboard's mark moves nothing.
+                        .px(px(9.))
+                        .py(px(8.))
                         .rounded(px(8.))
+                        .border_1()
+                        .border_color(gpui::transparent_black())
                         .when(selected, |d| d.bg(content(0.05)))
                         .when(highlighted && !selected, |d| d.bg(content(0.04)))
+                        .when(highlighted, |d| d.border_color(option_highlight()))
                         .hover(|s| s.bg(content(0.05)))
                         .child(badge(
                             div().child(if selected && multiple {
@@ -528,6 +534,21 @@ impl QuestionCard {
                     .on_click(cx.listener(|this, _, _, cx| this.advance(cx))),
                 )
             })
+    }
+}
+
+/// The option the arrow keys are on wears the keyboard's outline: neutral
+/// grey, over 3:1 on the card in both appearances (QA audit M5; the old 4%
+/// wash was 1.06:1).
+fn option_highlight() -> Hsla {
+    focus_ring()
+}
+/// A choice is read as checked or not, radio or check box alike.
+fn option_toggled(chosen: bool) -> gpui::Toggled {
+    if chosen {
+        gpui::Toggled::True
+    } else {
+        gpui::Toggled::False
     }
 }
 
@@ -912,5 +933,43 @@ mod tests {
         click(visual, "question-skip");
         click(visual, "question-skip");
         assert_eq!(*replies.borrow(), vec![None]);
+    }
+    /// QA audit M5: the option under the arrow keys is outlined in neutral
+    /// grey at 3:1 or more on the card, dark and light, and a choice is read
+    /// as checked rather than selected.
+    #[gpui::test]
+    fn the_keyboard_option_is_outlined_and_choices_read_checked(cx: &mut TestAppContext) {
+        for light in [false, true] {
+            let preferences = crate::settings::Preferences {
+                theme: if light { "light" } else { "dark" }.into(),
+                ..Default::default()
+            };
+            crate::theme::configure(&preferences, light);
+            let card = composer_fill();
+            assert_eq!(card.a, 1., "Solar's card is opaque");
+            let ring = option_highlight().to_rgb();
+            assert!(
+                ring.r == ring.g && ring.g == ring.b,
+                "neutral grey: {ring:?}"
+            );
+            let ratio = contrast_over(option_highlight(), card);
+            assert!(ratio >= 3., "light {light}: {ratio}");
+        }
+        crate::theme::configure(&Default::default(), false);
+        assert_eq!(option_toggled(true), gpui::Toggled::True);
+        assert_eq!(option_toggled(false), gpui::Toggled::False);
+        // The arrow keys move the outlined option; it costs no layout.
+        let (window, _replies, _events) = card(cx);
+        let visual = &mut VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        let before = visual.debug_bounds("question-option-0-0").unwrap();
+        visual.simulate_keystrokes("down");
+        visual.run_until_parked();
+        window
+            .update(visual, |card, _, _| assert_eq!(card.highlighted, Some(0)))
+            .unwrap();
+        assert_eq!(visual.debug_bounds("question-option-0-0").unwrap(), before);
+        // As tall as before the outline: 9 pt of padding then, 8 + 1 now.
+        assert_eq!(before.size.height, gpui::px(41.));
     }
 }
