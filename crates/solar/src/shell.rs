@@ -11276,6 +11276,20 @@ mod tests {
                 "{id}: {tip:?}"
             );
         }
+        // Focus leaving the rail hides the keyboard's tip; coming back
+        // names the button again.
+        window.update(cx, |_, w, cx| w.blur(cx)).unwrap();
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("focused-rail-tip").is_none(),
+            "focus gone, tip gone"
+        );
+        let space = order.len() - 1;
+        window
+            .update(cx, |_, w, cx| w.focus(&handles[space], cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("focused-rail-tip").is_some());
         // The pointer moving takes over: the keyboard's tip goes, and
         // only one tip ever shows.
         cx.simulate_mouse_move(gpui::point(px(400.), px(400.)), None, Default::default());
