@@ -144,7 +144,12 @@ impl Shell {
         let summary = chat.summary.clone();
         let body = chat.notification_reply_body(cx);
         // Monos announce themselves (`Monos::announce_status`).
-        crate::a11y::announce(&format!("{} finished", spoken_title(&summary)));
+        let files = chat
+            .review
+            .read(cx)
+            .totals()
+            .map_or(0, |(files, _, _)| files);
+        crate::a11y::announce(&crate::a11y::finished_text(&spoken_title(&summary), files));
         self.deliver_session_notice(
             &summary,
             "agentFinished",

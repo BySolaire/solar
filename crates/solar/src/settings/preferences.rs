@@ -54,6 +54,9 @@ pub(crate) struct Preferences {
     pub chat_background_session: u32,
     pub collapsed_project_rail: String,
     pub ui_scale: u32,
+    /// "system" follows macOS's Reduce motion; "on" and "off" force it
+    /// (QA n7).
+    pub reduce_motion: String,
     pub show_excluded_files: bool,
     // Chat
     pub transcript_layout: String,
@@ -154,6 +157,7 @@ impl Default for Preferences {
             chat_background_session: 24,
             collapsed_project_rail: "compact".into(),
             ui_scale: 100,
+            reduce_motion: "system".into(),
             show_excluded_files: false,
             transcript_layout: "chat".into(),
             anchor_prompts: true,
@@ -259,6 +263,7 @@ impl Preferences {
         self.chat_background_effect = d.chat_background_effect;
         self.chat_background = d.chat_background;
         self.ui_scale = d.ui_scale;
+        self.reduce_motion = d.reduce_motion.clone();
         self.collapsed_project_rail = d.collapsed_project_rail;
     }
 }

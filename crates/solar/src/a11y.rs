@@ -14,6 +14,16 @@ pub(crate) fn announce(text: &str) {
     let _ = text;
 }
 
+/// "MonoCat finished, 3 files changed": the end of a turn with what it
+/// left to review, when it changed files (QA n5).
+pub(crate) fn finished_text(name: &str, files: usize) -> String {
+    match files {
+        0 => format!("{name} finished"),
+        1 => format!("{name} finished, 1 file changed"),
+        n => format!("{name} finished, {n} files changed"),
+    }
+}
+
 /// How long announcements that someone waits for an answer gather before
 /// one is said: several Monos that start waiting together are heard once.
 pub(crate) const WAITING_WINDOW: std::time::Duration = std::time::Duration::from_secs(1);
@@ -52,6 +62,16 @@ pub(crate) fn announce_waiting(name: String, mono: bool, cx: &mut gpui::App) {
     cx.default_global::<Waiting>().said = Some(said);
 }
 
+/// `name` stopped waiting before the group was said: it is not counted
+/// (QA grid, minor).
+pub(crate) fn stop_waiting(name: &str, cx: &mut gpui::App) {
+    if let Some(waiting) = cx.try_global::<Waiting>()
+        && waiting.names.iter().any(|(n, _)| n == name)
+    {
+        cx.global_mut::<Waiting>().names.retain(|(n, _)| n != name);
+    }
+}
+
 /// One sentence for everyone waiting (see `announce_waiting`).
 fn waiting_text(names: &[(String, bool)]) -> Option<String> {
     match names {
@@ -84,8 +104,24 @@ pub(crate) fn take_spoken() -> Vec<String> {
 /// Follows the system's "Reduce motion" setting: read at launch and each
 /// time the app comes back to the front, where a change made in System
 /// Settings shows up. Animations already read `cx.reduce_motion()`.
+/// Settings > Appearance > Reduce motion ("on" or "off") wins over it (QA
+/// n7).
 pub(crate) fn sync_reduce_motion(cx: &mut gpui::App) {
-    if let Some(reduce) = system_reduce_motion()
+    let choice = cx
+        .try_global::<crate::settings::Preferences>()
+        .map(|p| p.reduce_motion.clone())
+        .unwrap_or_default();
+    apply_reduce_motion(&choice, cx);
+}
+
+/// Applies the Reduce motion choice at once: "on", "off", or the system's.
+pub(crate) fn apply_reduce_motion(choice: &str, cx: &mut gpui::App) {
+    let reduce = match choice {
+        "on" => Some(true),
+        "off" => Some(false),
+        _ => system_reduce_motion(),
+    };
+    if let Some(reduce) = reduce
         && cx.reduce_motion() != reduce
     {
         cx.set_reduce_motion(reduce);
@@ -171,6 +207,48 @@ mod tests {
                 "MonoCat is waiting for your input",
                 "Fix the build is waiting for your input"
             ]
+        );
+    }
+
+    #[gpui::test]
+    fn a_mono_that_stops_waiting_in_the_window_is_not_counted(cx: &mut gpui::TestAppContext) {
+        take_spoken();
+        cx.update(|cx| {
+            announce_waiting("MonoCat".into(), true, cx);
+            announce_waiting("MonoDino".into(), true, cx);
+            stop_waiting("MonoDino", cx);
+        });
+        cx.executor().advance_clock(WAITING_WINDOW);
+        cx.run_until_parked();
+        assert_eq!(take_spoken(), ["MonoCat is waiting for your input"]);
+    }
+
+    #[gpui::test]
+    fn the_apps_reduce_motion_choice_wins_over_the_system(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            apply_reduce_motion("on", cx);
+            assert!(cx.reduce_motion());
+            apply_reduce_motion("off", cx);
+            assert!(!cx.reduce_motion());
+            cx.set_global(crate::settings::Preferences {
+                reduce_motion: "on".into(),
+                ..Default::default()
+            });
+            sync_reduce_motion(cx);
+            assert!(cx.reduce_motion(), "kept when Solar comes back");
+        });
+    }
+
+    #[test]
+    fn a_finish_says_how_many_files_changed() {
+        assert_eq!(finished_text("MonoCat", 0), "MonoCat finished");
+        assert_eq!(
+            finished_text("MonoCat", 1),
+            "MonoCat finished, 1 file changed"
+        );
+        assert_eq!(
+            finished_text("MonoCat", 3),
+            "MonoCat finished, 3 files changed"
         );
     }
 

@@ -316,6 +316,27 @@ impl SettingsView {
                 )],
             ),
             self.row(
+                Some("reduce-motion"),
+                false,
+                "Reduce motion",
+                Some("Stops mascots, shimmer and slides. System follows macOS's Reduce motion setting.".into()),
+                vec![self.segmented(
+                    "reduce-motion",
+                    "Reduce motion",
+                    match p.reduce_motion.as_str() {
+                        "on" => "on",
+                        "off" => "off",
+                        _ => "system",
+                    },
+                    &[("system", "System"), ("on", "On"), ("off", "Off")],
+                    cx,
+                    |this, value, cx| {
+                        this.update(cx, |p| p.reduce_motion = value.into());
+                        crate::a11y::apply_reduce_motion(value, cx);
+                    },
+                )],
+            ),
+            self.row(
                 Some("show-excluded-files"),
                 false,
                 "Show excluded files",

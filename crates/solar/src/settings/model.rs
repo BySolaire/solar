@@ -352,6 +352,12 @@ pub(crate) const INDEX: &[(&str, Section, &str, &str)] = &[
         "zoom font size bigger smaller ui",
     ),
     (
+        "reduce-motion",
+        Section::Appearance,
+        "Reduce motion",
+        "animation accessibility mascots shimmer motion still vestibular",
+    ),
+    (
         "collapsed-project-rail",
         Section::Appearance,
         "Collapsed project rail",
