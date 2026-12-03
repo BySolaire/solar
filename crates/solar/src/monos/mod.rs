@@ -161,6 +161,9 @@ pub(crate) struct Monos {
     announced: HashMap<String, &'static str>,
     /// The Team screen's states, times and facts.
     pub(crate) team: team::TeamLog,
+    /// The Team screen is open: it shows every Mono, so the sidebar's
+    /// resting avatars hold still and only work moves (performance budget).
+    pub(crate) team_shown: bool,
     /// The Mono under the pointer in the folded sidebar, and the one whose
     /// name shows once it has rested there.
     icon_rail_hover: Option<String>,
@@ -416,6 +419,7 @@ impl Monos {
             icon_rail_focus: HashMap::new(),
             announced: HashMap::new(),
             team: Default::default(),
+            team_shown: false,
             icon_rail_hover: None,
             icon_rail_tip: None,
             icon_rail_anchor: AnchorSlot::default(),
@@ -1426,7 +1430,7 @@ impl Monos {
                             .size(px(16.))
                             .relative()
                             .flex_shrink_0()
-                            .child(avatar::avatar(&mono.mascot, mono.color, state, 16., true))
+                            .child(self.list_avatar(&mono, state, 16.))
                             .when(original, |d| {
                                 d.child(
                                     div()

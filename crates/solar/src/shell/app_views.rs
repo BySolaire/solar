@@ -157,7 +157,16 @@ impl Shell {
             notes.update(cx, |notes, cx| notes.flush(cx));
         }
         self.active_app_view = None;
+        self.sync_team_shown(cx);
         self.invalidate_chrome(cx);
+    }
+
+    /// Tells the Monos whether the Team screen is open (`Monos::team_shown`).
+    fn sync_team_shown(&mut self, cx: &mut Context<Self>) {
+        let shown = self.active_app_view == Some(AppView::Team);
+        if let Some(monos) = self.monos.clone() {
+            monos.update(cx, |monos, _| monos.team_shown = shown);
+        }
     }
 
     pub(super) fn close_app_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -204,6 +213,7 @@ impl Shell {
             self.leave_app_views(cx);
         }
         self.active_app_view = Some(view);
+        self.sync_team_shown(cx);
         if !self.workspace.classic_layout {
             self.remember_title_tab(TitleTab::App(view));
             self.reveal_active_tab(cx);

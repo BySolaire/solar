@@ -32,14 +32,10 @@ and a warning annotation) but does not fail the job.
 ## The 10 Monos case and the Team screen
 
 The Team screen must keep 10 avatars at 28 pt under the same budgets: main
-thread ≤ 15 % during a reply and ≤ 3 % at rest. Today the case shows the 10
-Monos in the sidebar, and is not enforced yet: at rest their animated avatars
-already keep the main thread near 5 %, against under 1 % with one Mono. The
-Team screen's branch:
-
-1. sets `PERF_TEN_MONOS_KEYS` in the job to the screen's shortcut (for example
-   `ctrl+shift+m`), so the two `ten_monos` cases measure it;
-2. sets `enforce` to `true` for the four `ten_monos` metrics.
+thread ≤ 15 % during a reply and ≤ 3 % at rest. The two `ten_monos` cases open
+it (`PERF_TEN_MONOS_KEYS: ctrl+shift+m` in the job) and are enforced. On Team,
+only work moves: its rows' avatars and the sidebar's resting ones hold still
+(without that, 10 blinking Monos kept the main thread near 3.3 % at rest).
 
 ## Reading a failure
 

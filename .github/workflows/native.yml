@@ -161,6 +161,9 @@ jobs:
       - name: Measure performance (5 runs per case)
         id: measure
         if: always() && steps.build.outcome == 'success'
+        # The 10 Monos cases are measured on the Team screen (⇧⌘M, Ctrl+Shift+M on Linux).
+        env:
+          PERF_TEN_MONOS_KEYS: ctrl+shift+m
         run: python3 tests/perf/measure.py crates/solar/target/release/solar "$RUNNER_TEMP/screens-perf/perf.json"
       - name: Check performance budgets (tests/perf/budgets.json)
         if: always() && steps.measure.outcome == 'success'

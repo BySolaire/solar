@@ -129,7 +129,7 @@ impl Monos {
                         .border_1()
                         .border_color(gpui::transparent_black())
                         .focus_visible(|s| s.border_color(content(0.55)))
-                        .child(avatar::avatar(&mono.mascot, mono.color, state, 16., true))
+                        .child(self.list_avatar(&mono, state, 16.))
                         .when(waiting, |d| d.child(avatar::waiting_marker()))
                         .on_click(
                             cx.listener(move |this, _, w, cx| this.open_to_request(&id, w, cx)),

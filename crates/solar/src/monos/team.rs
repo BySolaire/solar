@@ -296,6 +296,20 @@ impl Monos {
         self.team.away.as_ref().is_some_and(|a| a.new)
     }
     /// Keeps `id`'s Team state and its facts current.
+    /// A Mono's avatar in the sidebar's list: blinking at rest, but still
+    /// while the Team screen shows them all (only work moves then).
+    pub(crate) fn list_avatar(
+        &self,
+        mono: &solar_core::mono::Mono,
+        state: &str,
+        side: f32,
+    ) -> AnyElement {
+        if self.team_shown && state != "working" {
+            avatar::still_avatar(&mono.mascot, mono.color, state, side)
+        } else {
+            avatar::avatar(&mono.mascot, mono.color, state, side, true)
+        }
+    }
     /// How long each Mono has been at rest, from its session's last change,
     /// so the Team screen shows a duration before the chat loads.
     pub(super) fn seed_team_times(&mut self) {

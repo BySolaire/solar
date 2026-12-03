@@ -4,7 +4,7 @@
     "max: the budget itself. A median above it fails.",
     "floor: the smallest rise that counts as a regression against main. A median more than 25 % above main's median fails, unless the rise is under this floor (noise on small values).",
     "base: the server figures the budgets come from (Tech Lead, 12-tests/etat-des-lieux-technique).",
-    "enforce: false reports the metric without failing. The two ten_monos cases become blocking with the Team screen (set enforce to true in its branch).",
+    "enforce: false reports the metric without failing. The two ten_monos cases are measured on the Team screen (PERF_TEN_MONOS_KEYS in .github/workflows/native.yml) and block.",
     "CPU at rest is the main thread's: under software rendering the whole process also counts lavapipe's drawing threads (kept in perf.json as process_cpu_pct, for information)."
   ],
   "relative_limit": 1.25,
@@ -54,25 +54,25 @@
       "label": "10 Monos on screen, at rest: main thread CPU (% of a core)",
       "max": 3.0,
       "floor": 0.5,
-      "enforce": false
+      "enforce": true
     },
     "ten_monos_idle.rss_mb": {
       "label": "10 Monos on screen, at rest: memory (MB)",
       "max": 330,
       "floor": 15,
-      "enforce": false
+      "enforce": true
     },
     "ten_monos_reply.main_pct": {
       "label": "10 Monos on screen, reply streaming: main thread busy (%)",
       "max": 15,
       "floor": 1.5,
-      "enforce": false
+      "enforce": true
     },
     "ten_monos_reply.draw_max_ms": {
       "label": "10 Monos on screen, reply streaming: slowest draw (ms)",
       "max": 16,
       "floor": 2,
-      "enforce": false
+      "enforce": true
     }
   }
 }
