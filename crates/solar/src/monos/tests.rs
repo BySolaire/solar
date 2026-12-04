@@ -2911,6 +2911,16 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
             )
         })
         .unwrap();
+    // Open sidebar: an 8 pt disc on the avatar's corner, 2 pt past it, and
+    // at least 4 pt short of the name, whose axis does not move (DC).
+    let row: &'static str = Box::leak(format!("mono-rail-{}", s.id).into_boxed_str());
+    let row = visual.debug_bounds(row).unwrap();
+    let disc = visual.debug_bounds("waiting-badge-disc").unwrap();
+    let avatar_left = row.left() + gpui::px(8.);
+    let name_left = avatar_left + gpui::px(16. + 8.);
+    assert_eq!(disc.size, gpui::size(gpui::px(8.), gpui::px(8.)));
+    assert_eq!(disc.right(), avatar_left + gpui::px(18.));
+    assert!(name_left - disc.right() >= gpui::px(4.));
     // Folded, the waiting Mono keeps the rail's one tile; its badge sits on
     // the avatar's corner, as in the open sidebar (lot E, N1).
     s.window

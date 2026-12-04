@@ -1417,6 +1417,9 @@ impl Monos {
                 let options = id.clone();
                 let context = id.clone();
                 let drag = id.clone();
+                // Rows other than the open one rest dimmed, but not the
+                // waiting badge (its contrast holds, DC).
+                let dim = if active { 1. } else { 0.65 };
                 let slot = self.rail_bounds[&id].clone();
                 div()
                     .id(SharedString::from(format!("mono-rail-{id}")))
@@ -1437,19 +1440,28 @@ impl Monos {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .opacity(if active { 1. } else { 0.65 })
                     .when(active, |d| d.bg(content(0.1)))
-                    .hover(|s| s.bg(content(0.08)).opacity(1.))
+                    .hover(|s| s.bg(content(0.08)))
                     .child(
                         div()
                             .size(px(16.))
                             .relative()
                             .flex_shrink_0()
-                            .child(self.list_avatar(&mono, state, 16.))
+                            .child(
+                                div()
+                                    .size_full()
+                                    .opacity(dim)
+                                    .group_hover("mono-rail-row", |s| s.opacity(1.))
+                                    .child(self.list_avatar(&mono, state, 16.)),
+                            )
                             // Waiting: a badge on the avatar's corner, so the
-                            // name keeps its axis (lot E, F09).
+                            // name keeps its axis (lot E, F09), never dimmed.
                             .when(state == "needs-you" && !original, |d| {
-                                d.child(avatar::waiting_badge())
+                                d.child(avatar::waiting_badge(avatar::BadgeCutout {
+                                    base: crate::theme::sidebar_backdrop(),
+                                    tint: active.then(|| content(0.1)),
+                                    hover: Some(("mono-rail-row".into(), content(0.08))),
+                                }))
                             })
                             .when(original, |d| {
                                 d.child(
@@ -1477,8 +1489,10 @@ impl Monos {
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
+                                .opacity(dim)
                                 .when(unread > 0, |d| d.pr(px(24.)))
-                                .group_hover("mono-rail-row", |s| s.pr(px(24.)))
+                                // One group style: a second would replace it.
+                                .group_hover("mono-rail-row", |s| s.pr(px(24.)).opacity(1.))
                                 .text_size(px(14.))
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .child(mono.label()),
@@ -1494,6 +1508,7 @@ impl Monos {
                                 .flex()
                                 .items_center()
                                 .justify_center()
+                                .opacity(dim)
                                 .group_hover("mono-rail-row", |s| s.invisible())
                                 .child(
                                     div()

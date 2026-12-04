@@ -64,12 +64,22 @@ use std::{
 // this width the empty session drops its title.
 const COMPOSER_COLUMN: f32 = COLUMN;
 const COMPOSER_RADIUS: f32 = geometry::RADIUS_POPOVER;
-/// One axis on each side of the field (QA finition): the chips' edge, the
-/// text and the line below's first icon on the left; Send's face and the
-/// context ring on the right. Its nested radius is the controls' (12 - 8 = 4).
+/// The chips' and Send's inset in the field: their nested radius is the
+/// controls' (12 - 8 = 4). Chips have no fill at rest; the one that shows
+/// on hover, focus or while open overhangs the ink axis by its padding.
 pub(crate) const COMPOSER_INSET: f32 = 8.;
 const _: () =
     assert!(geometry::inner_radius(COMPOSER_RADIUS, COMPOSER_INSET) == geometry::RADIUS_CONTROL);
+/// Where the ink starts in a 16 pt glyph of the 24 grid stroked 1.75 wide:
+/// the plus's bar at x = 5, the folder's side at x = 2, less half a stroke.
+const PLUS_INK: f32 = (5. - geometry::ICON_STROKE / 2.) * geometry::ICON / 24.;
+const FOLDER_INK: f32 = (2. - geometry::ICON_STROKE / 2.) * geometry::ICON / 24.;
+/// The field's left axis, through the ink (DC, finition lot E): the "+"
+/// glyph in its 24 pt button, the text, and the folder icon below.
+pub(crate) const COMPOSER_AXIS: f32 =
+    COMPOSER_INSET + (geometry::ICON_BUTTON - geometry::ICON) / 2. + PLUS_INK;
+/// The text's and the folder icon's boxes, whose ink starts on the axis.
+pub(crate) const COMPOSER_TEXT_X: f32 = COMPOSER_AXIS - FOLDER_INK;
 // RUNTIME_MODE_LABEL and RUNTIME_MODE_HINT from the React session model,
 // with AccessPicker's icons; Full access is amber.
 const ACCESS_MODES: &[(&str, &str, &str, &str)] = &[
@@ -2956,7 +2966,7 @@ impl Conversation {
                     .child(
                         div()
                             .debug_selector(|| "composer-text".into())
-                            .px(px(COMPOSER_INSET))
+                            .px(px(COMPOSER_TEXT_X))
                             .pt(px(10.))
                             .pb(px(14.))
                             .child(self.completion.clone()),
@@ -2979,6 +2989,10 @@ impl Conversation {
                                     .group("composer-add")
                                     .relative()
                                     .aria_expanded(self.menu_is(ComposerMenu::Add))
+                                    .focus_visible(|s| {
+                                        s.border_color(crate::theme::focus_ring())
+                                            .bg(content(geometry::ICON_BUTTON_HOVER))
+                                    })
                                     .when(self.menu_is(ComposerMenu::Add), |d| {
                                         d.bg(content(geometry::ICON_BUTTON_PRESSED))
                                     })
@@ -3018,6 +3032,9 @@ impl Conversation {
                                             ))
                                             .child(self.model_anchor.probe())
                                             .aria_expanded(self.menu_is(ComposerMenu::Model) || self.menu_is(ComposerMenu::Recent) || self.mono_ui.models.is_some())
+                                            .when(self.menu_is(ComposerMenu::Model) || self.menu_is(ComposerMenu::Recent) || self.mono_ui.models.is_some(), |d| {
+                                                d.bg(content(geometry::ICON_BUTTON_PRESSED))
+                                            })
                                             .on_click(cx.listener(|this, _, window, cx| {
                                                 this.toggle_menu(ComposerMenu::Model, window, cx)
                                             }))
@@ -3053,6 +3070,9 @@ impl Conversation {
                                                 self.settings.access.label()
                                             ))
                                             .aria_expanded(self.menu_is(ComposerMenu::Access))
+                                            .when(self.menu_is(ComposerMenu::Access), |d| {
+                                                d.bg(content(geometry::ICON_BUTTON_PRESSED))
+                                            })
                                             .child(self.access_anchor.probe())
                                             .on_click(cx.listener(|this, _, window, cx| {
                                                 this.toggle_menu(ComposerMenu::Access, window, cx)
@@ -3180,7 +3200,10 @@ impl Conversation {
             .gap(px(10.))
             .pt(px(6.))
             // Outside the field's hairline: one more point to its axes.
-            .px(px(COMPOSER_INSET + geometry::HAIRLINE))
+            // Outside the field's hairline: one more point to its axes. The
+            // folder's ink on the left one, the ring on Send's.
+            .pl(px(COMPOSER_TEXT_X + geometry::HAIRLINE))
+            .pr(px(COMPOSER_INSET + geometry::HAIRLINE))
             .child(workspace)
             .when_some(branch, |d, branch| {
                 let detached = !new && self.git.as_ref().is_some_and(|s| s.detached);
@@ -3708,14 +3731,23 @@ mod composer_motion_tests {
                     assert_eq!(field.top() - top, px(10.));
                     assert_eq!(toolbar.top() - field.bottom(), px(14.));
                     assert_eq!(field.size.height, px(66.));
-                    // One axis on each side (QA finition): chips, text and
-                    // the line below's icon; Send's face and the ring.
-                    let left = composer.left() + px(1. + COMPOSER_INSET);
+                    // One axis on each side, through the ink (DC, finition):
+                    // the "+" glyph, the text and the folder icon below on
+                    // the left; Send's face and the ring on the right. The
+                    // "+" button's box keeps the 8 pt inset (R4).
+                    let inside = composer.left() + px(1.);
                     let right = composer.right() - px(1. + COMPOSER_INSET);
-                    assert_eq!(field.left(), left);
-                    assert_eq!(visual.debug_bounds("composer-add").unwrap().left(), left);
+                    let add = visual.debug_bounds("composer-add").unwrap();
+                    assert_eq!(add.left(), inside + px(COMPOSER_INSET));
+                    let plus_ink = add.left() + px(4. + PLUS_INK);
+                    assert_eq!(plus_ink, inside + px(COMPOSER_AXIS));
+                    assert_eq!(field.left(), inside + px(COMPOSER_TEXT_X));
                     let workspace = visual.debug_bounds("composer-workspace").unwrap();
-                    assert_eq!(workspace.left() + px(6.), left, "the folder icon");
+                    assert_eq!(
+                        workspace.left() + px(6. + FOLDER_INK),
+                        plus_ink,
+                        "the folder's ink"
+                    );
                     assert_eq!(visual.debug_bounds("send-or-stop").unwrap().right(), right);
                     if let Some(ring) = visual.debug_bounds("context-meter") {
                         assert_eq!(ring.right(), right);
@@ -4015,15 +4047,15 @@ fn tool_pill(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div>
         .flex()
         .items_center()
         .gap_1()
-        // Solar's composer chips sit borderless on the graphite field and
-        // only light up under the pointer.
-        .bg(if crate::theme::solar() {
-            gpui::transparent_black()
-        } else {
-            content(0.1)
-        })
+        // No fill at rest, in either theme (DC, finition lot E): the chips
+        // light up under the pointer, with the keyboard's focus and while
+        // their menu is open, as the icon buttons do.
         .text_color(content(1.))
-        .hover(|s| s.bg(content(if crate::theme::solar() { 0.13 } else { 0.15 })))
+        .hover(|s| s.bg(content(geometry::ICON_BUTTON_HOVER)))
+        .focus_visible(|s| {
+            s.border_color(crate::theme::focus_ring())
+                .bg(content(geometry::ICON_BUTTON_HOVER))
+        })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
 /// `[data-composer-box]::before`: the frosted (or, in light themes, solid)

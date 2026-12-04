@@ -116,6 +116,7 @@ impl Monos {
                     let waiting = state == "needs-you";
                     let id = mono.id.clone();
                     let context = mono.id.clone();
+                    let tile_group: SharedString = format!("rail-tile-{id}").into();
                     let focus = self
                         .icon_rail_focus
                         .entry(mono.id.clone())
@@ -144,6 +145,7 @@ impl Monos {
                             })
                         })
                         .cursor_pointer()
+                        .group(tile_group.clone())
                         // One tile for every Mono; waiting adds a badge on the
                         // avatar's corner, as in the open sidebar (lot E, N1).
                         .size(px(geometry::RAIL_TILE))
@@ -164,8 +166,13 @@ impl Monos {
                                 .child(self.list_avatar(&mono, state, 16.))
                                 .when(waiting, |d| {
                                     d.child(
-                                        avatar::waiting_badge()
-                                            .debug_selector(|| "rail-waiting-badge".into()),
+                                        avatar::waiting_badge(avatar::BadgeCutout {
+                                            base: crate::theme::sidebar_backdrop(),
+                                            tint: active.then(|| content(0.1)),
+                                            hover: (!active)
+                                                .then(|| (tile_group.clone(), content(0.08))),
+                                        })
+                                        .debug_selector(|| "rail-waiting-badge".into()),
                                     )
                                 }),
                         )

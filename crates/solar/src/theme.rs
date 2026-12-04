@@ -806,6 +806,13 @@ pub(crate) fn rail_color() -> Hsla {
 pub(crate) fn inset_chrome_wash() -> Hsla {
     content(0.05)
 }
+/// The sidebar's fill as one opaque colour, for what must match it (a
+/// badge's cutout): the shell washed like the inset chrome.
+pub(crate) fn sidebar_backdrop() -> Hsla {
+    let mut fill = shell_fill();
+    fill.a = 1.;
+    fill.blend(inset_chrome_wash())
+}
 pub(crate) fn inset_pane_fill() -> Hsla {
     TOKENS
         .with(|tokens| tokens.borrow().as_ref().map(|t| t.inset_pane))
