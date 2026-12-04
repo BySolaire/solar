@@ -1994,7 +1994,7 @@ impl TranscriptView {
                                         let radius = if bounds.size.height <= px(37.) {
                                             f32::from(bounds.size.height) * 0.5
                                         } else {
-                                            12.
+                                            geometry::RADIUS_POPOVER
                                         };
                                         window.paint_quad(
                                             gpui::fill(bounds, user_bubble_fill())
@@ -5325,7 +5325,7 @@ impl TranscriptView {
                                             if first && last && bounds.size.height <= px(37.) {
                                                 f32::from(bounds.size.height) * 0.5
                                             } else {
-                                                12.
+                                                geometry::RADIUS_POPOVER
                                             };
                                         let corners = gpui::Corners {
                                             top_left: px(if first { radius } else { 0. }),
@@ -5407,7 +5407,7 @@ impl TranscriptView {
                                 let radius = if last && bounds.size.height <= px(37.) {
                                     f32::from(bounds.size.height) * 0.5
                                 } else {
-                                    12.
+                                    geometry::RADIUS_POPOVER
                                 };
                                 let bottom = px(if last { radius } else { 0. });
                                 let corners = gpui::Corners {
@@ -6025,28 +6025,34 @@ impl Render for TranscriptView {
                                     }
                                 })
                                 .child(
+                                    // The icon button's template, 24 R4, on
+                                    // its frosted fill (lot E, M1); the fill
+                                    // lies under the button so its hover shows.
                                     div()
-                                        .id("jump-to-bottom")
-                                        .child(self.jump_anchor.probe())
-                                        .role(Role::Button)
-                                        .aria_label("Scroll to bottom")
                                         .relative()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .size(px(30.))
-                                        .rounded_full()
-                                        .border_1()
-                                        .border_color(content(0.1))
-                                        .text_color(content(0.7))
-                                        .hover(|s| s.text_color(content(1.)).bg(content(0.04)))
-                                        .child(floating_surface())
-                                        .child(icon("chevron-down", geometry::ICON))
-                                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
-                                            cx.stop_propagation()
-                                        })
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| this.jump_to_bottom(cx)),
+                                        .flex_shrink_0()
+                                        .size(px(geometry::ICON_BUTTON))
+                                        .child(floating_button_surface())
+                                        .child(
+                                            icon_button_frame("jump-to-bottom")
+                                                .debug_selector(|| "jump-to-bottom".into())
+                                                .child(self.jump_anchor.probe())
+                                                .aria_label("Scroll to bottom")
+                                                .relative()
+                                                .group("jump-to-bottom")
+                                                .child(
+                                                    icon("chevron-down", geometry::ICON)
+                                                        .group_hover("jump-to-bottom", |s| {
+                                                            s.text_color(content(1.))
+                                                        }),
+                                                )
+                                                .on_mouse_down(
+                                                    gpui::MouseButton::Left,
+                                                    |_, _, cx| cx.stop_propagation(),
+                                                )
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.jump_to_bottom(cx)
+                                                })),
                                         ),
                                 ),
                         ),
@@ -6057,10 +6063,17 @@ impl Render for TranscriptView {
 
 /// The frosted fill behind the round controls floating over the transcript.
 pub(crate) fn floating_surface() -> impl IntoElement {
+    frosted(None)
+}
+/// The same fill on the icon button's corner (lot E, M1).
+fn floating_button_surface() -> impl IntoElement {
+    frosted(Some(geometry::ICON_BUTTON_RADIUS))
+}
+fn frosted(corner: Option<f32>) -> impl IntoElement {
     canvas(
         |_, _, _| {},
-        |bounds, _, window, _| {
-            let radius = bounds.size.height / 2.;
+        move |bounds, _, window, _| {
+            let radius = corner.map_or(bounds.size.height / 2., px);
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             window.paint_quad(
                 gpui::fill(bounds, content(0.04))

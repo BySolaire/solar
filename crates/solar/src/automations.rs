@@ -136,6 +136,8 @@ pub(crate) struct Automations {
     project_picker: Option<Entity<ProjectPicker>>,
     picker_subscription: Option<Subscription>,
     project_anchor: AnchorSlot,
+    /// The example grid's width: two columns only where both cards fit.
+    gallery_width: AnchorSlot,
     model_anchor: AnchorSlot,
     trigger_anchor: AnchorSlot,
     trigger_menu: Option<Entity<trigger_menu::TriggerMenu>>,
@@ -190,6 +192,7 @@ impl Automations {
             project_picker: None,
             picker_subscription: None,
             project_anchor: AnchorSlot::default(),
+            gallery_width: AnchorSlot::default(),
             model_anchor: AnchorSlot::default(),
             trigger_anchor: AnchorSlot::default(),
             trigger_menu: None,

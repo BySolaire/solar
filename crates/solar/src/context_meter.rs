@@ -46,10 +46,8 @@ pub(crate) fn ring(ratio: f32) -> impl IntoElement {
                         ] {
                             let p = center
                                 + point(px(6. * angle.cos() - 1.), px(6. * angle.sin() - 1.));
-                            window.paint_quad(
-                                fill(Bounds::new(p, size(px(2.), px(2.))), stroke)
-                                    .corner_radii(px(1.)),
-                            );
+                            let dot = Bounds::new(p, size(px(2.), px(2.)));
+                            window.paint_quad(fill(dot, stroke).corner_radii(dot.size.width / 2.));
                         }
                     }
                 }

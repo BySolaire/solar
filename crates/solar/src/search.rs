@@ -439,16 +439,21 @@ fn empty_state() -> AnyElement {
                                                 ((x / 144.).powi(2) + (y / 96.).powi(2)).sqrt();
                                             let alpha =
                                                 0.14 * ((0.76 - radius) / 0.58).clamp(0., 1.);
+                                            // A round 3 pt dot.
+                                            const DOT: f32 = 3.;
                                             window.paint_quad(
                                                 fill(
                                                     Bounds::new(
                                                         bounds.center()
-                                                            + point(px(x - 1.5), px(y - 1.5)),
-                                                        size(px(3.), px(3.)),
+                                                            + point(
+                                                                px(x - DOT / 2.),
+                                                                px(y - DOT / 2.),
+                                                            ),
+                                                        size(px(DOT), px(DOT)),
                                                     ),
                                                     content(alpha),
                                                 )
-                                                .corner_radii(px(1.5)),
+                                                .corner_radii(px(DOT / 2.)),
                                             );
                                         }
                                     }

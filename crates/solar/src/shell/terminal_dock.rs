@@ -910,15 +910,21 @@ impl Shell {
                         .flex()
                         .flex_shrink_0()
                         .items_center()
-                        .gap(px(2.))
-                        .pr(px(6.))
+                        // The title bar's gap and right axis (lot E, M2).
+                        .gap(px(super::CORNER_CONTROL_GAP))
+                        .pr(px(super::TITLE_INSET_RIGHT))
                         .child(
-                            icon_button("new-terminal", NEW_TERMINAL_LABEL, "plus").on_click(
-                                cx.listener(|this, _, window, cx| this.new_terminal(window, cx)),
-                            ),
+                            icon_button("new-terminal", NEW_TERMINAL_LABEL, "plus")
+                                .debug_selector(|| "terminal-header-new".into())
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| {
+                                        this.new_terminal(window, cx)
+                                    }),
+                                ),
                         )
                         .child(
-                            icon_button("move-terminal", "Move Terminal", side)
+                            icon_button("move-terminal", "Move terminal", side)
+                                .debug_selector(|| "terminal-header-move".into())
                                 .child(move_anchor.probe())
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     // ExplorerMenu hangs from the button's bottom-left corner.
@@ -936,9 +942,11 @@ impl Shell {
                                 })),
                         )
                         .child(
-                            icon_button("hide-terminal", HIDE_TERMINAL_LABEL, hide).on_click(
-                                cx.listener(|this, _, window, cx| this.toggle_terminal(window, cx)),
-                            ),
+                            icon_button("hide-terminal", HIDE_TERMINAL_LABEL, hide)
+                                .debug_selector(|| "terminal-header-hide".into())
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.toggle_terminal(window, cx)
+                                })),
                         ),
                 )
             })
@@ -1145,14 +1153,14 @@ pub(super) fn footer_separator() -> gpui::Div {
         .bg(content(0.12))
 }
 const NEW_TERMINAL_LABEL: &str = if cfg!(target_os = "macos") {
-    "New Terminal (⌘`)"
+    "New terminal (⌘`)"
 } else {
-    "New Terminal (Ctrl+`)"
+    "New terminal (Ctrl+`)"
 };
 const HIDE_TERMINAL_LABEL: &str = if cfg!(target_os = "macos") {
-    "Hide Terminal (⌘J)"
+    "Hide terminal (⌘J)"
 } else {
-    "Hide Terminal (Ctrl+J)"
+    "Hide terminal (Ctrl+J)"
 };
 
 #[cfg(test)]
@@ -1218,6 +1226,36 @@ mod tests {
         let visual = &mut gpui::VisualTestContext::from_window(window.into(), cx);
         visual.run_until_parked();
         assert!(visual.debug_bounds("footer-terminal").is_some());
+    }
+
+    #[gpui::test]
+    fn the_terminal_header_ends_on_the_title_bar_axis(cx: &mut gpui::TestAppContext) {
+        let (window, _, _) = crate::shell::tests::window(cx);
+        window
+            .update(cx, |shell, window, cx| {
+                cx.set_reduce_motion(true);
+                // The fresh-install frame, where the dock meets the window's
+                // edge; in the rounded frame it keeps the inset from its card.
+                shell.workspace.classic_layout = false;
+                shell.workspace.new_layout_boxy = true;
+                shell.layout_changed(cx);
+                shell.workspace.preferences.set_terminal_placement("bottom");
+                shell.apply_preferences(cx);
+                shell.toggle_terminal(window, cx);
+                assert!(shell.workspace.docks[&shell.workspace.project].open);
+            })
+            .unwrap();
+        let visual = &mut gpui::VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        let new = visual.debug_bounds("terminal-header-new").unwrap();
+        let moved = visual.debug_bounds("terminal-header-move").unwrap();
+        let hide = visual.debug_bounds("terminal-header-hide").unwrap();
+        let gap = px(super::super::CORNER_CONTROL_GAP);
+        assert_eq!(moved.left() - new.right(), gap);
+        assert_eq!(hide.left() - moved.right(), gap);
+        // The title bar's last control and the header's end on one axis.
+        let toggle = visual.debug_bounds("toggle-right-panel").unwrap();
+        assert_eq!(hide.right(), toggle.right(), "{hide:?} under {toggle:?}");
     }
 
     #[test]

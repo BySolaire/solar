@@ -34,14 +34,14 @@ const MAX_BAR: f32 = 36.;
 /// Gap between bars of one group.
 const BAR_GAP: f32 = 3.;
 /// Rounded end of a bar, at most half its width.
-const BAR_RADIUS: f32 = 4.;
+const BAR_RADIUS: f32 = crate::geometry::RADIUS_CONTROL;
 /// Areas fade continuously from under their line to the axis.
 const AREA_TOP: f32 = 0.42;
 const AREA_BOTTOM: f32 = 0.04;
 /// Heatmap and calendar cells: 12pt rounded squares on a 15pt pitch.
 pub(crate) const CELL_SIDE: f32 = 12.;
 pub(crate) const CELL_PITCH: f32 = 15.;
-pub(crate) const CELL_RADIUS: f32 = 3.;
+pub(crate) const CELL_RADIUS: f32 = crate::geometry::RADIUS_CONTROL;
 /// An empty cell's outline, thick enough to survive antialiasing.
 pub(crate) const CELL_EDGE: f32 = 1.5;
 
@@ -1272,7 +1272,7 @@ mod tests {
         // The calendar's geometry from the board: 12pt cells, 15pt pitch.
         assert_eq!(
             (CELL_SIDE, CELL_PITCH, CELL_RADIUS, CELL_EDGE),
-            (12., 15., 3., 1.5)
+            (12., 15., crate::geometry::RADIUS_CONTROL, 1.5)
         );
     }
 }

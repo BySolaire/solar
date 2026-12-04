@@ -450,7 +450,7 @@ impl Render for ImageLightbox {
                                 #[cfg(any(target_os = "macos", target_os = "windows"))]
                                 window.paint_quad(
                                     gpui::fill(bounds, gpui::transparent_black())
-                                        .corner_radii(px(18.))
+                                        .corner_radii(bounds.size.height / 2.)
                                         .border_color(gpui::backdrop_blur_marker(
                                             12. * window.scale_factor(),
                                         )),

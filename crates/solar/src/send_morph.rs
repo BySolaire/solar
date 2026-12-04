@@ -19,7 +19,7 @@ const RADIUS: f32 = geometry::ICON_BUTTON_RADIUS;
 /// The collapsed square, and the glyph's slot inside the pill.
 const SQUARE: f32 = geometry::ICON_BUTTON;
 /// The stop mark's corner: part of the glyph, not a control.
-const STOP_RADIUS: f32 = 2.;
+const STOP_RADIUS: f32 = geometry::RADIUS_MARK;
 /// The focus outline's offset from the face: the padding plus its border.
 const FOCUS_OFFSET: f32 = 2.;
 const GLYPH: f32 = geometry::ICON;

@@ -1,5 +1,10 @@
 use super::*;
 
+/// Narrowest an example card gets before the grid drops to one column: its
+/// padding, its 36 pt mark and a readable line of text (lot E, C6).
+const CARD_MIN_WIDTH: f32 = 240.;
+const CARD_GAP: f32 = 12.;
+
 impl Automations {
     pub(super) fn render_gallery(&self, cx: &mut Context<Self>) -> AnyElement {
         let categories = [
@@ -13,6 +18,7 @@ impl Automations {
         let mut cards = vec![
             div()
                 .id("automation-scratch")
+                .debug_selector(|| "automation-scratch".into())
                 .role(Role::Button)
                 .aria_label("Start from scratch")
                 .min_h(px(148.))
@@ -85,6 +91,10 @@ impl Automations {
             cards.push(
                 div()
                     .id(SharedString::from(format!("template-{}", template.id)))
+                    .debug_selector({
+                        let id = template.id.clone();
+                        move || format!("template-{id}")
+                    })
                     .role(Role::Button)
                     .aria_label(template.name.clone())
                     .min_h(px(148.))
@@ -152,17 +162,53 @@ impl Automations {
                     .into_any_element(),
             );
         }
-        // CSS's two-column card grid, with the same 1024px content cap.
-        let mut grid = div().flex().flex_col().gap(px(12.));
+        // CSS's two-column card grid, with the same 1024px content cap; one
+        // column where two cards would squeeze their text (lot E, C6).
+        let two = self
+            .gallery_width
+            .get()
+            .is_none_or(|b| f32::from(b.size.width) >= 2. * CARD_MIN_WIDTH + CARD_GAP);
+        let mut grid = div()
+            .id("automation-gallery-grid")
+            .debug_selector(|| "automation-gallery-grid".into())
+            .relative()
+            .flex()
+            .flex_col()
+            .gap(px(CARD_GAP))
+            .child({
+                // Measures the grid; crossing the two-column width re-renders
+                // this view (a window refresh alone reuses its cached frame).
+                let slot = self.gallery_width.clone();
+                let view = cx.entity().downgrade();
+                gpui::canvas(
+                    move |bounds, _, cx| {
+                        let fits = |b: gpui::Bounds<gpui::Pixels>| {
+                            f32::from(b.size.width) >= 2. * CARD_MIN_WIDTH + CARD_GAP
+                        };
+                        let changed = slot.get().is_none_or(|old| fits(old) != fits(bounds));
+                        slot.set(Some(bounds));
+                        if changed {
+                            view.update(cx, |_, cx| cx.notify()).ok();
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+            });
         let mut iter = cards.into_iter();
         while let Some(left) = iter.next() {
-            let right = iter.next();
+            let right = if two { iter.next() } else { None };
             grid = grid.child(
                 div()
                     .flex()
-                    .gap(px(12.))
-                    .child(div().flex_1().min_w_0().child(left))
-                    .child(div().flex_1().min_w_0().children(right)),
+                    .gap(px(CARD_GAP))
+                    .child(div().flex_1().min_w_0().flex().flex_col().child(left))
+                    .when(two, |d| {
+                        d.child(div().flex_1().min_w_0().flex().flex_col().children(right))
+                    }),
             );
         }
         div()

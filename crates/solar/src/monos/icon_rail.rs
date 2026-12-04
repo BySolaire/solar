@@ -144,11 +144,9 @@ impl Monos {
                             })
                         })
                         .cursor_pointer()
-                        // Waiting: the avatar, 2 pt, the marker, in a 54 pt
-                        // wide case (validated mock-up).
-                        .h(px(32.))
-                        .w(px(if waiting { 54. } else { 32. }))
-                        .gap(px(2.))
+                        // One tile for every Mono; waiting adds a badge on the
+                        // avatar's corner, as in the open sidebar (lot E, N1).
+                        .size(px(geometry::RAIL_TILE))
                         .flex_shrink_0()
                         .rounded_row()
                         .flex()
@@ -159,8 +157,18 @@ impl Monos {
                         .border_1()
                         .border_color(gpui::transparent_black())
                         .focus_visible(|s| s.border_color(content(0.55)))
-                        .child(self.list_avatar(&mono, state, 16.))
-                        .when(waiting, |d| d.child(avatar::waiting_marker()))
+                        .child(
+                            div()
+                                .size(px(16.))
+                                .relative()
+                                .child(self.list_avatar(&mono, state, 16.))
+                                .when(waiting, |d| {
+                                    d.child(
+                                        avatar::waiting_badge()
+                                            .debug_selector(|| "rail-waiting-badge".into()),
+                                    )
+                                }),
+                        )
                         .on_click(
                             cx.listener(move |this, _, w, cx| this.open_to_request(&id, w, cx)),
                         )

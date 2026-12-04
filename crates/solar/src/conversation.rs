@@ -2971,23 +2971,28 @@ impl Conversation {
                             .px(px(COMPOSER_INSET))
                             .pb(px(10.))
                             .child(
-                                tool_pill("composer-add", "Add files or choose a mode")
+                                // The icon button's template, 24 R4, its one
+                                // hover, and a Tab stop (lot E, M1).
+                                keyboard_control(icon_button_frame("composer-add"))
+                                    .debug_selector(|| "composer-add".into())
+                                    .aria_label("Add files or choose a mode")
+                                    .group("composer-add")
+                                    .relative()
                                     .aria_expanded(self.menu_is(ComposerMenu::Add))
-                                    .when(self.menu_is(ComposerMenu::Add), |d| d.bg(content(0.2)))
+                                    .when(self.menu_is(ComposerMenu::Add), |d| {
+                                        d.bg(content(geometry::ICON_BUTTON_PRESSED))
+                                    })
                                     .child(self.add_anchor.probe())
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.toggle_menu(ComposerMenu::Add, window, cx)
                                     }))
-                                    .w(px(26.))
-                                    .justify_center()
-                                    .text_color(content(0.5))
-                                    .child(
-                                        icon("plus", geometry::ICON)
-                                            .text_color(content(0.5))
-                                            .group_hover("composer-add", |s| {
-                                                s.text_color(content(1.))
-                                            }),
-                                    ),
+                                    .child(icon("plus", geometry::ICON).group_hover(
+                                        "composer-add",
+                                        |s| s.text_color(content(1.)),
+                                    )),
                             )
                             .child(
                                 div()
@@ -4093,7 +4098,7 @@ fn send_button(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
 /// The Stop square's corner: part of the glyph, not a container.
-const STOP_GLYPH_RADIUS: f32 = 2.;
+const STOP_GLYPH_RADIUS: f32 = geometry::RADIUS_MARK;
 // GitPickerTrigger: the quiet `h-6` controls in the bar under the box.
 fn bar_trigger(
     id: &'static str,

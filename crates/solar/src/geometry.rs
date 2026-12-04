@@ -72,6 +72,13 @@ pub(crate) const fn inner_radius(outer: f32, inset: f32) -> f32 {
     if r < 0. { 0. } else { r }
 }
 
+/// A solid mark drawn as part of a glyph or a scrollbar (the Stop square, a
+/// diff square, a scrollbar thumb): its corner follows the mark, not a
+/// container's role.
+pub(crate) const RADIUS_MARK: f32 = 2.;
+/// A mark a few points thin (an overview ruler's tick): one hairline.
+pub(crate) const RADIUS_MARK_FINE: f32 = HAIRLINE;
+
 /// A row inside a menu: concentric with the menu's corner.
 pub(crate) const MENU_ROW_RADIUS: f32 = inner_radius(RADIUS_POPOVER, MENU_PADDING);
 /// A popover in a window corner.
@@ -173,6 +180,9 @@ mod tests {
     /// (`rounded_none`) and named geometry pass.
     #[test]
     fn no_literal_radius() {
+        // The git graph's lane curve and commit dot: path geometry, not
+        // corners.
+        const PATH_GEOMETRY: &[&str] = &["SWIMLANE_CURVE_RADIUS", "CIRCLE_RADIUS"];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut found = Vec::new();
         visit(&root, &mut |path, text| {
@@ -217,6 +227,35 @@ mod tests {
                         "" | "_t" | "_b" | "_l" | "_r" | "_tl" | "_tr" | "_bl" | "_br"
                     );
                     if literal || !named_only {
+                        found.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
+                    }
+                }
+                // Painted corners follow the same rule: `corner_radii(px(2.))`
+                // and `Corners::all(px(9.))` name a token (lot E, M4).
+                for call in ["corner_radii(", "Corners::all("] {
+                    for (at, _) in code.match_indices(call) {
+                        let arg = code[at + call.len()..].trim_start();
+                        let arg = arg.strip_prefix("gpui::").unwrap_or(arg);
+                        let literal = arg.strip_prefix("px(").is_some_and(|value| {
+                            value.trim_start().starts_with(|c: char| c.is_ascii_digit())
+                        });
+                        if literal {
+                            found.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
+                        }
+                    }
+                }
+                // So do radius constants: `const …RADIUS: f32 = geometry::…`.
+                if let Some(at) = code.find("const ") {
+                    let rest = &code[at + "const ".len()..];
+                    let name: String = rest
+                        .chars()
+                        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                        .collect();
+                    let literal = rest.split_once('=').is_some_and(|(_, value)| {
+                        value.trim_start().starts_with(|c: char| c.is_ascii_digit())
+                    });
+                    if literal && name.contains("RADIUS") && !PATH_GEOMETRY.contains(&name.as_str())
+                    {
                         found.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
                     }
                 }

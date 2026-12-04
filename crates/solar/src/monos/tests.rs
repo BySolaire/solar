@@ -2911,7 +2911,8 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
             )
         })
         .unwrap();
-    // Folded, the rail widens the waiting Mono's case for its marker.
+    // Folded, the waiting Mono keeps the rail's one tile; its badge sits on
+    // the avatar's corner, as in the open sidebar (lot E, N1).
     s.window
         .update(visual, |shell, w, cx| shell.toggle_sidebar(w, cx))
         .unwrap();
@@ -2919,7 +2920,10 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
     visual.run_until_parked();
     let selector: &'static str = Box::leak(format!("focused-rail-mono-{}", s.id).into_boxed_str());
     let case = visual.debug_bounds(selector).unwrap();
-    assert_eq!(case.size.width, gpui::px(54.));
+    let tile = gpui::px(crate::geometry::RAIL_TILE);
+    assert_eq!(case.size, gpui::size(tile, tile));
+    let badge = visual.debug_bounds("rail-waiting-badge").unwrap();
+    assert!(case.contains(&badge.center()), "the badge is on the tile");
     // Reached by keyboard (a key after focus), its case is named at once,
     // still "Waiting for your input"; focus leaving it hides the tip.
     let focus = s

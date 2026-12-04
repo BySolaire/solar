@@ -1005,3 +1005,42 @@ fn settings_back_and_sidebar_toggle_in_new_layout(cx: &mut TestAppContext) {
 fn settings_back_and_sidebar_toggle_in_original_layout(cx: &mut TestAppContext) {
     assert_settings_navigation(true, cx);
 }
+
+/// The examples' grid keeps two columns only where two cards fit; narrower,
+/// one card per row rather than one letter per line (lot E, C6).
+#[gpui::test]
+fn automation_examples_drop_to_one_column_when_narrow(cx: &mut TestAppContext) {
+    let (window, _) = setup(cx, false, false);
+    window
+        .update(cx, |shell, window, cx| {
+            Surface::Automations.open(shell, window, cx)
+        })
+        .unwrap();
+    let visual = &mut VisualTestContext::from_window(window.into(), cx);
+    let layout = |visual: &mut VisualTestContext| {
+        // One frame measures the grid, the next lays it out.
+        for _ in 0..2 {
+            visual.run_until_parked();
+            visual.refresh().unwrap();
+        }
+        let first = visual.debug_bounds("automation-scratch").unwrap();
+        let second = visual.debug_bounds("template-find-critical-bugs").unwrap();
+        (first, second)
+    };
+    let (first, second) = layout(visual);
+    assert!(
+        (first.top() - second.top()).abs() < px(1.),
+        "two columns when wide"
+    );
+    visual.simulate_resize(gpui::size(px(820.), px(520.)));
+    let (first, second) = layout(visual);
+    let grid = visual.debug_bounds("automation-gallery-grid").unwrap();
+    // Stacked: the second card starts on the first one's left edge, below
+    // it, and spans the grid.
+    assert_eq!(second.left(), first.left(), "one column when narrow");
+    assert!(
+        second.top() > first.top() + px(100.),
+        "{first:?} {second:?}"
+    );
+    assert_eq!(second.size.width, grid.size.width, "cards span the grid");
+}

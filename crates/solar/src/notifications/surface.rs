@@ -28,26 +28,34 @@ pub(crate) fn backdrop(radius: f32) -> impl IntoElement {
 /// mouse: the stack overlaps the title bar, and a click on the card must not
 /// also reach the control under it (it used to press the diff counter).
 pub(crate) fn glass_frame() -> Div {
+    rounded_glass(geometry::RADIUS_POPOVER)
+}
+fn rounded_glass(radius: f32) -> Div {
     div()
         .occlude()
         .relative()
         .w(px(340.))
         .max_w_full()
         .overflow_hidden()
-        .rounded_popover()
+        .rounded(px(radius))
         .border_1()
         .border_color(content(0.1))
         .text_color(content(1.))
         .shadow_lg()
-        .child(backdrop(geometry::RADIUS_POPOVER))
+        .child(backdrop(radius))
 }
 
-/// Shared shell for the compact cards in the top-right notification stack.
+/// Shared shell for the compact cards in the top-right notification stack:
+/// the common solid hairline, no dashed frame (lot E).
 pub(crate) fn toast_frame() -> Div {
-    glass_frame()
+    glass_frame().w_full().bg(content(0.1))
+}
+
+/// A reminder on one row: the row radius, like the sidebar row it points
+/// to (lot E).
+pub(crate) fn row_frame() -> Div {
+    rounded_glass(geometry::RADIUS_ROW)
         .w_full()
-        .border_dashed()
-        .border_color(content(0.2))
         .bg(content(0.1))
 }
 

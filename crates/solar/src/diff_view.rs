@@ -596,7 +596,7 @@ impl DiffView {
                                     ),
                                     content(if active { 0.38 * 0.88 } else { 0.3 * 0.72 }),
                                 )
-                                .corner_radii(px(2.)),
+                                .corner_radii(px(crate::geometry::RADIUS_MARK)),
                             );
                         }
                     },

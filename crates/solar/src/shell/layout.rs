@@ -556,11 +556,11 @@ impl Shell {
                 };
                 self.right_drawn.max(minimum + controls)
             } else {
-                6. + CORNER_BUTTONS_WIDTH + 12. + controls
+                6. + CORNER_BUTTONS_WIDTH + super::TITLE_INSET_RIGHT + controls
             };
         }
         if !self.git.read(cx).available() {
-            return 6. + 24. + 12. + controls;
+            return 6. + 24. + super::TITLE_INSET_RIGHT + controls;
         }
         // The toggle and the compact tool tabs, including the open label's padding.
         let tabs = if self.corner_tabs_shown() {
@@ -568,7 +568,11 @@ impl Shell {
         } else {
             0.
         };
-        6. + tabs + self.diff_stat_room(cx) + CORNER_BUTTONS_WIDTH + 12. + controls
+        6. + tabs
+            + self.diff_stat_room(cx)
+            + CORNER_BUTTONS_WIDTH
+            + super::TITLE_INSET_RIGHT
+            + controls
     }
     fn corner_tabs_shown(&self) -> bool {
         self.workspace.right_panel_open
@@ -588,7 +592,7 @@ impl Shell {
         if !self.git.read(cx).available() {
             return row
                 .pl_1p5()
-                .pr(px(12. + self.window_controls))
+                .pr(px(super::TITLE_INSET_RIGHT + self.window_controls))
                 .child(self.file_search_button(cx))
                 .into_any_element();
         }
@@ -626,7 +630,7 @@ impl Shell {
         }
         let count = tabs.len();
         row.pl_1p5()
-            .pr(px(12. + self.window_controls))
+            .pr(px(super::TITLE_INSET_RIGHT + self.window_controls))
             .when(open, |d| {
                 // Follow the panel's leading edge, reserving enough room for
                 // the controls while the panel is still sliding open.

@@ -1221,7 +1221,7 @@ fn paint_rail(
                         0.30 * 0.72
                     }),
                 )
-                .corner_radii(px(2.)),
+                .corner_radii(px(crate::geometry::RADIUS_MARK)),
             );
         }
         // Exactly one diagnostic per logical line, strongest severity wins.
@@ -1253,7 +1253,7 @@ fn paint_rail(
             } else {
                 rgb(color).into()
             };
-            w.paint_quad(fill(bounds, ink).corner_radii(px(1.)));
+            w.paint_quad(fill(bounds, ink).corner_radii(px(crate::geometry::RADIUS_MARK_FINE)));
             markers.push(MarkerHit {
                 bounds,
                 pos: diagnostic.from,
@@ -1295,7 +1295,7 @@ fn paint_rail(
                         Bounds::new(bounds.origin, size(half, bounds.size.height)),
                         rgb(del),
                     )
-                    .corner_radii(px(1.)),
+                    .corner_radii(px(crate::geometry::RADIUS_MARK_FINE)),
                 );
                 w.paint_quad(
                     fill(
@@ -1305,12 +1305,12 @@ fn paint_rail(
                         ),
                         rgb(add),
                     )
-                    .corner_radii(px(1.)),
+                    .corner_radii(px(crate::geometry::RADIUS_MARK_FINE)),
                 );
             } else {
                 w.paint_quad(
                     fill(bounds, rgb(if change.kind == "del" { del } else { add }))
-                        .corner_radii(px(1.)),
+                        .corner_radii(px(crate::geometry::RADIUS_MARK_FINE)),
                 );
             }
             markers.push(MarkerHit {

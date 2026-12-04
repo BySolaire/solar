@@ -279,18 +279,23 @@ impl ProjectBackground {
     }
 }
 
+/// The artwork inside a hairline-bordered popover-rounded frame: the inset
+/// card and the settings preview (lot E, M4).
+const ARTWORK_RADIUS: f32 =
+    crate::geometry::inner_radius(crate::geometry::RADIUS_POPOVER, crate::geometry::HAIRLINE);
+
 // Round only corners that meet the inset card's perimeter. Split headers,
 // review panes and terminal docks retain their straight interior boundaries.
 #[cfg(any(target_os = "macos", test))]
 fn corners(bounds: Bounds<Pixels>, preview: bool, card: Option<Bounds<Pixels>>) -> Corners<Pixels> {
     if preview {
-        return Corners::all(px(11.));
+        return Corners::all(px(ARTWORK_RADIUS));
     }
     let Some(card) = card else {
         return Corners::default();
     };
     let near = |a: Pixels, b: Pixels| (a - b).abs() <= px(2.);
-    let radius = px(9.)
+    let radius = px(ARTWORK_RADIUS)
         .min(bounds.size.width / 2.)
         .min(bounds.size.height / 2.);
     let left = near(bounds.left(), card.left());
@@ -334,13 +339,11 @@ impl Render for ProjectBackground {
                     .child(img(image).size_full().object_fit(ObjectFit::Cover).when(
                         cfg!(not(target_os = "macos")),
                         |image| {
-                            image.opacity(opacity).rounded(px(if self.preview {
-                                11.
-                            } else if self.clip.is_some() {
-                                9.
-                            } else {
-                                0.
-                            }))
+                            // The preview and the inset card share one frame.
+                            let framed = self.preview || self.clip.is_some();
+                            image
+                                .opacity(opacity)
+                                .when(framed, |image| image.rounded(px(ARTWORK_RADIUS)))
                         },
                     ))
                     .child(self.mask(false, &settings, opacity))
@@ -372,16 +375,19 @@ mod tests {
     fn artwork_rounds_only_the_corners_on_the_card_perimeter() {
         let card = Bounds::new(point(px(20.), px(40.)), size(px(800.), px(600.)));
         let inset = Bounds::new(point(px(21.), px(41.)), size(px(798.), px(598.)));
-        assert_eq!(corners(inset, false, Some(card)), Corners::all(px(9.)));
+        assert_eq!(
+            corners(inset, false, Some(card)),
+            Corners::all(px(ARTWORK_RADIUS))
+        );
         let beside_review = Bounds::new(inset.origin, size(px(400.), inset.size.height));
         let rounded = corners(beside_review, false, Some(card));
-        assert_eq!(rounded.top_left, px(9.));
-        assert_eq!(rounded.bottom_left, px(9.));
+        assert_eq!(rounded.top_left, px(ARTWORK_RADIUS));
+        assert_eq!(rounded.bottom_left, px(ARTWORK_RADIUS));
         assert_eq!(rounded.top_right, px(0.));
         let below_header = Bounds::new(point(px(21.), px(70.)), size(px(798.), px(569.)));
         assert_eq!(corners(below_header, false, Some(card)).top_left, px(0.));
         assert_eq!(corners(inset, false, None), Corners::default());
-        assert_eq!(corners(inset, true, None), Corners::all(px(11.)));
+        assert_eq!(corners(inset, true, None), Corners::all(px(ARTWORK_RADIUS)));
     }
 
     #[gpui::test]

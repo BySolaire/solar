@@ -9,8 +9,8 @@ use gpui::rgb;
 use std::{cell::RefCell, time::Instant};
 
 const SQUARES: usize = 5;
-/// A diff square is a glyph, not a control: its corner follows its 6 pt side.
-const DIFF_SQUARE_RADIUS: f32 = 1.5;
+/// A diff square is a glyph, not a control.
+const DIFF_SQUARE_RADIUS: f32 = geometry::RADIUS_MARK;
 
 #[derive(Default)]
 pub(super) struct ChangesShelf {

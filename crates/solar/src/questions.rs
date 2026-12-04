@@ -760,10 +760,15 @@ pub(crate) struct Overlay {
     /// Bumped whenever the composer hides or returns, restarting its fade.
     flips: u64,
     leaving: Option<(Entity<QuestionCard>, Instant)>,
+    /// The shown card's height, measured as it paints: a card taller than
+    /// the composer raises the slot, so the thread stops above it as it
+    /// does above the composer (lot E, M3).
+    card_height: std::rc::Rc<std::cell::Cell<Option<gpui::Pixels>>>,
 }
 impl Overlay {
     /// Lays `card` over `composer`, which keeps its height so the transcript
-    /// above does not move while the card is open.
+    /// above does not move while the card is open; a taller card raises the
+    /// slot to its own height instead of covering the transcript.
     pub(crate) fn wrap(
         &mut self,
         composer: AnyElement,
@@ -817,9 +822,31 @@ impl Overlay {
                 .into_any_element()
         };
         let layer = || div().absolute().left_0().right_0().bottom_0();
+        if card.is_none() {
+            self.card_height.set(None);
+        }
+        let measured = self.card_height.clone();
+        let view = window.current_view();
+        let probe = canvas(
+            move |bounds, _, cx| {
+                let height = Some(bounds.size.height);
+                if measured.replace(height) != height {
+                    cx.notify(view);
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full();
         div()
             .relative()
             .w_full()
+            .debug_selector(|| "question-overlay".into())
+            .when_some(card.and(self.card_height.get()), |d, height| {
+                d.min_h(height)
+            })
             .child(composer)
             .children(self.leaving.as_ref().map(|(card, _)| {
                 layer()
@@ -833,7 +860,9 @@ impl Overlay {
             }))
             .children(card.map(|card| {
                 layer()
+                    .debug_selector(|| "question-overlay-card".into())
                     .child(card.clone())
+                    .child(probe)
                     .with_animation(
                         ("question-card-in", card.entity_id()),
                         Animation::new(FADE).with_easing(ease_out),
@@ -873,6 +902,63 @@ mod tests {
             description: String::new(),
         }
     }
+    /// A thread over a 40 pt composer, as on a Mono page in a small window.
+    struct Column {
+        overlay: Overlay,
+        card: Entity<QuestionCard>,
+        focus: FocusHandle,
+    }
+    impl Render for Column {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let composer = div().h(px(40.)).into_any_element();
+            let card = self.card.clone();
+            let focus = self.focus.clone();
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(div().debug_selector(|| "thread".into()).flex_1().min_h_0())
+                .child(self.overlay.wrap(composer, Some(&card), &focus, window, cx))
+        }
+    }
+
+    #[gpui::test]
+    fn a_card_taller_than_the_composer_raises_the_thread_s_end(cx: &mut TestAppContext) {
+        let (cards, _, _events) = card(cx);
+        let card = cards.root(cx).unwrap();
+        let window = cx.update(|cx| {
+            cx.open_window(
+                gpui::WindowOptions {
+                    window_bounds: Some(gpui::WindowBounds::Windowed(gpui::Bounds::new(
+                        gpui::point(px(0.), px(0.)),
+                        gpui::size(px(820.), px(520.)),
+                    ))),
+                    ..Default::default()
+                },
+                |_, cx| {
+                    cx.new(|cx| Column {
+                        overlay: Overlay::default(),
+                        card,
+                        focus: cx.focus_handle(),
+                    })
+                },
+            )
+            .unwrap()
+        });
+        let visual = &mut VisualTestContext::from_window(window.into(), cx);
+        // The card measures itself as it paints; the next frame raises the
+        // slot (each bounds read draws a pending frame).
+        for _ in 0..3 {
+            visual.refresh().unwrap();
+            visual.run_until_parked();
+            let _ = visual.debug_bounds("thread");
+        }
+        let thread = visual.debug_bounds("thread").unwrap();
+        let shown = visual.debug_bounds("question-overlay-card").unwrap();
+        assert!(shown.size.height > px(40.), "{shown:?}");
+        assert!(thread.bottom() <= shown.top(), "{thread:?} above {shown:?}");
+    }
+
     fn card(cx: &mut TestAppContext) -> (gpui::WindowHandle<QuestionCard>, Replies, Subscription) {
         cx.update(|cx| cx.set_reduce_motion(true));
         let request = Question {

@@ -224,10 +224,11 @@ pub(super) fn local_day(ms: u64) -> Option<NaiveDate> {
     DateTime::from_timestamp_millis(ms as i64).map(|t| t.with_timezone(&Local).date_naive())
 }
 
-/// Each day is a rounded 12pt cell on a 15pt pitch (visual language board).
+/// Each day is a 12pt cell, control-rounded, on a 15pt pitch (visual
+/// language board; radius by token, lot E).
 const SQUARE: f32 = 12.;
 const PITCH: f32 = 15.;
-const RADIUS: f32 = 3.;
+const RADIUS: f32 = geometry::RADIUS_CONTROL;
 /// An empty day is a neutral 1.5pt outline, no fill.
 const EMPTY_STROKE: f32 = 1.5;
 const GUTTER: f32 = 28.;

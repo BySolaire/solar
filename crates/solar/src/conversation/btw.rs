@@ -16,9 +16,9 @@ const SNAPSHOT_CHARS: usize = 64_000;
 /// BtwSheet's `max-w-4xl`.
 const SHEET_WIDTH: f32 = 896.;
 /// The composer box radius the morph starts and ends on.
-const BOX_RADIUS: f32 = 12.;
+const BOX_RADIUS: f32 = geometry::RADIUS_POPOVER;
 /// `--radius-lg`, the sheet's resting top corners.
-const SHEET_RADIUS: f32 = 8.;
+const SHEET_RADIUS: f32 = geometry::RADIUS_ROW;
 const OPEN_MS: f32 = 360.;
 const CLOSE_MS: f32 = 260.;
 const OPEN_EASE: fx::Ease = (0.22, 1., 0.36, 1.);

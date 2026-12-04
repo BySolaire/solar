@@ -433,7 +433,11 @@ const TAB_CLOSE_MIN_WIDTH: f32 = 72.;
 /// The new-tab button and its leading margin.
 const STRIP_NEW_TAB: f32 = geometry::ICON_BUTTON + 2.;
 const CORNER_TABS_LEAD: f32 = 7.;
+/// Between two title bar controls, and between the terminal header's.
 const CORNER_CONTROL_GAP: f32 = 4.;
+/// From the title bar's last control to the window's edge (before any
+/// window controls); the terminal header ends on the same axis (lot E, M2).
+const TITLE_INSET_RIGHT: f32 = 12.;
 const CORNER_BUTTONS_WIDTH: f32 = 48. + 2. * CORNER_CONTROL_GAP;
 // TitleBar.tsx's labels, with their shortcuts.
 const TOGGLE_SIDEBAR_LABEL: &str = if cfg!(target_os = "macos") {
@@ -5200,7 +5204,7 @@ impl Shell {
                 if !toggle {
                     return d
                         .pl_1p5()
-                        .pr(px(12. + self.window_controls))
+                        .pr(px(TITLE_INSET_RIGHT + self.window_controls))
                         .child(self.file_search_button(cx));
                 }
                 let ink = if panel_off {
@@ -5222,7 +5226,7 @@ impl Shell {
                         } else {
                             6.
                         }))
-                        .pr(px(12. + self.window_controls))
+                        .pr(px(TITLE_INSET_RIGHT + self.window_controls))
                         .when_some(tabs, |d, tabs| {
                             d.child(tabs)
                                 .when(!mono, |d| d.child(titlebar_drag_area().flex_1().min_w_0()))
@@ -5446,10 +5450,10 @@ impl Shell {
                         + controls,
                 )
             } else {
-                6. + self.diff_stat_room(cx) + CORNER_BUTTONS_WIDTH + 12. + controls
+                6. + self.diff_stat_room(cx) + CORNER_BUTTONS_WIDTH + TITLE_INSET_RIGHT + controls
             }
         } else {
-            6. + 24. + 12. + controls
+            6. + 24. + TITLE_INSET_RIGHT + controls
         }
     }
     /// Classic: the strip's room after its tabs, wherever the toggle

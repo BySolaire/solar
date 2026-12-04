@@ -19,8 +19,8 @@ use gpui::{Div, FocusHandle, Stateful};
 /// The rail's width (Direction créative: 56 pt).
 pub(super) const FOCUSED_RAIL_WIDTH: f32 = 56.;
 /// The rail's buttons: 32 pt squares with 8 pt corners.
-const BUTTON: f32 = 32.;
-const BUTTON_RADIUS: f32 = 8.;
+const BUTTON: f32 = geometry::RAIL_TILE;
+const BUTTON_RADIUS: f32 = geometry::RADIUS_ROW;
 
 /// A rail button: the open row's icon and state, in a 32 pt square. Its
 /// hover is a discreet fill, its selection the open row's.
