@@ -928,6 +928,36 @@ fn failed_completion_focus_scrolls_after_moving_between_windows(cx: &mut TestApp
 }
 
 #[gpui::test]
+fn the_floating_panel_is_named_after_its_mono_and_esc_closes_it(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    s.manager
+        .update(cx, |m, cx| m.open_floating(s.id.clone(), cx));
+    cx.run_until_parked();
+    let panel = s.manager.read_with(cx, |m, _| m.floating[0]);
+    let name = s
+        .manager
+        .read_with(cx, |m, _| m.roster.get(&s.id).unwrap().label());
+    let mut floating = gpui::VisualTestContext::from_window(panel, cx);
+    panel
+        .update(&mut floating, |_, w, _| w.activate_window())
+        .unwrap();
+    floating.run_until_parked();
+    floating.refresh().unwrap();
+    assert_eq!(floating.window_title().as_deref(), Some(name.as_str()));
+    assert!(
+        s.manager
+            .read_with(&floating, |m, cx| m.floating_shows(&s.id, cx))
+    );
+    floating.simulate_keystrokes("escape");
+    floating.run_until_parked();
+    assert!(
+        !s.manager
+            .read_with(&floating, |m, cx| m.floating_shows(&s.id, cx)),
+        "Esc closes the panel"
+    );
+}
+
+#[gpui::test]
 fn floating_chat_leaves_the_workspace_selection_alone(cx: &mut TestAppContext) {
     let s = setup(cx);
     let other = cx.update(|cx| {
@@ -2881,7 +2911,8 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
             )
         })
         .unwrap();
-    // Folded, the rail widens the waiting Mono's case for its marker.
+    // Folded, the waiting Mono keeps the rail's one tile; its badge sits on
+    // the avatar's corner, as in the open sidebar (lot E, N1).
     s.window
         .update(visual, |shell, w, cx| shell.toggle_sidebar(w, cx))
         .unwrap();
@@ -2889,7 +2920,10 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
     visual.run_until_parked();
     let selector: &'static str = Box::leak(format!("focused-rail-mono-{}", s.id).into_boxed_str());
     let case = visual.debug_bounds(selector).unwrap();
-    assert_eq!(case.size.width, gpui::px(54.));
+    let tile = gpui::px(crate::geometry::RAIL_TILE);
+    assert_eq!(case.size, gpui::size(tile, tile));
+    let badge = visual.debug_bounds("waiting-marker").unwrap();
+    assert!(case.contains(&badge.center()), "the badge is on the tile");
     // Reached by keyboard (a key after focus), its case is named at once,
     // still "Waiting for your input"; focus leaving it hides the tip.
     let focus = s

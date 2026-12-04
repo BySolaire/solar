@@ -17,6 +17,8 @@ struct Floating {
     shown: bool,
     /// The Mono whose composer last received focus here.
     focused: Option<String>,
+    /// The window's title, the shown Mono's name: VoiceOver's name for it.
+    title: String,
     _observe: Subscription,
 }
 fn hide(window: &mut Window) {
@@ -359,6 +361,11 @@ impl gpui::Render for Floating {
             let c = c.read(cx);
             (c.mono_status().to_owned(), c.busy)
         });
+        let title = mono.as_ref().map(|m| m.label()).unwrap_or_default();
+        if title != self.title {
+            window.set_window_title(&title);
+            self.title = title;
+        }
         let light = is_light();
         div()
             .id("floating-mono")
@@ -366,9 +373,12 @@ impl gpui::Render for Floating {
             .bg(shell_fill())
             .text_color(content(1.))
             .font_family(crate::fonts::UI)
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    this.stop(cx);
+            // Esc closes the panel, as it does any panel; it never stops the
+            // Mono (QA r4): the header's Stop does.
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {
+                    cx.stop_propagation();
+                    this.close(window, cx);
                 }
             }))
             .child(
@@ -616,6 +626,7 @@ impl Monos {
                         selected: id,
                         shown: true,
                         focused: None,
+                        title: String::new(),
                         _observe: observation,
                     }
                 })

@@ -313,7 +313,7 @@ impl Conversation {
         Some(
             div()
                 .debug_selector(|| "composer-attachments".into())
-                .px_3()
+                .px(px(super::COMPOSER_INSET))
                 .pt_3()
                 .flex()
                 .flex_wrap()

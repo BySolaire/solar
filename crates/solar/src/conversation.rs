@@ -63,7 +63,13 @@ use std::{
 // Keep empty and docked composers aligned with the transcript column. Below
 // this width the empty session drops its title.
 const COMPOSER_COLUMN: f32 = COLUMN;
-const COMPOSER_RADIUS: f32 = 12.;
+const COMPOSER_RADIUS: f32 = geometry::RADIUS_POPOVER;
+/// One axis on each side of the field (QA finition): the chips' edge, the
+/// text and the line below's first icon on the left; Send's face and the
+/// context ring on the right. Its nested radius is the controls' (12 - 8 = 4).
+pub(crate) const COMPOSER_INSET: f32 = 8.;
+const _: () =
+    assert!(geometry::inner_radius(COMPOSER_RADIUS, COMPOSER_INSET) == geometry::RADIUS_CONTROL);
 // RUNTIME_MODE_LABEL and RUNTIME_MODE_HINT from the React session model,
 // with AccessPicker's icons; Full access is amber.
 const ACCESS_MODES: &[(&str, &str, &str, &str)] = &[
@@ -2949,7 +2955,8 @@ impl Conversation {
                     .children(self.attachment_chips(cx))
                     .child(
                         div()
-                            .px_3()
+                            .debug_selector(|| "composer-text".into())
+                            .px(px(COMPOSER_INSET))
                             .pt(px(10.))
                             .pb(px(14.))
                             .child(self.completion.clone()),
@@ -2960,7 +2967,8 @@ impl Conversation {
                             .flex()
                             .items_center()
                             .gap_1()
-                            .px_2()
+                            // Send's outline overhangs it: its face ends on the axis.
+                            .px(px(COMPOSER_INSET))
                             .pb(px(10.))
                             .child(
                                 tool_pill("composer-add", "Add files or choose a mode")
@@ -3121,6 +3129,7 @@ impl Conversation {
             // WorkspaceIdentity: a started conversation owns this working copy.
             div()
                 .id("composer-workspace")
+                .debug_selector(|| "composer-workspace".into())
                 .role(Role::Group)
                 .aria_label(format!("Workspace {label}"))
                 .flex_shrink_0()
@@ -3165,7 +3174,8 @@ impl Conversation {
             .items_center()
             .gap(px(10.))
             .pt(px(6.))
-            .px(px(15.))
+            // Outside the field's hairline: one more point to its axes.
+            .px(px(COMPOSER_INSET + geometry::HAIRLINE))
             .child(workspace)
             .when_some(branch, |d, branch| {
                 let detached = !new && self.git.as_ref().is_some_and(|s| s.detached);
@@ -3240,6 +3250,7 @@ impl Conversation {
                         d.child(
                             div()
                                 .id("context-meter")
+                                .debug_selector(|| "context-meter".into())
                                 .role(Role::Image)
                                 .aria_label(format!(
                                     "{headline}{}",
@@ -3692,6 +3703,18 @@ mod composer_motion_tests {
                     assert_eq!(field.top() - top, px(10.));
                     assert_eq!(toolbar.top() - field.bottom(), px(14.));
                     assert_eq!(field.size.height, px(66.));
+                    // One axis on each side (QA finition): chips, text and
+                    // the line below's icon; Send's face and the ring.
+                    let left = composer.left() + px(1. + COMPOSER_INSET);
+                    let right = composer.right() - px(1. + COMPOSER_INSET);
+                    assert_eq!(field.left(), left);
+                    assert_eq!(visual.debug_bounds("composer-add").unwrap().left(), left);
+                    let workspace = visual.debug_bounds("composer-workspace").unwrap();
+                    assert_eq!(workspace.left() + px(6.), left, "the folder icon");
+                    assert_eq!(visual.debug_bounds("send-or-stop").unwrap().right(), right);
+                    if let Some(ring) = visual.debug_bounds("context-meter") {
+                        assert_eq!(ring.right(), right);
+                    }
                     window
                         .update(visual, |_, window, _| {
                             let scale = window.scale_factor();
@@ -4079,6 +4102,7 @@ fn bar_trigger(
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
+        .debug_selector(move || id.into())
         .role(Role::Button)
         .group(id)
         .cursor_pointer()
