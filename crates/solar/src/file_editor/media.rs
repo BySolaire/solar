@@ -293,7 +293,7 @@ impl MediaPreview {
         let menu = cx.new(|cx| {
             Menu::new(
                 "Image actions",
-                vec![MenuAction::new("copy", "Copy Original File").into()],
+                vec![MenuAction::new("copy", "Copy original file").into()],
                 window,
                 cx,
             )

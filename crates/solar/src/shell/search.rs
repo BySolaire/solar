@@ -112,7 +112,7 @@ impl Shell {
                         .id("close-search-tab")
                         .debug_selector(|| "close-search-tab".into())
                         .role(Role::Button)
-                        .aria_label("Close Search")
+                        .aria_label("Close search")
                         .absolute()
                         .right_1()
                         .top(px(8.))

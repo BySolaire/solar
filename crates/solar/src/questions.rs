@@ -428,7 +428,7 @@ impl QuestionCard {
             })
             .into_any_element()
     }
-    fn header_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn header_controls(&self, has_focus: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let total = self.request.items.len();
         let step = self.step;
         let countdown = self.request.auto_resolve_at.map(|deadline| {
@@ -450,6 +450,18 @@ impl QuestionCard {
             .text_color(content(0.45))
             .when_some(countdown, |d, text| {
                 d.child(div().mr(px(6.)).text_size(px(11.)).child(text))
+            })
+            // The way to it, shown while the keyboard is elsewhere, as on
+            // the permission card (m2).
+            .when(!has_focus, |d| {
+                d.child(
+                    div()
+                        .debug_selector(|| "question-keys".into())
+                        .mr(px(6.))
+                        .text_size(px(11.))
+                        .text_color(content(0.5))
+                        .child(crate::typing::ANSWER_LABEL),
+                )
             })
             .when(total > 1, |d| {
                 d.child(
@@ -692,6 +704,7 @@ impl Render for QuestionCard {
                 )
         });
         let (fill, blur) = (composer_fill(), composer_blur());
+        let has_focus = self.focus.contains_focused(window, cx);
         div()
             .id("provider-question")
             .key_context("QuestionCard")
@@ -699,6 +712,9 @@ impl Render for QuestionCard {
             .on_key_down(cx.listener(Self::key))
             .role(Role::Group)
             .aria_label(self.notification_label().to_owned())
+            .when(!has_focus, |d| {
+                d.aria_keyshortcuts(crate::typing::ANSWER_KEYSHORTCUTS)
+            })
             .relative()
             .w_full()
             .rounded_popover()
@@ -747,7 +763,7 @@ impl Render for QuestionCard {
                     .children(leaving)
                     .child(page),
             )
-            .child(self.header_controls(cx))
+            .child(self.header_controls(has_focus, cx))
             .child(self.footer(window, cx))
     }
 }
@@ -957,6 +973,51 @@ mod tests {
         let shown = visual.debug_bounds("question-overlay-card").unwrap();
         assert!(shown.size.height > px(40.), "{shown:?}");
         assert!(thread.bottom() <= shown.top(), "{thread:?} above {shown:?}");
+    }
+
+    #[gpui::test]
+    fn the_card_shows_its_shortcut_only_without_the_keyboard(cx: &mut TestAppContext) {
+        let (cards, _, _events) = card(cx);
+        let card = cards.root(cx).unwrap();
+        let window = cx.update(|cx| {
+            cx.open_window(Default::default(), |_, cx| {
+                cx.new(|cx| Column {
+                    overlay: Overlay::default(),
+                    card,
+                    focus: cx.focus_handle(),
+                })
+            })
+            .unwrap()
+        });
+        let visual = &mut VisualTestContext::from_window(window.into(), cx);
+        window
+            .update(visual, |column, w, cx| {
+                let focus = column.card.read(cx).focus.clone();
+                w.focus(&focus, cx);
+            })
+            .unwrap();
+        for _ in 0..2 {
+            visual.refresh().unwrap();
+            visual.run_until_parked();
+            let _ = visual.debug_bounds("question-keys");
+        }
+        assert!(
+            visual.debug_bounds("question-keys").is_none(),
+            "it has the keyboard"
+        );
+        // The keyboard elsewhere (a field of the window): ⇧⌘E shows (m2).
+        window
+            .update(visual, |column, w, cx| {
+                w.focus(&column.focus, cx);
+                cx.notify();
+            })
+            .unwrap();
+        for _ in 0..2 {
+            visual.refresh().unwrap();
+            visual.run_until_parked();
+            let _ = visual.debug_bounds("question-keys");
+        }
+        assert!(visual.debug_bounds("question-keys").is_some());
     }
 
     fn card(cx: &mut TestAppContext) -> (gpui::WindowHandle<QuestionCard>, Replies, Subscription) {

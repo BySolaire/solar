@@ -46,11 +46,6 @@ pub(crate) fn picker_avatar(name: &str, color: u32, side: f32) -> AnyElement {
         .into_any_element()
 }
 
-/// The fixed "waiting for your input" marker (Identité & Design System,
-/// `02-identite/design-system/icons/waiting-for-input.svg`; validated mock-up
-/// `04-maquettes/signal-attente/`): a 14 pt light disc with a dark question
-/// mark in a 16 pt frame. It stands beside a Mono that waits for an answer,
-/// still and colourless, so it reads without motion or colour.
 /// What lies behind a [`waiting_badge`], for its cutout: the surface's
 /// opaque fill, the row's tint when it has one (selected), and the tint it
 /// takes under the pointer (`group`'s hover).
@@ -59,12 +54,14 @@ pub(crate) struct BadgeCutout {
     pub(crate) tint: Option<gpui::Hsla>,
     pub(crate) hover: Option<(gpui::SharedString, gpui::Hsla)>,
 }
-/// The waiting badge's solid disc (DC, finition lot E).
-pub(crate) const WAITING_BADGE: f32 = 8.;
-/// The ring cut around it, in the row's own colour.
+/// `status.waiting.badge.size`: the one waiting mark, a 10 pt solid disc,
+/// in every view (Identité & Design System, DC after the final check).
+pub(crate) const WAITING_BADGE: f32 = 10.;
+/// `status.waiting.badge.cutout`: the ring cut around it, in the row's own
+/// colour (a 13 pt crown).
 pub(crate) const WAITING_BADGE_CUTOUT: f32 = 1.5;
-/// How far the disc passes the avatar's bottom-right corner: it ends 2 pt
-/// past the avatar, 6 pt short of the name 8 pt after it (at least 4).
+/// `status.waiting.badge.outset`: the disc passes the avatar's right and
+/// bottom edges by 2 pt; a name 8 pt after a 16 pt avatar keeps 6 pt.
 pub(crate) const WAITING_BADGE_OUTSET: f32 = 2.;
 /// The badge's disc and sign: #E0E0E0 with #171717 in dark, mirrored in
 /// light so the disc never melts into a light row (13.6:1 both ways).
@@ -75,13 +72,36 @@ pub(crate) fn waiting_badge_colors() -> (u32, u32) {
         (0xE0E0E0, 0x171717)
     }
 }
-/// "Waiting for your input" as an 8 pt badge on the bottom-right corner of a
-/// 16 pt avatar, in the open sidebar and the folded one alike: the name keeps
-/// its axis, the avatar stays visible, and a 1.5 pt cutout in the row's
-/// colour separates the disc from it. Full contrast even on a dimmed row.
-pub(crate) fn waiting_badge(cutout: BadgeCutout) -> gpui::Div {
+/// The disc and its "?" (`icons/waiting-for-input.svg`, drawn 1:1): opaque,
+/// even on a dimmed row, so it reads without motion or colour.
+fn waiting_disc(scope: &'static str) -> gpui::Div {
     use gpui::{div, px, rgb, svg};
     let (disc, sign) = waiting_badge_colors();
+    div()
+        .debug_selector(move || format!("{scope}-waiting-disc"))
+        .relative()
+        .flex_shrink_0()
+        .size(px(WAITING_BADGE))
+        .rounded_full()
+        .bg(rgb(disc))
+        .child(
+            svg()
+                .path("waiting-for-input")
+                .absolute()
+                .top_0()
+                .left_0()
+                .size(px(WAITING_BADGE))
+                .text_color(rgb(sign)),
+        )
+}
+/// "Waiting for your input" as a badge on the bottom-right corner of an
+/// avatar, in the open and folded sidebars, Team and the floating window:
+/// the name keeps its axis, the avatar stays visible, and a 1.5 pt cutout
+/// in the row's colour separates the disc from it. The avatar's box must be
+/// `relative`. `scope` names the view, for the badge's debug selectors
+/// (`{scope}-waiting-badge`, `{scope}-waiting-disc`).
+pub(crate) fn waiting_badge(scope: &'static str, cutout: BadgeCutout) -> gpui::Div {
+    use gpui::{div, px};
     let ring = WAITING_BADGE + 2. * WAITING_BADGE_CUTOUT;
     let edge = -(WAITING_BADGE_OUTSET + WAITING_BADGE_CUTOUT);
     let tint = div().absolute().size_full().rounded_full();
@@ -94,7 +114,7 @@ pub(crate) fn waiting_badge(cutout: BadgeCutout) -> gpui::Div {
         None => tint,
     };
     div()
-        .debug_selector(|| "waiting-marker".into())
+        .debug_selector(move || format!("{scope}-waiting-badge"))
         .absolute()
         .right(px(edge))
         .bottom(px(edge))
@@ -104,53 +124,16 @@ pub(crate) fn waiting_badge(cutout: BadgeCutout) -> gpui::Div {
         .child(tint)
         .child(
             div()
-                .debug_selector(|| "waiting-badge-disc".into())
                 .absolute()
                 .left(px(WAITING_BADGE_CUTOUT))
                 .top(px(WAITING_BADGE_CUTOUT))
-                .size(px(WAITING_BADGE))
-                .rounded_full()
-                .bg(rgb(disc))
-                // The 16 pt glyph drawn at 10 pt: a 5 pt "?" centred on the
-                // disc, its stroke near 1 pt.
-                .child(
-                    svg()
-                        .path("waiting-for-input")
-                        .absolute()
-                        .left(px(-1.))
-                        .top(px(-1.))
-                        .size(px(10.))
-                        .text_color(rgb(sign)),
-                ),
+                .child(waiting_disc(scope)),
         )
 }
+/// The same disc on its own, where a state is read without an avatar (the
+/// Team screen's state column).
 pub(crate) fn waiting_marker() -> gpui::Div {
-    use gpui::{div, px, rgb, svg};
-    div()
-        .debug_selector(|| "waiting-marker".into())
-        .size(px(16.))
-        .flex_shrink_0()
-        .relative()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(
-            div()
-                .size(px(14.))
-                .rounded_full()
-                .bg(rgb(0xE0E0E0))
-                .border_1()
-                .border_color(rgb(0x171717)),
-        )
-        .child(
-            svg()
-                .path("waiting-for-input")
-                .absolute()
-                .top_0()
-                .left_0()
-                .size(px(16.))
-                .text_color(rgb(0x171717)),
-        )
+    waiting_disc("team-state").debug_selector(|| "waiting-marker".into())
 }
 
 #[cfg(test)]

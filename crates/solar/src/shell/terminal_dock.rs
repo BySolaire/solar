@@ -332,7 +332,7 @@ impl Shell {
             .map_or(0, |d| d.terminals.len());
         vec![
             MenuAction::new("close", "Close").into(),
-            MenuAction::new("close-others", "Close Others")
+            MenuAction::new("close-others", "Close others")
                 .disabled(count < 2 || ix >= count)
                 .into(),
         ]

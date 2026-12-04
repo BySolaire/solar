@@ -1452,7 +1452,7 @@ impl ReviewPane {
     ) {
         let items = vec![
             MenuAction::new("close", "Close").into(),
-            MenuAction::new("close-others", "Close Others")
+            MenuAction::new("close-others", "Close others")
                 .disabled(self.sources.len() < 2)
                 .into(),
         ];

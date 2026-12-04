@@ -1457,11 +1457,14 @@ impl Monos {
                             // Waiting: a badge on the avatar's corner, so the
                             // name keeps its axis (lot E, F09), never dimmed.
                             .when(state == "needs-you" && !original, |d| {
-                                d.child(avatar::waiting_badge(avatar::BadgeCutout {
-                                    base: crate::theme::sidebar_backdrop(),
-                                    tint: active.then(|| content(0.1)),
-                                    hover: Some(("mono-rail-row".into(), content(0.08))),
-                                }))
+                                d.child(avatar::waiting_badge(
+                                    "sidebar",
+                                    avatar::BadgeCutout {
+                                        base: crate::theme::sidebar_backdrop(),
+                                        tint: active.then(|| content(0.1)),
+                                        hover: Some(("mono-rail-row".into(), content(0.08))),
+                                    },
+                                ))
                             })
                             .when(original, |d| {
                                 d.child(

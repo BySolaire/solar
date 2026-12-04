@@ -39,7 +39,7 @@ const REVEAL_LABEL: &str = if cfg!(target_os = "macos") {
 } else if cfg!(target_os = "windows") {
     "Reveal in File Explorer"
 } else {
-    "Open Containing Folder"
+    "Open containing folder"
 };
 const ROW: f32 = 30.;
 const ENTRY_FONT_SIZE: f32 = 13.;
@@ -1044,8 +1044,8 @@ impl Explorer {
         });
         let root = target.root;
         let items: Vec<MenuItem> = vec![
-            MenuAction::new("new-file", "New File").into(),
-            MenuAction::new("new-folder", "New Folder").into(),
+            MenuAction::new("new-file", "New file").into(),
+            MenuAction::new("new-folder", "New folder").into(),
             MenuItem::Separator,
             MenuAction::new("cut", "Cut")
                 .shortcut(format!("{MOD}X"))
@@ -1063,10 +1063,10 @@ impl Explorer {
                 .disabled(root)
                 .into(),
             MenuItem::Separator,
-            MenuAction::new("copy-path", "Copy Path")
+            MenuAction::new("copy-path", "Copy path")
                 .shortcut(format!("{MOD}{SHIFT}C"))
                 .into(),
-            MenuAction::new("copy-relative-path", "Copy Relative Path").into(),
+            MenuAction::new("copy-relative-path", "Copy relative path").into(),
             MenuItem::Separator,
             MenuAction::new("rename", "Rename")
                 .shortcut("F2")
@@ -1638,7 +1638,7 @@ impl Render for Explorer {
                 pane_header("explorer-header", "Explorer")
                     .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                     .child(
-                        Self::header_icon("explorer-new-file", "New File".into(), "file-add", true)
+                        Self::header_icon("explorer-new-file", "New file".into(), "file-add", true)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.start_create(false, None, window, cx)
                             })),
@@ -1646,7 +1646,7 @@ impl Render for Explorer {
                     .child(
                         Self::header_icon(
                             "explorer-new-folder",
-                            "New Folder".into(),
+                            "New folder".into(),
                             "folder-add",
                             true,
                         )

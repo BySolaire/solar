@@ -43,7 +43,7 @@ impl Terminal {
                 .disabled(!clipboard || self.exited)
                 .into(),
             crate::popover::MenuItem::Separator,
-            MenuAction::new("select-all", "Select All")
+            MenuAction::new("select-all", "Select all")
                 .shortcut(format!("{modifier}A"))
                 .into(),
         ];

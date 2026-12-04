@@ -170,9 +170,39 @@ impl Floating {
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
-                        .when(!selected, |d| d.opacity(0.4).hover(|s| s.opacity(1.)))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(avatar::avatar(&mono.mascot, mono.color, "idle", 28., false))
+                        // Only the avatar dims: the waiting badge on its
+                        // corner stays opaque (`status.waiting.badge`).
+                        .child(
+                            div()
+                                .size(px(28.))
+                                .relative()
+                                .child(
+                                    div()
+                                        .size_full()
+                                        .when(!selected, |d| {
+                                            d.opacity(0.4)
+                                                .group_hover("floating-mono-row", |s| s.opacity(1.))
+                                        })
+                                        .child(avatar::avatar(
+                                            &mono.mascot,
+                                            mono.color,
+                                            "idle",
+                                            28.,
+                                            false,
+                                        )),
+                                )
+                                .when(state == "needs-you", |d| {
+                                    d.child(avatar::waiting_badge(
+                                        "floating",
+                                        avatar::BadgeCutout {
+                                            base: crate::theme::background_base(),
+                                            tint: None,
+                                            hover: None,
+                                        },
+                                    ))
+                                }),
+                        )
                         .on_click(cx.listener(
                             move |this, _, window, cx| {
                                 if this.selected != id {
@@ -182,13 +212,9 @@ impl Floating {
                         )),
                     )
                     .child(if state == "needs-you" {
-                        // The waiting mark of the sidebars, never colour
-                        // alone (QA N2).
+                        // Waiting: the badge on the avatar's corner says it,
+                        // never colour alone (QA N2).
                         div()
-                            .absolute()
-                            .top(px(-2.))
-                            .right(px(4.))
-                            .child(avatar::waiting_marker())
                     } else {
                         div()
                             .absolute()
@@ -256,7 +282,23 @@ impl Floating {
             .border_b_1()
             .border_color(content(0.08))
             .on_mouse_down(MouseButton::Left, |_, window, _| drag(window))
-            .child(avatar::avatar(&mono.mascot, mono.color, state, 28., false))
+            .child(
+                div()
+                    .size(px(28.))
+                    .relative()
+                    .flex_shrink_0()
+                    .child(avatar::avatar(&mono.mascot, mono.color, state, 28., false))
+                    .when(state == "needs-you", |d| {
+                        d.child(avatar::waiting_badge(
+                            "floating-header",
+                            avatar::BadgeCutout {
+                                base: crate::theme::background_base(),
+                                tint: None,
+                                hover: None,
+                            },
+                        ))
+                    }),
+            )
             .child(
                 div()
                     .flex_1()
@@ -281,15 +323,16 @@ impl Floating {
                             .text_size(px(11.))
                             .line_height(px(14.))
                             .text_color(content(0.45))
-                            .child(if state == "needs-you" {
-                                avatar::waiting_marker().into_any_element()
-                            } else {
-                                div()
-                                    .size(px(8.))
-                                    .flex_shrink_0()
-                                    .rounded_full()
-                                    .bg(status_fill(state, mono.color))
-                                    .into_any_element()
+                            // Waiting shows on the avatar's corner; the
+                            // other states keep their dot.
+                            .when(state != "needs-you", |d| {
+                                d.child(
+                                    div()
+                                        .size(px(8.))
+                                        .flex_shrink_0()
+                                        .rounded_full()
+                                        .bg(status_fill(state, mono.color)),
+                                )
                             })
                             .child(
                                 div()

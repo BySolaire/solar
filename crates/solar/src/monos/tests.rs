@@ -2899,7 +2899,7 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
     visual.refresh().unwrap();
     // The Mono page's status leads to the request.
     let link = visual.debug_bounds("mono-dashboard-waiting").unwrap();
-    assert!(visual.debug_bounds("waiting-marker").is_some());
+    assert!(visual.debug_bounds("mono-page-waiting-badge").is_some());
     visual.simulate_click(link.center(), Default::default());
     visual.run_until_parked();
     let handle: gpui::AnyWindowHandle = s.window.into();
@@ -2911,14 +2911,17 @@ fn a_waiting_mono_shows_its_marker_and_leads_to_its_request(cx: &mut TestAppCont
             )
         })
         .unwrap();
-    // Open sidebar: an 8 pt disc on the avatar's corner, 2 pt past it, and
-    // at least 4 pt short of the name, whose axis does not move (DC).
+    // Open sidebar: the one 10 pt disc (`status.waiting.badge`) on the
+    // avatar's corner, 2 pt past it, and at least 4 pt short of the name,
+    // whose axis does not move (DC, after the final check).
     let row: &'static str = Box::leak(format!("mono-rail-{}", s.id).into_boxed_str());
     let row = visual.debug_bounds(row).unwrap();
-    let disc = visual.debug_bounds("waiting-badge-disc").unwrap();
+    let disc = visual.debug_bounds("sidebar-waiting-disc").unwrap();
     let avatar_left = row.left() + gpui::px(8.);
     let name_left = avatar_left + gpui::px(16. + 8.);
-    assert_eq!(disc.size, gpui::size(gpui::px(8.), gpui::px(8.)));
+    let size = gpui::px(avatar::WAITING_BADGE);
+    assert_eq!(size, gpui::px(10.));
+    assert_eq!(disc.size, gpui::size(size, size));
     assert_eq!(disc.right(), avatar_left + gpui::px(18.));
     assert!(name_left - disc.right() >= gpui::px(4.));
     // Folded, the waiting Mono keeps the rail's one tile; its badge sits on
@@ -2988,7 +2991,12 @@ fn the_team_screen_lists_a_waiting_mono_first_and_return_leads_to_its_request(
     // Team shows every Mono: the sidebar's resting avatars hold still.
     assert!(s.manager.read_with(visual, |m, _| m.team_shown));
     let selector: &'static str = Box::leak(format!("team-row-{}", s.id).into_boxed_str());
-    assert!(visual.debug_bounds(selector).is_some());
+    let row = visual.debug_bounds(selector).unwrap();
+    // The sidebars' badge, same size, on the row's avatar.
+    let disc = visual.debug_bounds("team-waiting-disc").unwrap();
+    let size = gpui::px(avatar::WAITING_BADGE);
+    assert_eq!(disc.size, gpui::size(size, size));
+    assert!(row.contains(&disc.center()));
     // The minimum window keeps the question, cut, on the row (DC D8).
     visual.simulate_resize(gpui::size(px(820.), px(520.)));
     visual.run_until_parked();
@@ -3190,20 +3198,29 @@ fn a_failed_turn_is_failed_and_an_absence_summarizes_it(cx: &mut TestAppContext)
         bounds(visual, "team-fact-tail-Failed-0").right(),
         bounds(visual, leak(format!("team-time-{}", s.id))).right()
     );
-    // The keyboard's focus shows the subject's tip; Esc closes it.
+    // The keyboard's focus shows the subject's tip only when « … » cuts it
+    // (m3); Esc closes it.
     let tip = leak(format!("team-subject-tip-{}", s.id));
-    s.window
-        .update(visual, |shell, w, cx| {
-            shell
-                .team
-                .as_ref()
-                .unwrap()
-                .update(cx, |t, cx| t.focus_first(w, cx))
-        })
-        .unwrap();
-    visual.simulate_keystrokes("shift");
-    visual.run_until_parked();
-    visual.refresh().unwrap();
+    let focus_row = |visual: &mut gpui::VisualTestContext| {
+        s.window
+            .update(visual, |shell, w, cx| {
+                shell
+                    .team
+                    .as_ref()
+                    .unwrap()
+                    .update(cx, |t, cx| t.focus_first(w, cx))
+            })
+            .unwrap();
+        visual.simulate_keystrokes("shift");
+        for _ in 0..3 {
+            visual.run_until_parked();
+            visual.refresh().unwrap();
+            let _ = visual.debug_bounds(tip);
+        }
+    };
+    // Cut by « … » at 820 × 520: the tip opens on the keyboard.
+    visual.simulate_resize(gpui::size(px(820.), px(520.)));
+    focus_row(visual);
     assert!(visual.debug_bounds(tip).is_some(), "tip on keyboard focus");
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
@@ -3289,7 +3306,15 @@ fn the_floating_panel_shows_a_waiting_mono_with_its_mark_and_words(cx: &mut Test
     let visual = &mut gpui::VisualTestContext::from_window(panel, cx);
     visual.refresh().unwrap();
     visual.run_until_parked();
-    assert!(visual.debug_bounds("waiting-marker").is_some());
+    // The same 10 pt badge as the sidebars, on the avatar's corner.
+    let disc = visual.debug_bounds("floating-waiting-disc").unwrap();
+    let size = gpui::px(avatar::WAITING_BADGE);
+    assert_eq!(disc.size, gpui::size(size, size));
+    let header = visual.debug_bounds("floating-header-waiting-disc").unwrap();
+    assert_eq!(header.size, disc.size, "one size in the window");
+    let button: &'static str = Box::leak(format!("floating-mono-button-{}", s.id).into_boxed_str());
+    let button = visual.debug_bounds(button).unwrap();
+    assert!(button.contains(&disc.center()), "on the strip's avatar");
     assert_eq!(
         super::floating::status_label("needs-you"),
         "Waiting for your input"

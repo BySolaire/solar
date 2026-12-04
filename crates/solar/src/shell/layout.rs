@@ -776,7 +776,14 @@ impl Shell {
                     .flex_shrink_0()
                     .flex()
                     .justify_end()
-                    .px(px(NOTICE_ZONE_INSET))
+                    .pl(px(NOTICE_ZONE_INSET))
+                    // A view with its own page column (Settings) lends its
+                    // margin, so the card ends on its sections' edge (m1).
+                    .pr(px(self
+                        .settings
+                        .as_ref()
+                        .and_then(|settings| settings.read(cx).page_inset_right())
+                        .unwrap_or(NOTICE_ZONE_INSET)))
                     .pt(px(NOTICE_ZONE_INSET))
                     .child(div().w(px(360.)).max_w_full().child(approvals)),
             )

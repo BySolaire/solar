@@ -47,7 +47,7 @@ impl Input {
             // the shortcut does: composers also accept clipboard images.
             action("paste", "Paste", "V", clipboard && !self.read_only),
             MenuItem::Separator,
-            action("select-all", "Select All", "A", !self.content.is_empty()),
+            action("select-all", "Select all", "A", !self.content.is_empty()),
         ]);
         items
     }

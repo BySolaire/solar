@@ -911,7 +911,7 @@ impl Changes {
                         .disabled(!can_push_pr)
                         .into(),
                     MenuItem::Separator,
-                    MenuAction::new("amend", "Amend Last Commit")
+                    MenuAction::new("amend", "Amend last commit")
                         .checked(self.amend.is_some())
                         .into(),
                 ]
@@ -1447,11 +1447,11 @@ impl Changes {
                 let tree = self.view == ChangesView::Tree;
                 let actions: Vec<(&'static str, &'static str, &'static str)> = match kind {
                     Kind2::Staged => vec![
-                        ("open-all-staged", "Open All Changes", "file-diff"),
+                        ("open-all-staged", "Open all changes", "file-diff"),
                         ("unstage-all", "Unstage All Changes", "minus-sign"),
                     ],
                     Kind2::Unstaged => vec![
-                        ("open-all-unstaged", "Open All Changes", "file-diff"),
+                        ("open-all-unstaged", "Open all changes", "file-diff"),
                         ("discard-all", "Discard All Changes", "undo"),
                         ("stage-all", "Stage All Changes", "plus"),
                     ],

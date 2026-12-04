@@ -94,6 +94,9 @@ pub(crate) struct TeamView {
     /// Each row's bounds at the last paint: where its menu opens from the
     /// keyboard.
     row_bounds: Rc<RefCell<HashMap<String, gpui::Bounds<gpui::Pixels>>>>,
+    /// Rows whose subject is cut by « … », measured as they paint: only
+    /// those open the subject's tip on the keyboard (m3).
+    cut_subjects: Rc<RefCell<std::collections::HashSet<String>>>,
     _monos: Subscription,
     /// Durations move on every minute.
     _clock: Task<()>,
@@ -122,6 +125,7 @@ impl TeamView {
             unfolded: Vec::new(),
             tip_dismissed: None,
             row_bounds: Rc::default(),
+            cut_subjects: Rc::default(),
             _monos: observe,
             _clock: clock,
         }
@@ -543,12 +547,13 @@ impl TeamView {
         if !focused && self.tip_dismissed.as_deref() == Some(id.as_str()) {
             self.tip_dismissed = None;
         }
-        // The subject's tip also opens on the keyboard's focus (QA D4); Esc
-        // closes it (WCAG 1.4.13).
+        // The subject's tip also opens on the keyboard's focus (QA D4), when
+        // « … » cuts it (m3); Esc closes it (WCAG 1.4.13).
         let keyboard_tip = focused
             && window.last_input_was_keyboard()
             && self.tip_dismissed.as_deref() != Some(id.as_str())
-            && !entry.subject.is_empty();
+            && !entry.subject.is_empty()
+            && self.cut_subjects.borrow().contains(&id);
         let bounds = self.row_bounds.clone();
         let bounds_id = id.clone();
         div()
@@ -629,17 +634,31 @@ impl TeamView {
                 .size_full(),
             )
             .child(
-                // Avatar, 5 pt, the waiting mark, as on the signal board.
+                // The avatar, its waiting badge on the corner as in the
+                // sidebars (one mark, `status.waiting.badge`); the column
+                // keeps its width so the names stay on their axis.
                 div()
                     .w(px(AVATAR + 21.))
                     .flex_shrink_0()
                     .flex()
                     .items_center()
-                    .gap(px(5.))
-                    .child(avatar::still_avatar(&mascot, color, status, AVATAR))
-                    .when(state == TeamState::NeedsYou, |d| {
-                        d.child(avatar::waiting_marker())
-                    }),
+                    .child(
+                        div()
+                            .size(px(AVATAR))
+                            .relative()
+                            .flex_shrink_0()
+                            .child(avatar::still_avatar(&mascot, color, status, AVATAR))
+                            .when(state == TeamState::NeedsYou, |d| {
+                                d.child(avatar::waiting_badge(
+                                    "team",
+                                    avatar::BadgeCutout {
+                                        base: pane_backdrop(),
+                                        tint: None,
+                                        hover: Some(("team-row".into(), content(0.05))),
+                                    },
+                                ))
+                            }),
+                    ),
             )
             .child(
                 div()
@@ -702,6 +721,38 @@ impl TeamView {
                     .text_size(px(13.))
                     .text_color(content(0.85))
                     .child(div().w_full().truncate().child(subject.clone()))
+                    .child({
+                        // Whether the subject fits; a change re-renders the
+                        // row so the keyboard tip follows it.
+                        let cut = self.cut_subjects.clone();
+                        let text = subject.clone();
+                        let key = id.clone();
+                        let view = cx.entity().downgrade();
+                        canvas(
+                            move |bounds, window, cx| {
+                                let style = window.text_style();
+                                let size = style.font_size.to_pixels(window.rem_size());
+                                let run = style.to_run(text.len());
+                                let width = window
+                                    .text_system()
+                                    .shape_line(text.clone(), size, &[run], None)
+                                    .width();
+                                let changed = if width > bounds.size.width {
+                                    cut.borrow_mut().insert(key.clone())
+                                } else {
+                                    cut.borrow_mut().remove(&key)
+                                };
+                                if changed {
+                                    view.update(cx, |_, cx| cx.notify()).ok();
+                                }
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                    })
                     .when(!subject.is_empty(), |d| {
                         d.tooltip(move |_, cx| cx.new(|_| SubjectTip(subject.clone())).into())
                     })

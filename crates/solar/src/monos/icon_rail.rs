@@ -165,15 +165,15 @@ impl Monos {
                                 .relative()
                                 .child(self.list_avatar(&mono, state, 16.))
                                 .when(waiting, |d| {
-                                    d.child(
-                                        avatar::waiting_badge(avatar::BadgeCutout {
+                                    d.child(avatar::waiting_badge(
+                                        "rail",
+                                        avatar::BadgeCutout {
                                             base: crate::theme::sidebar_backdrop(),
                                             tint: active.then(|| content(0.1)),
                                             hover: (!active)
                                                 .then(|| (tile_group.clone(), content(0.08))),
-                                        })
-                                        .debug_selector(|| "rail-waiting-badge".into()),
-                                    )
+                                        },
+                                    ))
                                 }),
                         )
                         .on_click(

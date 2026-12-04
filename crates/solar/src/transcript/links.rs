@@ -51,8 +51,8 @@ impl Target {
     fn items(&self) -> Vec<MenuItem> {
         match self {
             Self::Web(_) => vec![
-                MenuAction::new("open-web", "Open Link").into(),
-                MenuAction::new("copy-link", "Copy Link Address").into(),
+                MenuAction::new("open-web", "Open link").into(),
+                MenuAction::new("copy-link", "Copy link address").into(),
             ],
             Self::File { base, .. } => {
                 let reveal = if cfg!(target_os = "macos") {
@@ -60,17 +60,17 @@ impl Target {
                 } else if cfg!(target_os = "windows") {
                     "Reveal in File Explorer"
                 } else {
-                    "Open Containing Folder"
+                    "Open containing folder"
                 };
                 let mut items = vec![
                     MenuAction::new("open-solar", "Open in Solar").into(),
-                    MenuAction::new("open-default", "Open in Default App").into(),
+                    MenuAction::new("open-default", "Open in default app").into(),
                     MenuAction::new("reveal", reveal).into(),
                     MenuItem::Separator,
-                    MenuAction::new("copy-path", "Copy Path").into(),
+                    MenuAction::new("copy-path", "Copy path").into(),
                 ];
                 if base.is_some() {
-                    items.push(MenuAction::new("copy-relative-path", "Copy Relative Path").into());
+                    items.push(MenuAction::new("copy-relative-path", "Copy relative path").into());
                 }
                 items
             }

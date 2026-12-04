@@ -687,17 +687,23 @@ impl Monos {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(avatar::avatar(&mono.mascot, mono.color, state, 44., false))
-                    // The waiting marker, right of the large avatar.
-                    .when(waiting, |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .right(px(-6.))
-                                .bottom(px(6.))
-                                .child(avatar::waiting_marker()),
-                        )
-                    }),
+                    .child(
+                        div()
+                            .size(px(44.))
+                            .relative()
+                            .child(avatar::avatar(&mono.mascot, mono.color, state, 44., false))
+                            // The one waiting badge, on the avatar's corner.
+                            .when(waiting, |d| {
+                                d.child(avatar::waiting_badge(
+                                    "mono-page",
+                                    avatar::BadgeCutout {
+                                        base: crate::theme::pane_backdrop(),
+                                        tint: None,
+                                        hover: None,
+                                    },
+                                ))
+                            }),
+                    ),
             )
             .child(
                 div()

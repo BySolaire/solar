@@ -468,7 +468,7 @@ impl Conversation {
                     .checked(self.selected_tier() == Some(id.as_str()))
             }));
             items.push(
-                MenuAction::new("service-tier", "Service Tier")
+                MenuAction::new("service-tier", "Service tier")
                     .value(
                         self.selected_tier()
                             .and_then(|id| model.tiers.iter().find(|(key, _)| key == id))
@@ -973,7 +973,7 @@ impl Conversation {
                     MenuAction::new(format!("tier:{id}"), name.clone())
                         .checked(self.selected_tier() == Some(id.as_str()))
                 }));
-                group(&mut items, "Service Tier", tiers);
+                group(&mut items, "Service tier", tiers);
             }
             if items
                 .iter()
@@ -1188,7 +1188,7 @@ impl Conversation {
                 let (glyph, label, value) = if model.efforts.is_empty() {
                     (
                         "zap",
-                        "Service Tier",
+                        "Service tier",
                         self.selected_tier()
                             .and_then(|id| model.tiers.iter().find(|(t, _)| t == id))
                             .map_or("Standard".into(), |(_, name)| name.clone()),

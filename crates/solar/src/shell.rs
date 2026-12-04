@@ -480,7 +480,7 @@ const REVEAL_LABEL: &str = if cfg!(target_os = "macos") {
 } else if cfg!(target_os = "windows") {
     "Reveal in File Explorer"
 } else {
-    "Open Containing Folder"
+    "Open containing folder"
 };
 
 struct TabDrag {

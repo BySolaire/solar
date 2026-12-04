@@ -813,6 +813,14 @@ pub(crate) fn sidebar_backdrop() -> Hsla {
     fill.a = 1.;
     fill.blend(inset_chrome_wash())
 }
+/// The main pane's fill as one opaque colour, for a badge's cutout on the
+/// Team screen or a Mono's page: the shell under the pane's own wash.
+pub(crate) fn pane_backdrop() -> Hsla {
+    let mut fill = shell_fill();
+    fill.a = 1.;
+    let pane = main_pane_fill();
+    if pane.a >= 1. { pane } else { fill.blend(pane) }
+}
 pub(crate) fn inset_pane_fill() -> Hsla {
     TOKENS
         .with(|tokens| tokens.borrow().as_ref().map(|t| t.inset_pane))

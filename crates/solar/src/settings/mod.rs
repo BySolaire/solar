@@ -1083,7 +1083,7 @@ impl Render for SettingsView {
             .size
             .width
             .as_f32()
-            .finite_and(|w| w > 0. && w < 560.);
+            .finite_and(|w| w > 0. && w < PAGE_NARROW);
         div()
             .id("settings-view")
             .debug_selector(|| "settings-view".into())
@@ -1126,14 +1126,15 @@ impl Render for SettingsView {
                         .track_scroll(&self.scroll)
                         .child(
                             div()
+                                .debug_selector(|| "settings-page".into())
                                 .mx_auto()
                                 .w_full()
-                                .max_w(px(1024.))
+                                .max_w(px(PAGE_MAX))
                                 .map(|d| {
                                     if narrow {
-                                        d.px_5().pt_6().pb_16()
+                                        d.px(px(PAGE_MARGIN_NARROW)).pt_6().pb_16()
                                     } else {
-                                        d.px_8().pt_8().pb_16()
+                                        d.px(px(PAGE_MARGIN)).pt_8().pb_16()
                                     }
                                 })
                                 .child(widgets::page_header(
@@ -1151,6 +1152,40 @@ impl Render for SettingsView {
     }
 }
 
+/// The page column: at most 1024 pt, with a 20 pt margin under 560 pt of
+/// width and 32 pt above.
+const PAGE_MAX: f32 = 1024.;
+const PAGE_NARROW: f32 = 560.;
+const PAGE_MARGIN_NARROW: f32 = 20.;
+const PAGE_MARGIN: f32 = 32.;
+impl SettingsView {
+    /// How far the page's sections end from the view's right edge, once the
+    /// page has been laid out: the reminder cards end on the same axis
+    /// (DC, after the final check, m1).
+    pub(crate) fn page_inset_right(&self) -> Option<f32> {
+        let width = self.scroll.bounds().size.width.as_f32();
+        (width.is_finite() && width > 0.).then(|| page_inset(width))
+    }
+}
+/// From the page's right edge to its sections' right edge, for a page
+/// `width` wide: the centred column's slack, then the margin.
+fn page_inset(width: f32) -> f32 {
+    let margin = if width < PAGE_NARROW {
+        PAGE_MARGIN_NARROW
+    } else {
+        PAGE_MARGIN
+    };
+    (width - width.min(PAGE_MAX)) / 2. + margin
+}
+#[cfg(test)]
+#[test]
+fn reminders_end_on_the_page_sections_edge() {
+    // 820 × 520 with the sidebar: 20; a wide pane: 32; past the 1024 pt
+    // column, the centred slack too (m1).
+    assert_eq!(page_inset(500.), 20.);
+    assert_eq!(page_inset(800.), 32.);
+    assert_eq!(page_inset(1200.), 88. + 32.);
+}
 trait FiniteAnd {
     fn finite_and(self, f: impl FnOnce(f32) -> bool) -> bool;
 }

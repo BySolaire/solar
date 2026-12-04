@@ -6066,8 +6066,23 @@ pub(crate) fn floating_surface() -> impl IntoElement {
     frosted(None)
 }
 /// The same fill on the icon button's corner (lot E, M1).
-fn floating_button_surface() -> impl IntoElement {
-    frosted(Some(geometry::ICON_BUTTON_RADIUS))
+/// The glass exists on macOS only; elsewhere the button sits on the chat's
+/// solid fill with the common hairline (DC, after the final check).
+fn floating_button_surface() -> gpui::AnyElement {
+    if cfg!(target_os = "macos") {
+        frosted(Some(geometry::ICON_BUTTON_RADIUS)).into_any_element()
+    } else {
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .rounded(px(geometry::ICON_BUTTON_RADIUS))
+            .bg(rgb(CHAT))
+            .border_1()
+            .border_color(content(0.1))
+            .into_any_element()
+    }
 }
 fn frosted(corner: Option<f32>) -> impl IntoElement {
     canvas(
