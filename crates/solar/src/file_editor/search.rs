@@ -175,7 +175,7 @@ impl FileEditor {
                                     div()
                                         .id("replace-all")
                                         .role(Role::Button)
-                                        .aria_label("Replace All")
+                                        .aria_label("Replace all")
                                         .px_2()
                                         .py_1()
                                         .rounded_control()

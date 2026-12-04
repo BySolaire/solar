@@ -730,7 +730,7 @@ impl Automations {
                         .id("automation-add-trigger")
                         .relative()
                         .role(Role::Button)
-                        .aria_label("Add Trigger")
+                        .aria_label("Add trigger")
                         .h(px(48.))
                         .px(px(12.))
                         .flex()
@@ -741,7 +741,7 @@ impl Automations {
                         .hover(|s| s.bg(content(0.04)).text_color(content(1.)))
                         .child(self.trigger_anchor.probe())
                         .child(icon("plus", geometry::ICON))
-                        .child("Add Trigger")
+                        .child("Add trigger")
                         .when(triggers.len() >= 20, |d| d.opacity(0.4))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.open_trigger_menu(window, cx);

@@ -387,7 +387,7 @@ impl Render for ThemeDialog {
             .id("project-theme-dialog")
             .debug_selector(|| "project-theme-dialog".into())
             .role(Role::Dialog)
-            .aria_label("Theme Colors")
+            .aria_label("Theme colors")
             .track_focus(&self.focus)
             .relative()
             .min_h_0()
@@ -427,7 +427,7 @@ impl Render for ThemeDialog {
                                     .text_size(px(16.))
                                     .line_height(px(20.))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .child("Theme Colors"),
+                                    .child("Theme colors"),
                             )
                             .child(
                                 div()
